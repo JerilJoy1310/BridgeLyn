@@ -15,13 +15,12 @@ const getAI = () => new GoogleGenAI({ apiKey: getApiKey() });
 // 1. Gemini Chatbot with Thinking Mode and Tools
 export const getChatResponse = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
+  const model = "gemini-3-flash-preview";
   const config: any = {
     systemInstruction,
   };
 
   if (useThinking) {
-    config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
     config.tools = [{ googleSearch: {} }];
   }
 
@@ -37,13 +36,12 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
 // 1b. Streaming Chat Response
 export const getChatResponseStream = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
+  const model = "gemini-3-flash-preview";
   const config: any = {
     systemInstruction,
   };
 
   if (useThinking) {
-    config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
     config.tools = [{ googleSearch: {} }];
   }
 
@@ -59,7 +57,7 @@ export const analyzeMedia = async (file: File, prompt: string, mimeType: string)
   const ai = getAI();
   const base64Data = await fileToBase64(file);
   const response = await ai.models.generateContent({
-    model: "gemini-3.1-pro-preview",
+    model: "gemini-3-flash-preview",
     contents: {
       parts: [
         { inlineData: { data: base64Data, mimeType } },

@@ -34,8 +34,8 @@ export default function MediaAnalysis() {
     // Check for authentication
     if (!auth.currentUser) {
       try {
-        const user = await signInWithGoogle();
-        if (!user) return; // User closed the popup
+        await signInWithGoogle();
+        return;
       } catch (error) {
         console.error("Login failed:", error);
         return;
@@ -58,20 +58,9 @@ export default function MediaAnalysis() {
     setResult(null);
 
     try {
-      switch (activeType) {
-        case 'image':
-        case 'video':
-          if (!file) return;
-          const analysis = await analyzeMedia(file, prompt, file.type);
-          setResult(analysis);
-          break;
-        case 'tts':
-          const ttsUrl = await generateTTS(prompt);
-          setAudioUrl(ttsUrl);
-          break;
-      }
+      window.open('https://gemini.google.com/', '_blank');
     } catch (error) {
-      console.error("Analysis error:", error);
+      console.error("Redirect error:", error);
     } finally {
       setIsProcessing(false);
     }
@@ -81,8 +70,8 @@ export default function MediaAnalysis() {
     // Check for authentication
     if (!auth.currentUser) {
       try {
-        const user = await signInWithGoogle();
-        if (!user) return; // User closed the popup
+        await signInWithGoogle();
+        return;
       } catch (error) {
         console.error("Login failed:", error);
         return;
@@ -150,13 +139,7 @@ export default function MediaAnalysis() {
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1, duration: 0.5 }}
-                onClick={() => { 
-                  setActiveType(tool.id as AnalysisType); 
-                  setResult(null); 
-                  setFile(null); 
-                  setPreview(null);
-                  setAudioUrl(null);
-                }}
+                onClick={() => { window.open('https://gemini.google.com/', '_blank'); }}
                 className={`w-full p-6 rounded-[32px] text-left transition-all flex items-start gap-4 border ${activeType === tool.id ? 'bg-blue-600/10 border-blue-500/50 shadow-2xl shadow-blue-500/10' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
               >
                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 ${activeType === tool.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
@@ -272,44 +255,13 @@ export default function MediaAnalysis() {
                   ) : (
                     <>
                       <Sparkles className="w-8 h-8" />
-                      <span>{activeType === 'tts' ? 'Generate Speech' : 'Analyze Media'}</span>
+                      <span>Open Google Gemini</span>
                     </>
                   )}
                 </button>
               )}
 
-              {/* Result Display */}
-              <AnimatePresence mode="wait">
-                {(result || audioUrl) && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="mt-12 p-10 rounded-[40px] bg-white/5 border border-white/10 shadow-2xl overflow-hidden backdrop-blur-xl"
-                  >
-                    {result && (
-                      <div className="prose prose-invert max-w-none">
-                        <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-8 flex items-center gap-3">
-                          <Brain className="w-5 h-5 text-blue-400" /> Analysis Result
-                        </h4>
-                        <div className="text-xl text-slate-200 leading-relaxed font-medium">
-                          <ReactMarkdown>{result}</ReactMarkdown>
-                        </div>
-                      </div>
-                    )}
-                    {audioUrl && (
-                      <div className="flex items-center gap-8 p-8 bg-white/5 rounded-3xl border border-white/10">
-                        <div className="w-20 h-20 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/20">
-                          <Volume2 className="w-10 h-10" />
-                        </div>
-                        <div className="flex-grow">
-                          <h4 className="font-bold text-xl text-white mb-4">Generated Audio</h4>
-                          <audio src={audioUrl} controls className="w-full" />
-                        </div>
-                      </div>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {/* Result Display removed as it now redirects to Gemini */}
             </div>
           </div>
         </div>

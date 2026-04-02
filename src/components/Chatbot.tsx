@@ -195,13 +195,22 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
                   </div>
                 </div>
               </div>
-              <button 
-                onClick={toggleThinking}
-                className={`p-3 rounded-xl transition-all ${useThinking ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 text-slate-500 hover:bg-white/10'}`}
-                title="Toggle Thinking Mode (Requires API Key)"
-              >
-                <Brain className="w-6 h-6" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button 
+                  onClick={() => window.open('https://gemini.google.com/', '_blank')}
+                  className="p-3 rounded-xl bg-white/5 text-slate-500 hover:bg-white/10 hover:text-white transition-all"
+                  title="Open Google Gemini"
+                >
+                  <Sparkles className="w-6 h-6" />
+                </button>
+                <button 
+                  onClick={toggleThinking}
+                  className={`p-3 rounded-xl transition-all ${useThinking ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 text-slate-500 hover:bg-white/10'}`}
+                  title="Toggle Thinking Mode (Requires API Key)"
+                >
+                  <Brain className="w-6 h-6" />
+                </button>
+              </div>
             </div>
 
             {/* Messages */}
@@ -238,9 +247,12 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
                     </button>
                   </div>
 
-                  <div className="mt-8 px-6 py-4 rounded-2xl bg-blue-500/5 border border-blue-500/10 mx-8">
+                  <div className="mt-8 px-6 py-4 rounded-2xl bg-blue-500/5 border border-blue-500/10 mx-8 space-y-2">
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Need direct help? Email <span className="text-blue-400 font-bold">vuegenixtech@gmail.com</span> and our team will assist you.
+                      Project Works & Guidance: <span className="text-blue-400 font-bold">vuegenixtech@gmail.com</span>
+                    </p>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Mentorship: <span className="text-indigo-400 font-bold">jeriljoyjoseph2000@gmail.com</span>
                     </p>
                   </div>
                 </div>

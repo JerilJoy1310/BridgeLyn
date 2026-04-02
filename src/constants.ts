@@ -23,6 +23,7 @@ export const NAV_ITEMS = [
   { label: 'For You', href: '#audience' },
   { label: 'Apply', href: '#apply' },
   { label: 'About', href: '#about' },
+  { label: 'Support', href: '#support' },
   { label: 'Disclaimer', href: '#disclaimer' },
 ];
 

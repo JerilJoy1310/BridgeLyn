@@ -1,3 +1,4 @@
+import BuildProgress from './components/BuildProgress';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -25,8 +26,6 @@ import {
   LogOut,
   User as UserIcon,
   Sparkles,
-  CheckCircle,
-  Loader2,
   Search,
   Mail
 } from 'lucide-react';
@@ -44,7 +43,6 @@ import { AboutCreator } from './components/AboutCreator';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc } from 'firebase/firestore';
-import { scoreApplication } from './lib/gemini';
 import { syncToSheets } from './lib/sheets';
 
 export default function App() {
@@ -54,18 +52,6 @@ export default function App() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [user, loading, error] = useAuthState(auth);
   const [userRole, setUserRole] = useState<string | null>(null);
-
-  // Form State
-  const [formData, setFormData] = useState({
-    name: '',
-    college: '',
-    degree: '',
-    year: '',
-    portfolio: '',
-    whyBridgelyn: ''
-  });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitSuccess, setSubmitSuccess] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -115,47 +101,6 @@ export default function App() {
       setUserRole(null);
     }
   }, [user]);
-
-  const handleApply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) {
-      const newUser = await signInWithGoogle();
-      if (!newUser) return; // User closed the popup
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      // 1. Get AI Score
-      const { score, reasoning } = await scoreApplication(formData);
-
-      // 2. Save to Firestore
-      await addDoc(collection(db, 'applications'), {
-        ...formData,
-        uid: user.uid,
-        status: 'pending',
-        score,
-        aiReasoning: reasoning,
-        createdAt: serverTimestamp()
-      });
-
-      // 3. Sync to Google Sheets & Send Email via Apps Script
-      await syncToSheets({
-        type: 'Application',
-        ...formData,
-        email: user.email,
-        score,
-        aiReasoning: reasoning
-      });
-
-      setSubmitSuccess(true);
-      setFormData({ name: '', college: '', degree: '', year: '', portfolio: '', whyBridgelyn: '' });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, 'applications');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   const isAdminRole = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
 
@@ -240,11 +185,11 @@ export default function App() {
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3' : 'bg-transparent py-4'}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
-          <div className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
-            <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
+          <div className="flex items-center gap-2 text-lg font-bold tracking-tight text-white font-display">
+            <Globe className="w-5 h-5 text-blue-500" /> Bridgelyn
           </div>
           
-          <div className="hidden md:flex items-center gap-6">
+          <div className="hidden md:flex items-center gap-4">
             {NAV_ITEMS.map((item) => (
               <button 
                 key={item.label} 
@@ -256,7 +201,7 @@ export default function App() {
                     window.location.hash = item.href;
                   }
                 }}
-                className="text-[13px] font-semibold text-slate-400 hover:text-white transition-colors"
+                className="text-[11px] font-semibold text-slate-400 hover:text-white transition-colors"
               >
                 {item.label}
               </button>
@@ -345,8 +290,8 @@ export default function App() {
                 ) : (
                   <button 
                     onClick={async () => { 
-                      const newUser = await signInWithGoogle(); 
-                      if (newUser) setIsMenuOpen(false); 
+                      await signInWithGoogle(); 
+                      setIsMenuOpen(false); 
                     }}
                     className="w-full py-4 rounded-2xl bg-blue-600 text-white text-center font-bold"
                   >
@@ -441,6 +386,9 @@ export default function App() {
           </motion.div>
         </div>
       </section>
+
+      {/* Build Progress Section */}
+      <BuildProgress />
 
       {/* AI Features Section */}
       <AIGenerator />
@@ -582,131 +530,55 @@ export default function App() {
         </div>
       </section>
 
-      {/* Application Form Section */}
-      <section id="apply" className="py-16 px-6">
+      {/* Application Section */}
+      <section id="apply" className="py-24 px-6 bg-slate-900/30">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-12">
+          <div className="text-center mb-16">
             <h2 className="text-5xl md:text-6xl font-bold text-white mb-6 tracking-tight font-display">Apply to Bridgelyn</h2>
-            <p className="text-xl text-slate-400 font-medium">
-              Invite-only network. Only selected candidates will be onboarded.
+            <p className="text-xl text-slate-400 font-medium max-w-2xl mx-auto">
+              Bridgelyn is an invite-only network. While our automated onboarding is being finalized, we are accepting initial applications via email.
             </p>
           </div>
 
-          <div className="bg-slate-900/50 p-12 md:p-16 rounded-[48px] border border-white/5 shadow-2xl">
-            <AnimatePresence mode="wait">
-              {submitSuccess ? (
-                <motion.div 
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="text-center py-20"
+          <div className="p-12 md:p-16 rounded-[60px] bg-gradient-to-br from-blue-600/10 to-indigo-600/10 border border-white/10 backdrop-blur-xl relative overflow-hidden group">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.1),transparent_70%)]" />
+            <div className="relative z-10 text-center space-y-10">
+              <div className="w-24 h-24 rounded-[32px] bg-blue-600 text-white flex items-center justify-center mx-auto shadow-2xl shadow-blue-600/20 group-hover:scale-110 transition-transform">
+                <Mail className="w-12 h-12" />
+              </div>
+              
+              <div className="space-y-6">
+                <h3 className="text-3xl font-bold text-white">How to Apply</h3>
+                <p className="text-lg text-slate-300 leading-relaxed">
+                  Send your portfolio, resume, and a brief statement on why you'd like to join Bridgelyn to our curation team.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-6 pt-4">
+                <a 
+                  href="mailto:jeriljoyjoseph2000@gmail.com?subject=Bridgelyn Application: [Your Name]" 
+                  className="px-12 py-6 rounded-3xl bg-white text-slate-900 font-bold text-2xl hover:bg-slate-100 transition-all shadow-2xl shadow-white/10 flex items-center justify-center gap-4 active:scale-95"
                 >
-                  <div className="w-24 h-24 bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-8 border border-emerald-500/20">
-                    <CheckCircle className="w-12 h-12" />
-                  </div>
-                  <h3 className="text-4xl font-bold text-white mb-4">Application Received!</h3>
-                  <p className="text-xl text-slate-400 mb-12">Our curation engine is reviewing your profile. We'll be in touch soon.</p>
-                  <button 
-                    onClick={() => setSubmitSuccess(false)}
-                    className="px-10 py-4 rounded-2xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all"
-                  >
-                    Submit Another
-                  </button>
-                </motion.div>
-              ) : (
-                <motion.form 
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  onSubmit={handleApply} 
-                  className="space-y-12"
-                >
-                  <div className="grid md:grid-cols-2 gap-8">
-                    <div className="space-y-3">
-                      <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Full Name</label>
-                      <input 
-                        type="text" 
-                        required
-                        value={formData.name}
-                        onChange={(e) => setFormData({...formData, name: e.target.value})}
-                        className="w-full px-6 py-4 rounded-2xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-lg text-white" 
-                        placeholder="John Doe" 
-                      />
-                    </div>
-                    <div className="space-y-3">
-                      <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">College</label>
-                      <input 
-                        type="text" 
-                        required
-                        value={formData.college}
-                        onChange={(e) => setFormData({...formData, college: e.target.value})}
-                        className="w-full px-6 py-4 rounded-2xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-lg text-white" 
-                        placeholder="University Name" 
-                      />
-                    </div>
-                    <div className="space-y-3">
-                      <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Degree</label>
-                      <input 
-                        type="text" 
-                        required
-                        value={formData.degree}
-                        onChange={(e) => setFormData({...formData, degree: e.target.value})}
-                        className="w-full px-6 py-4 rounded-2xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-lg text-white" 
-                        placeholder="B.Tech Computer Science" 
-                      />
-                    </div>
-                    <div className="space-y-3">
-                      <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Year</label>
-                      <input 
-                        type="text" 
-                        required
-                        value={formData.year}
-                        onChange={(e) => setFormData({...formData, year: e.target.value})}
-                        className="w-full px-6 py-4 rounded-2xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-lg text-white" 
-                        placeholder="3rd Year" 
-                      />
-                    </div>
-                  </div>
+                  <Mail className="w-8 h-8" /> Apply via Email
+                </a>
+                <p className="text-slate-500 font-bold tracking-widest uppercase text-xs">
+                  Response time: 24-48 hours
+                </p>
+              </div>
 
-                  <div className="space-y-3">
-                    <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Portfolio / GitHub</label>
-                    <input 
-                      type="url" 
-                      required
-                      value={formData.portfolio}
-                      onChange={(e) => setFormData({...formData, portfolio: e.target.value})}
-                      className="w-full px-6 py-4 rounded-2xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-lg text-white" 
-                      placeholder="https://github.com/yourname" 
-                    />
+              <div className="pt-12 grid grid-cols-1 md:grid-cols-3 gap-8 border-t border-white/10">
+                {[
+                  { label: 'Step 1', text: 'Prepare Portfolio' },
+                  { label: 'Step 2', text: 'Email Curation Team' },
+                  { label: 'Step 3', text: 'Interview Call' },
+                ].map((step, i) => (
+                  <div key={i} className="space-y-2">
+                    <p className="text-blue-400 text-xs font-bold uppercase tracking-widest">{step.label}</p>
+                    <p className="text-white font-bold">{step.text}</p>
                   </div>
-
-                  <div className="space-y-3">
-                    <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Why Bridgelyn?</label>
-                    <textarea 
-                      rows={4} 
-                      required
-                      value={formData.whyBridgelyn}
-                      onChange={(e) => setFormData({...formData, whyBridgelyn: e.target.value})}
-                      className="w-full px-6 py-4 rounded-2xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-lg resize-none text-white" 
-                      placeholder="Tell us about your most impactful projects..." 
-                    />
-                  </div>
-
-                  <button 
-                    type="submit" 
-                    disabled={isSubmitting}
-                    className="w-full py-6 rounded-2xl bg-blue-600 text-white font-bold text-2xl hover:bg-blue-500 transition-all shadow-xl shadow-blue-500/20 flex items-center justify-center gap-3"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="w-8 h-8 animate-spin" />
-                        <span>Submitting...</span>
-                      </>
-                    ) : (
-                      <span>Submit Application</span>
-                    )}
-                  </button>
-                </motion.form>
-              )}
-            </AnimatePresence>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -727,19 +599,52 @@ export default function App() {
           <p className="text-xl text-slate-400 mb-12 font-medium">
             Have questions or want to collaborate? We'd love to hear from you.
           </p>
-          <div className="flex flex-col md:flex-row items-center justify-center gap-6">
+          <div className="flex flex-col md:flex-row items-center justify-center gap-4">
             <a 
               href="mailto:jeriljoyjoseph2000@gmail.com" 
-              className="px-10 py-5 rounded-3xl bg-blue-600 text-white font-bold text-xl hover:bg-blue-500 transition-all shadow-2xl shadow-blue-500/20 flex items-center gap-3"
+              className="px-8 py-4 rounded-2xl bg-blue-600 text-white font-bold text-lg hover:bg-blue-500 transition-all shadow-2xl shadow-blue-500/20 flex items-center gap-3 w-full md:w-auto justify-center"
             >
-              <Mail className="w-6 h-6" /> jeriljoyjoseph2000@gmail.com
+              <Mail className="w-5 h-5" /> jeriljoyjoseph2000@gmail.com
             </a>
             <a 
               href="mailto:vuegenixtech@gmail.com" 
-              className="px-10 py-5 rounded-3xl bg-white/5 border border-white/10 text-white font-bold text-xl hover:bg-white/10 transition-all flex items-center gap-3"
+              className="px-8 py-4 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-lg hover:bg-white/10 transition-all flex items-center gap-3 w-full md:w-auto justify-center"
             >
-              <Mail className="w-6 h-6" /> vuegenixtech@gmail.com
+              <Mail className="w-5 h-5" /> vuegenixtech@gmail.com
             </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Support & Mentorship Section */}
+      <section id="support" className="py-16 px-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="p-12 rounded-[60px] bg-gradient-to-br from-blue-600/10 to-indigo-600/10 border border-white/10 backdrop-blur-xl relative overflow-hidden group">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.1),transparent_70%)]" />
+            <div className="relative z-10 text-center space-y-8">
+              <div className="w-20 h-20 rounded-3xl bg-blue-600 text-white flex items-center justify-center mx-auto shadow-2xl shadow-blue-600/20 group-hover:scale-110 transition-transform">
+                <Mail className="w-10 h-10" />
+              </div>
+              <h2 className="text-4xl md:text-5xl font-bold text-white tracking-tight font-display">Support & Mentorship</h2>
+              <p className="text-xl text-slate-400 max-w-2xl mx-auto font-medium">
+                We're here to help you navigate your career journey. Reach out for project guidance or direct mentorship.
+              </p>
+              
+              <div className="grid md:grid-cols-2 gap-6 pt-8">
+                <div className="p-6 rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card">
+                  <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Project Works & Guidance</h3>
+                  <a href="mailto:vuegenixtech@gmail.com" className="text-lg font-bold text-blue-400 hover:text-blue-300 transition-colors break-all">
+                    vuegenixtech@gmail.com
+                  </a>
+                </div>
+                <div className="p-6 rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card">
+                  <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Direct Mentorship</h3>
+                  <a href="mailto:jeriljoyjoseph2000@gmail.com" className="text-lg font-bold text-indigo-400 hover:text-indigo-300 transition-colors break-all">
+                    jeriljoyjoseph2000@gmail.com
+                  </a>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -761,6 +666,7 @@ export default function App() {
                 <a href="#problem" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-sm font-semibold">Problem</a>
                 <a href="#solution" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-sm font-semibold">Solution</a>
                 <button onClick={() => setView('eligibility')} className="text-slate-500 hover:text-white text-sm font-semibold text-left">Eligibility</button>
+                <a href="#support" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-sm font-semibold text-left">Support</a>
                 <button onClick={() => setView('dashboard')} className="text-slate-500 hover:text-white text-sm font-semibold text-left">Admin</button>
               </div>
               <div className="flex flex-col gap-4">
