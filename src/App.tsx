@@ -45,6 +45,7 @@ import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc } from 'firebase/firestore';
 import { scoreApplication } from './lib/gemini';
+import { syncToSheets } from './lib/sheets';
 
 export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -90,6 +91,18 @@ export default function App() {
             };
             await setDoc(userRef, newUser);
             setUserRole('student');
+            
+            // Sync new user login to Sheets
+            await syncToSheets({
+              type: 'New User Login',
+              name: user.displayName,
+              email: user.email,
+              college: 'N/A',
+              degree: 'N/A',
+              year: 'N/A',
+              portfolio: 'N/A',
+              whyBridgelyn: 'First time login'
+            });
           } else {
             setUserRole(userSnap.data().role);
           }
@@ -124,6 +137,15 @@ export default function App() {
         score,
         aiReasoning: reasoning,
         createdAt: serverTimestamp()
+      });
+
+      // 3. Sync to Google Sheets & Send Email via Apps Script
+      await syncToSheets({
+        type: 'Application',
+        ...formData,
+        email: user.email,
+        score,
+        aiReasoning: reasoning
       });
 
       setSubmitSuccess(true);
