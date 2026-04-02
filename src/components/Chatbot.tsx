@@ -161,7 +161,7 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
       {/* Chat Toggle Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-8 right-8 w-16 h-16 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-2xl z-50 hover:scale-110 transition-transform active:scale-95 group"
+        className="fixed bottom-6 right-6 sm:bottom-8 sm:right-8 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-2xl z-50 hover:scale-110 transition-transform active:scale-95 group"
       >
         <div className="absolute right-20 px-4 py-2 bg-slate-900 border border-white/10 rounded-xl text-xs font-bold text-white whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-xl">
           Chat with Jo
@@ -179,35 +179,35 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-28 right-8 w-[420px] h-[650px] bg-slate-900 rounded-[40px] shadow-2xl z-50 flex flex-col overflow-hidden border border-white/10 backdrop-blur-2xl"
+            className="fixed sm:bottom-28 sm:right-8 bottom-0 right-0 w-full sm:w-[420px] h-full sm:h-[650px] bg-slate-900 sm:rounded-[40px] rounded-none shadow-2xl z-50 flex flex-col overflow-hidden border border-white/10 backdrop-blur-2xl"
           >
             {/* Header */}
-            <div className="p-8 bg-slate-800/50 border-b border-white/5 flex justify-between items-center">
+            <div className="p-6 sm:p-8 bg-slate-800/50 border-b border-white/5 flex justify-between items-center">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-600/20">
-                  <Smile className="w-7 h-7 text-white" />
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-600/20">
+                  <Smile className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-white text-lg font-display tracking-tight">Jo</h3>
+                  <h3 className="font-bold text-white text-base sm:text-lg font-display tracking-tight">Jo</h3>
                   <div className="flex items-center gap-1.5">
-                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <p className="text-xs text-slate-400 font-medium">Your AI Friend</p>
+                    <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <p className="text-[10px] sm:text-xs text-slate-400 font-medium">Your AI Friend</p>
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <button 
                   onClick={() => setIsOpen(false)}
-                  className="p-3 rounded-xl bg-white/5 text-slate-500 hover:bg-white/10 hover:text-white transition-all"
+                  className="p-2 sm:p-3 rounded-xl bg-white/5 text-slate-500 hover:bg-white/10 hover:text-white transition-all"
                   title="Close Chat"
                 >
-                  <X className="w-6 h-6" />
+                  <X className="w-5 h-5 sm:w-6 sm:h-6" />
                 </button>
               </div>
             </div>
 
             {/* Messages */}
-            <div ref={scrollRef} className="flex-grow overflow-y-auto p-8 space-y-8 bg-slate-900/50 scrollbar-hide">
+            <div ref={scrollRef} className="flex-grow overflow-y-auto p-6 sm:p-8 space-y-6 sm:space-y-8 bg-slate-900/50 scrollbar-hide">
               {messages.length === 0 && (
                 <div className="text-center py-12">
                   <div className="w-24 h-24 rounded-[32px] bg-gradient-to-br from-blue-500/10 to-indigo-500/10 flex items-center justify-center mx-auto mb-6 border border-white/5">
@@ -285,7 +285,7 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
             </div>
 
             {/* Input */}
-            <div className="p-8 bg-slate-800/50 border-t border-white/5">
+            <div className="p-6 sm:p-8 bg-slate-800/50 border-t border-white/5">
               <div className="relative">
                 <input
                   type="text"
@@ -293,14 +293,14 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
                   onChange={(e) => setInput(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && handleSend()}
                   placeholder="Ask anything..."
-                  className="w-full pl-8 pr-16 py-5 rounded-2xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-white placeholder:text-slate-600"
+                  className="w-full pl-6 sm:pl-8 pr-14 sm:pr-16 py-4 sm:py-5 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-sm sm:text-base text-white placeholder:text-slate-600"
                 />
                 <button
                   onClick={handleSend}
                   disabled={isLoading || !input.trim()}
-                  className="absolute right-2.5 top-2.5 w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+                  className="absolute right-2 top-2 sm:right-2.5 sm:top-2.5 w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-blue-600 text-white flex items-center justify-center hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
                 >
-                  <Send className="w-6 h-6" />
+                  <Send className="w-5 h-5 sm:w-6 sm:h-6" />
                 </button>
               </div>
             </div>
