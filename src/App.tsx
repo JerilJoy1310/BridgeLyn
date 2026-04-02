@@ -185,8 +185,8 @@ export default function App() {
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3' : 'bg-transparent py-4'}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
-          <div className="flex items-center gap-2 text-2xl font-bold tracking-tight text-white font-display">
-            <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
+          <div className="flex items-center gap-2.5 text-2xl md:text-3xl font-bold tracking-tight text-white font-display">
+            <Globe className="w-7 h-7 md:w-8 md:h-8 text-blue-500" /> Bridgelyn
           </div>
           
           <div className="hidden md:flex items-center gap-6">
@@ -293,9 +293,9 @@ export default function App() {
                       await signInWithGoogle(); 
                       setIsMenuOpen(false); 
                     }}
-                    className="w-full py-4 rounded-2xl bg-blue-600 text-white text-center font-bold"
+                    className="w-full py-4 rounded-2xl bg-blue-600 text-white text-center font-bold flex items-center justify-center gap-2"
                   >
-                    Login with Google
+                    <LogIn className="w-5 h-5" /> Sign Up
                   </button>
                 )}
               </div>
@@ -326,20 +326,20 @@ export default function App() {
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-              className="text-6xl md:text-8xl font-bold text-white tracking-tight mb-8 leading-[1.05] font-display"
+              className="text-5xl sm:text-7xl md:text-9xl font-bold text-white tracking-tight mb-8 leading-[1.1] md:leading-[1.05] font-display"
             >
-              Connecting <span className="text-gradient-blue">Ambition</span> <br />
+              Connecting <span className="text-gradient-blue">Ambition</span> <br className="hidden sm:block" />
               with <span className="text-gradient-silver">Experience</span>
             </motion.h1>
-            <p className="text-xl md:text-2xl text-slate-400 max-w-3xl mx-auto mb-12 leading-relaxed font-medium">
+            <p className="text-lg md:text-2xl text-slate-400 max-w-3xl mx-auto mb-12 leading-relaxed font-medium px-4 md:px-0">
               A curated network connecting high-potential students with industry professionals — through trust, not noise.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
-              <a href="#apply" className="w-full sm:w-auto px-10 py-5 rounded-2xl bg-blue-600 text-white font-bold text-xl hover:bg-blue-500 transition-all flex items-center justify-center gap-2 group shadow-2xl shadow-blue-500/20">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-6 px-6 sm:px-0">
+              <a href="#apply" className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-blue-600 text-white font-bold text-lg md:text-xl hover:bg-blue-500 transition-all flex items-center justify-center gap-2 group shadow-2xl shadow-blue-500/20">
                 <Zap className="w-6 h-6" /> Apply for Access
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </a>
-              <a href="#audience" className="w-full sm:w-auto px-10 py-5 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-xl hover:bg-white/10 transition-all flex items-center justify-center gap-2">
+              <a href="#audience" className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-lg md:text-xl hover:bg-white/10 transition-all flex items-center justify-center gap-2">
                 <Search className="w-6 h-6" /> Explore Talent
               </a>
             </div>
@@ -364,7 +364,7 @@ export default function App() {
               }}
               src="https://images.unsplash.com/photo-1639322537228-f710d846310a?auto=format&fit=crop&q=80&w=2078" 
               alt="Innovation and Connection" 
-              className="w-full h-[500px] object-cover rounded-[40px] shadow-2xl border border-white/5"
+              className="w-full h-[300px] md:h-[500px] object-cover rounded-[32px] md:rounded-[40px] shadow-2xl border border-white/5"
               referrerPolicy="no-referrer"
             />
             <motion.div 
@@ -403,34 +403,34 @@ export default function App() {
               <img 
                 src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=2070" 
                 alt="Professional environment" 
-                className="w-full h-[600px] object-cover rounded-[40px] shadow-2xl border border-white/5"
+                className="w-full h-[300px] md:h-[600px] object-cover rounded-[32px] md:rounded-[40px] shadow-2xl border border-white/5"
                 referrerPolicy="no-referrer"
               />
             </div>
             <div className="order-1 lg:order-2">
-              <h2 className="text-5xl md:text-6xl font-bold text-white mb-10 tracking-tight leading-[1.1] font-display">
+              <h2 className="text-4xl md:text-6xl font-bold text-white mb-8 md:mb-10 tracking-tight leading-[1.1] font-display">
                 Today, access is <br />
                 <span className="text-red-400">broken.</span>
               </h2>
-              <div className="space-y-8">
+              <div className="space-y-6 md:space-y-8">
                 {[
                   { title: "The Noise", desc: "Professionals are overwhelmed by thousands of cold, generic messages." },
                   { title: "The Struggle", desc: "High-potential students get lost in the sea of average applications." },
                   { title: "The Gap", desc: "Real talent goes unnoticed because the bridge is too crowded." }
                 ].map((item, i) => (
-                  <div key={i} className="flex items-start gap-6">
+                  <div key={i} className="flex items-start gap-4 md:gap-6">
                     <div className="mt-1.5 w-6 h-6 rounded-full bg-red-500/10 flex items-center justify-center flex-shrink-0">
                       <X className="w-3 h-3 text-red-500" />
                     </div>
                     <div>
-                      <h4 className="text-xl font-bold text-white mb-2">{item.title}</h4>
-                      <p className="text-lg text-slate-400 leading-relaxed">{item.desc}</p>
+                      <h4 className="text-lg md:text-xl font-bold text-white mb-1 md:mb-2">{item.title}</h4>
+                      <p className="text-base md:text-lg text-slate-400 leading-relaxed">{item.desc}</p>
                     </div>
                   </div>
                 ))}
               </div>
-              <div className="mt-16 p-8 rounded-[32px] bg-white/5 border border-white/10 backdrop-blur-sm">
-                <p className="text-2xl font-medium text-slate-200 italic leading-relaxed">
+              <div className="mt-10 md:mt-16 p-6 md:p-8 rounded-[24px] md:rounded-[32px] bg-white/5 border border-white/10 backdrop-blur-sm">
+                <p className="text-xl md:text-2xl font-medium text-slate-200 italic leading-relaxed">
                   "Everyone is connected. But no one is truly accessible."
                 </p>
               </div>
@@ -498,30 +498,30 @@ export default function App() {
       <HowItWorks />
 
       {/* Audience Section */}
-      <section id="audience" className="py-16 px-6 bg-blue-600 rounded-[60px] mx-6 my-12 overflow-hidden relative">
-        <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-white/10 rounded-full blur-[150px] -z-10 translate-x-1/2 -translate-y-1/2" />
+      <section id="audience" className="py-16 px-6 bg-blue-600 rounded-[40px] md:rounded-[60px] mx-4 md:mx-6 my-12 overflow-hidden relative">
+        <div className="absolute top-0 right-0 w-[400px] md:w-[800px] h-[400px] md:h-[800px] bg-white/10 rounded-full blur-[100px] md:blur-[150px] -z-10 translate-x-1/2 -translate-y-1/2" />
         
         <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-5xl md:text-6xl font-bold text-white mb-8 tracking-tight font-display">Built for the Ecosystem</h2>
+          <div className="text-center mb-12 md:mb-16">
+            <h2 className="text-4xl md:text-6xl font-bold text-white mb-8 tracking-tight font-display">Built for the Ecosystem</h2>
           </div>
 
-          <div className="grid lg:grid-cols-3 gap-12">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-12">
             {AUDIENCE.map((group, i) => (
-              <div key={i} className="p-10 rounded-[40px] bg-white/10 border border-white/20 backdrop-blur-md flex flex-col hover:bg-white/20 transition-all duration-500">
-                <div className={`w-16 h-16 rounded-2xl bg-white/20 flex items-center justify-center mb-10`}>
-                  <group.icon className={`w-8 h-8 text-white`} />
+              <div key={i} className="p-8 md:p-10 rounded-[32px] md:rounded-[40px] bg-white/10 border border-white/20 backdrop-blur-md flex flex-col hover:bg-white/20 transition-all duration-500">
+                <div className={`w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-white/20 flex items-center justify-center mb-8 md:mb-10`}>
+                  <group.icon className={`w-7 h-7 md:w-8 md:h-8 text-white`} />
                 </div>
-                <h3 className="text-3xl font-bold text-white mb-8">{group.title}</h3>
-                <div className="space-y-6 flex-grow">
+                <h3 className="text-2xl md:text-3xl font-bold text-white mb-6 md:mb-8">{group.title}</h3>
+                <div className="space-y-4 md:space-y-6 flex-grow">
                   {group.items.map((item, j) => (
-                    <div key={j} className="flex items-center gap-4">
-                      <div className={`w-2 h-2 rounded-full bg-white`} />
-                      <p className="text-lg text-white/90 font-medium">{item}</p>
+                    <div key={j} className="flex items-center gap-3 md:gap-4">
+                      <div className={`w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-white`} />
+                      <p className="text-base md:text-lg text-white/90 font-medium">{item}</p>
                     </div>
                   ))}
                 </div>
-                <button className="mt-12 group flex items-center gap-2 text-white font-bold hover:text-white/80 transition-colors">
+                <button className="mt-10 md:mt-12 group flex items-center gap-2 text-white font-bold hover:text-white/80 transition-colors">
                   Learn more <ArrowUpRight className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                 </button>
               </div>
@@ -531,50 +531,50 @@ export default function App() {
       </section>
 
       {/* Application Section */}
-      <section id="apply" className="py-24 px-6 bg-slate-900/30">
+      <section id="apply" className="py-16 md:py-24 px-4 md:px-6 bg-slate-900/30">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-5xl md:text-6xl font-bold text-white mb-6 tracking-tight font-display">Apply to Bridgelyn</h2>
-            <p className="text-xl text-slate-400 font-medium max-w-2xl mx-auto">
+          <div className="text-center mb-12 md:mb-16">
+            <h2 className="text-4xl md:text-6xl font-bold text-white mb-6 tracking-tight font-display">Apply to Bridgelyn</h2>
+            <p className="text-lg md:text-xl text-slate-400 font-medium max-w-2xl mx-auto px-4 md:px-0">
               Bridgelyn is an invite-only network. While our automated onboarding is being finalized, we are accepting initial applications via email.
             </p>
           </div>
 
-          <div className="p-12 md:p-16 rounded-[60px] bg-gradient-to-br from-blue-600/10 to-indigo-600/10 border border-white/10 backdrop-blur-xl relative overflow-hidden group">
+          <div className="p-8 md:p-16 rounded-[40px] md:rounded-[60px] bg-gradient-to-br from-blue-600/10 to-indigo-600/10 border border-white/10 backdrop-blur-xl relative overflow-hidden group">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.1),transparent_70%)]" />
-            <div className="relative z-10 text-center space-y-10">
-              <div className="w-24 h-24 rounded-[32px] bg-blue-600 text-white flex items-center justify-center mx-auto shadow-2xl shadow-blue-600/20 group-hover:scale-110 transition-transform">
-                <Mail className="w-12 h-12" />
+            <div className="relative z-10 text-center space-y-8 md:space-y-10">
+              <div className="w-20 h-20 md:w-24 md:h-24 rounded-[24px] md:rounded-[32px] bg-blue-600 text-white flex items-center justify-center mx-auto shadow-2xl shadow-blue-600/20 group-hover:scale-110 transition-transform">
+                <Mail className="w-10 h-10 md:w-12 md:h-12" />
               </div>
               
-              <div className="space-y-6">
-                <h3 className="text-3xl font-bold text-white">How to Apply</h3>
-                <p className="text-lg text-slate-300 leading-relaxed">
+              <div className="space-y-4 md:space-y-6">
+                <h3 className="text-2xl md:text-3xl font-bold text-white">How to Apply</h3>
+                <p className="text-base md:text-lg text-slate-300 leading-relaxed">
                   Send your portfolio, resume, and a brief statement on why you'd like to join Bridgelyn to our curation team.
                 </p>
               </div>
 
-              <div className="flex flex-col gap-6 pt-4">
+              <div className="flex flex-col gap-4 md:gap-6 pt-4">
                 <a 
                   href="mailto:jeriljoyjoseph2000@gmail.com?subject=Bridgelyn Application: [Your Name]" 
-                  className="px-12 py-6 rounded-3xl bg-white text-slate-900 font-bold text-2xl hover:bg-slate-100 transition-all shadow-2xl shadow-white/10 flex items-center justify-center gap-4 active:scale-95"
+                  className="px-8 md:px-12 py-5 md:py-6 rounded-2xl md:rounded-3xl bg-white text-slate-900 font-bold text-xl md:text-2xl hover:bg-slate-100 transition-all shadow-2xl shadow-white/10 flex items-center justify-center gap-4 active:scale-95"
                 >
-                  <Mail className="w-8 h-8" /> Apply via Email
+                  <Mail className="w-6 h-6 md:w-8 md:h-8" /> Apply via Email
                 </a>
-                <p className="text-slate-500 font-bold tracking-widest uppercase text-xs">
+                <p className="text-slate-500 font-bold tracking-widest uppercase text-[10px] md:text-xs">
                   Response time: 24-48 hours
                 </p>
               </div>
 
-              <div className="pt-12 grid grid-cols-1 md:grid-cols-3 gap-8 border-t border-white/10">
+              <div className="pt-8 md:pt-12 grid grid-cols-1 sm:grid-cols-3 gap-6 md:gap-8 border-t border-white/10">
                 {[
                   { label: 'Step 1', text: 'Prepare Portfolio' },
                   { label: 'Step 2', text: 'Email Curation Team' },
                   { label: 'Step 3', text: 'Interview Call' },
                 ].map((step, i) => (
-                  <div key={i} className="space-y-2">
-                    <p className="text-blue-400 text-xs font-bold uppercase tracking-widest">{step.label}</p>
-                    <p className="text-white font-bold">{step.text}</p>
+                  <div key={i} className="space-y-1 md:space-y-2">
+                    <p className="text-blue-400 text-[10px] md:text-xs font-bold uppercase tracking-widest">{step.label}</p>
+                    <p className="text-white font-bold text-sm md:text-base">{step.text}</p>
                   </div>
                 ))}
               </div>
@@ -590,25 +590,25 @@ export default function App() {
       <AboutCreator />
 
       {/* Write to Us Section */}
-      <section id="contact" className="py-16 px-6 bg-slate-900/30">
+      <section id="contact" className="py-16 px-4 md:px-6 bg-slate-900/30">
         <div className="max-w-4xl mx-auto text-center">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-sm font-bold mb-8">
             <Mail className="w-4 h-4" /> Write to Us
           </div>
-          <h2 className="text-5xl font-bold text-white mb-8 tracking-tight font-display">Get in Touch</h2>
-          <p className="text-xl text-slate-400 mb-12 font-medium">
+          <h2 className="text-4xl md:text-5xl font-bold text-white mb-8 tracking-tight font-display">Get in Touch</h2>
+          <p className="text-lg md:text-xl text-slate-400 mb-12 font-medium px-4 md:px-0">
             Have questions or want to collaborate? We'd love to hear from you.
           </p>
-          <div className="flex flex-col md:flex-row items-center justify-center gap-4">
+          <div className="flex flex-col md:flex-row items-center justify-center gap-4 px-4 md:px-0">
             <a 
               href="mailto:jeriljoyjoseph2000@gmail.com" 
-              className="px-8 py-4 rounded-2xl bg-blue-600 text-white font-bold text-lg hover:bg-blue-500 transition-all shadow-2xl shadow-blue-500/20 flex items-center gap-3 w-full md:w-auto justify-center"
+              className="px-6 md:px-8 py-4 rounded-2xl bg-blue-600 text-white font-bold text-base md:text-lg hover:bg-blue-500 transition-all shadow-2xl shadow-blue-500/20 flex items-center gap-3 w-full md:w-auto justify-center"
             >
               <Mail className="w-5 h-5" /> jeriljoyjoseph2000@gmail.com
             </a>
             <a 
               href="mailto:vuegenixtech@gmail.com" 
-              className="px-8 py-4 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-lg hover:bg-white/10 transition-all flex items-center gap-3 w-full md:w-auto justify-center"
+              className="px-6 md:px-8 py-4 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-base md:text-lg hover:bg-white/10 transition-all flex items-center gap-3 w-full md:w-auto justify-center"
             >
               <Mail className="w-5 h-5" /> vuegenixtech@gmail.com
             </a>
@@ -617,29 +617,29 @@ export default function App() {
       </section>
 
       {/* Support & Mentorship Section */}
-      <section id="support" className="py-16 px-6">
+      <section id="support" className="py-16 px-4 md:px-6">
         <div className="max-w-4xl mx-auto">
-          <div className="p-12 rounded-[60px] bg-gradient-to-br from-blue-600/10 to-indigo-600/10 border border-white/10 backdrop-blur-xl relative overflow-hidden group">
+          <div className="p-8 md:p-12 rounded-[40px] md:rounded-[60px] bg-gradient-to-br from-blue-600/10 to-indigo-600/10 border border-white/10 backdrop-blur-xl relative overflow-hidden group">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.1),transparent_70%)]" />
-            <div className="relative z-10 text-center space-y-8">
-              <div className="w-20 h-20 rounded-3xl bg-blue-600 text-white flex items-center justify-center mx-auto shadow-2xl shadow-blue-600/20 group-hover:scale-110 transition-transform">
-                <Mail className="w-10 h-10" />
+            <div className="relative z-10 text-center space-y-6 md:space-y-8">
+              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl md:rounded-3xl bg-blue-600 text-white flex items-center justify-center mx-auto shadow-2xl shadow-blue-600/20 group-hover:scale-110 transition-transform">
+                <Mail className="w-8 h-8 md:w-10 md:h-10" />
               </div>
-              <h2 className="text-4xl md:text-5xl font-bold text-white tracking-tight font-display">Support & Mentorship</h2>
-              <p className="text-xl text-slate-400 max-w-2xl mx-auto font-medium">
+              <h2 className="text-3xl md:text-5xl font-bold text-white tracking-tight font-display">Support & Mentorship</h2>
+              <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto font-medium px-4 md:px-0">
                 We're here to help you navigate your career journey. Reach out for project guidance or direct mentorship.
               </p>
               
-              <div className="grid md:grid-cols-2 gap-6 pt-8">
-                <div className="p-6 rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card">
+              <div className="grid md:grid-cols-2 gap-4 md:gap-6 pt-6 md:pt-8">
+                <div className="p-6 rounded-[24px] md:rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card">
                   <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Project Works & Guidance</h3>
-                  <a href="mailto:vuegenixtech@gmail.com" className="text-lg font-bold text-blue-400 hover:text-blue-300 transition-colors break-all">
+                  <a href="mailto:vuegenixtech@gmail.com" className="text-base md:text-lg font-bold text-blue-400 hover:text-blue-300 transition-colors break-all">
                     vuegenixtech@gmail.com
                   </a>
                 </div>
-                <div className="p-6 rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card">
+                <div className="p-6 rounded-[24px] md:rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card">
                   <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Direct Mentorship</h3>
-                  <a href="mailto:jeriljoyjoseph2000@gmail.com" className="text-lg font-bold text-indigo-400 hover:text-indigo-300 transition-colors break-all">
+                  <a href="mailto:jeriljoyjoseph2000@gmail.com" className="text-base md:text-lg font-bold text-indigo-400 hover:text-indigo-300 transition-colors break-all">
                     jeriljoyjoseph2000@gmail.com
                   </a>
                 </div>
@@ -650,38 +650,38 @@ export default function App() {
       </section>
 
       {/* Footer */}
-      <footer className="py-12 px-6 border-t border-white/5">
+      <footer className="py-12 px-4 md:px-6 border-t border-white/5">
         <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-12">
-            <div className="flex flex-col items-center md:items-start gap-6">
-              <div className="flex items-center gap-2 text-3xl font-bold text-white font-display">
-                <Globe className="w-10 h-10 text-blue-500" /> Bridgelyn
+          <div className="flex flex-col md:flex-row justify-between items-center gap-10 md:gap-12">
+            <div className="flex flex-col items-center md:items-start gap-4 md:gap-6">
+              <div className="flex items-center gap-2 text-2xl md:text-3xl font-bold text-white font-display">
+                <Globe className="w-8 h-8 md:w-10 md:h-10 text-blue-500" /> Bridgelyn
               </div>
-              <p className="text-slate-500 text-sm font-medium">© 2026 Bridgelyn. Access isn’t given. It’s curated.</p>
+              <p className="text-slate-500 text-xs md:text-sm font-medium text-center md:text-left">© 2026 Bridgelyn. Access isn’t given. It’s curated.</p>
             </div>
             
-            <div className="flex gap-16">
-              <div className="flex flex-col gap-4">
-                <h5 className="text-white font-bold text-sm uppercase tracking-widest">Platform</h5>
-                <a href="#problem" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-sm font-semibold">Problem</a>
-                <a href="#solution" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-sm font-semibold">Solution</a>
-                <button onClick={() => setView('eligibility')} className="text-slate-500 hover:text-white text-sm font-semibold text-left">Eligibility</button>
-                <a href="#support" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-sm font-semibold text-left">Support</a>
-                <button onClick={() => setView('dashboard')} className="text-slate-500 hover:text-white text-sm font-semibold text-left">Admin</button>
+            <div className="flex gap-10 md:gap-16">
+              <div className="flex flex-col gap-3 md:gap-4">
+                <h5 className="text-white font-bold text-xs uppercase tracking-widest">Platform</h5>
+                <a href="#problem" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold">Problem</a>
+                <a href="#solution" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold">Solution</a>
+                <button onClick={() => setView('eligibility')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Eligibility</button>
+                <a href="#support" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Support</a>
+                <button onClick={() => setView('dashboard')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Admin</button>
               </div>
-              <div className="flex flex-col gap-4">
-                <h5 className="text-white font-bold text-sm uppercase tracking-widest">Connect</h5>
-                <a href="https://www.linkedin.com/in/jeril-joy-joseph/" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-blue-400 text-sm font-semibold flex items-center gap-2">
-                  <Linkedin className="w-4 h-4" /> LinkedIn
+              <div className="flex flex-col gap-3 md:gap-4">
+                <h5 className="text-white font-bold text-xs uppercase tracking-widest">Connect</h5>
+                <a href="https://www.linkedin.com/in/jeril-joy-joseph/" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-blue-400 text-xs md:text-sm font-semibold flex items-center gap-2">
+                  <Linkedin className="w-3.5 h-3.5 md:w-4 md:h-4" /> LinkedIn
                 </a>
-                <a href="https://github.com/JerilJoy1310" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-white text-sm font-semibold flex items-center gap-2">
-                  <Github className="w-4 h-4" /> GitHub
+                <a href="https://github.com/JerilJoy1310" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold flex items-center gap-2">
+                  <Github className="w-3.5 h-3.5 md:w-4 md:h-4" /> GitHub
                 </a>
-                <a href="https://jeriljoyjoseph.com/" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-emerald-400 text-sm font-semibold flex items-center gap-2">
-                  <Globe className="w-4 h-4" /> Portfolio
+                <a href="https://jeriljoyjoseph.com/" target="_blank" rel="noopener noreferrer" className="text-slate-500 hover:text-emerald-400 text-xs md:text-sm font-semibold flex items-center gap-2">
+                  <Globe className="w-3.5 h-3.5 md:w-4 md:h-4" /> Portfolio
                 </a>
-                <a href="mailto:jeriljoyjoseph2000@gmail.com" className="text-slate-500 hover:text-rose-400 text-sm font-semibold flex items-center gap-2">
-                  <Mail className="w-4 h-4" /> Contact
+                <a href="mailto:jeriljoyjoseph2000@gmail.com" className="text-slate-500 hover:text-rose-400 text-xs md:text-sm font-semibold flex items-center gap-2">
+                  <Mail className="w-3.5 h-3.5 md:w-4 md:h-4" /> Contact
                 </a>
               </div>
             </div>

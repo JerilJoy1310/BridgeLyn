@@ -64,9 +64,9 @@ export default function AIGenerator() {
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-12 gap-12">
+        <div className="grid lg:grid-cols-12 gap-6 md:gap-12">
           {/* Sidebar Tools */}
-          <div className="lg:col-span-4 space-y-4">
+          <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 md:gap-4">
             {[
               { id: 'image', icon: Image, label: 'Image Generation', desc: 'Create professional headshots or portfolio assets.' },
               { id: 'video', icon: Video, label: 'Video (Veo)', desc: 'Generate cinematic intros or project demos.' },
@@ -81,27 +81,27 @@ export default function AIGenerator() {
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1, duration: 0.5 }}
                 onClick={() => { window.open('https://gemini.google.com/', '_blank'); }}
-                className={`w-full p-4 rounded-2xl text-left transition-all flex items-start gap-3 border ${activeTool === tool.id ? 'bg-blue-600/10 border-blue-500/50 shadow-2xl shadow-blue-500/10' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
+                className={`w-full p-3 md:p-4 rounded-xl md:rounded-2xl text-left transition-all flex items-start gap-3 border ${activeTool === tool.id ? 'bg-blue-600/10 border-blue-500/50 shadow-2xl shadow-blue-500/10' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
               >
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${activeTool === tool.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
-                  <tool.icon className="w-5 h-5" />
+                <div className={`w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl flex items-center justify-center flex-shrink-0 ${activeTool === tool.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
+                  <tool.icon className="w-4 h-4 md:w-5 md:h-5" />
                 </div>
                 <div>
-                  <h4 className={`font-bold text-base ${activeTool === tool.id ? 'text-white' : 'text-slate-300'}`}>{tool.label}</h4>
-                  <p className="text-xs text-slate-500 leading-relaxed font-medium">{tool.desc}</p>
+                  <h4 className={`font-bold text-sm md:text-base ${activeTool === tool.id ? 'text-white' : 'text-slate-300'}`}>{tool.label}</h4>
+                  <p className="text-[10px] md:text-xs text-slate-500 leading-relaxed font-medium line-clamp-2">{tool.desc}</p>
                 </div>
               </motion.button>
             ))}
           </div>
 
           {/* Main Interface */}
-          <div className="lg:col-span-8 bg-slate-900/50 p-12 rounded-[48px] border border-white/5 shadow-2xl flex flex-col backdrop-blur-xl">
-            <div className="space-y-10 flex-grow">
+          <div className="lg:col-span-8 bg-slate-900/50 p-6 md:p-12 rounded-[24px] md:rounded-[48px] border border-white/5 shadow-2xl flex flex-col backdrop-blur-xl">
+            <div className="space-y-6 md:space-y-10 flex-grow">
               {/* Prompt Input */}
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Prompt</label>
-                  <div className="flex gap-2">
+              <div className="space-y-3 md:space-y-4">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 md:gap-4">
+                  <label className="text-[10px] md:text-sm font-bold text-slate-500 uppercase tracking-widest">Prompt</label>
+                  <div className="flex flex-wrap gap-1.5 md:gap-2">
                     {[
                       { tool: 'image', ideas: ['Professional LinkedIn headshot', 'Modern portfolio hero image', 'Abstract tech background'] },
                       { tool: 'video', ideas: ['Cinematic project intro', '3D product showcase', 'Futuristic city flyover'] },
@@ -112,7 +112,7 @@ export default function AIGenerator() {
                       <button
                         key={i}
                         onClick={() => setPrompt(idea)}
-                        className="text-[10px] px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-all"
+                        className="text-[8px] md:text-[10px] px-2 md:px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-all"
                       >
                         {idea}
                       </button>
@@ -124,20 +124,20 @@ export default function AIGenerator() {
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder={`Describe what you want to ${activeTool === 'search' || activeTool === 'maps' ? 'ask' : 'generate'}...`}
-                  className="w-full px-8 py-6 rounded-3xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-xl resize-none text-white placeholder:text-slate-600"
+                  className="w-full px-4 md:px-8 py-4 md:py-6 rounded-xl md:rounded-3xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-base md:text-xl resize-none text-white placeholder:text-slate-600"
                 />
               </div>
 
               {/* Options */}
               {(activeTool === 'image' || activeTool === 'video') && (
-                <div className="space-y-4">
-                  <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Aspect Ratio</label>
-                  <div className="flex flex-wrap gap-3">
+                <div className="space-y-3 md:space-y-4">
+                  <label className="text-[10px] md:text-sm font-bold text-slate-500 uppercase tracking-widest">Aspect Ratio</label>
+                  <div className="flex flex-wrap gap-2 md:gap-3">
                     {['1:1', '16:9', '9:16', '4:3', '3:4', '21:9'].map((ratio) => (
                       <button
                         key={ratio}
                         onClick={() => setAspectRatio(ratio)}
-                        className={`px-6 py-3 rounded-xl text-sm font-bold transition-all ${aspectRatio === ratio ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}
+                        className={`px-3 md:px-6 py-1.5 md:py-3 rounded-lg md:rounded-xl text-[10px] md:text-sm font-bold transition-all ${aspectRatio === ratio ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}
                       >
                         {ratio}
                       </button>
@@ -150,16 +150,16 @@ export default function AIGenerator() {
               <button
                 onClick={handleGenerate}
                 disabled={isGenerating || !prompt.trim()}
-                className="w-full py-6 rounded-3xl bg-blue-600 text-white font-bold text-2xl hover:bg-blue-500 transition-all shadow-2xl shadow-blue-600/20 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+                className="w-full py-4 md:py-6 rounded-xl md:rounded-3xl bg-blue-600 text-white font-bold text-lg md:text-2xl hover:bg-blue-500 transition-all shadow-2xl shadow-blue-600/20 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
                 {isGenerating ? (
                   <>
-                    <Loader2 className="w-8 h-8 animate-spin" />
+                    <Loader2 className="w-5 h-5 md:w-8 md:h-8 animate-spin" />
                     <span>Processing...</span>
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-8 h-8" />
+                    <Sparkles className="w-5 h-5 md:w-8 md:h-8" />
                     <span>Open AI Assistant</span>
                   </>
                 )}

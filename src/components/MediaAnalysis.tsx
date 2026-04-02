@@ -124,9 +124,9 @@ export default function MediaAnalysis() {
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-12 gap-12">
+        <div className="grid lg:grid-cols-12 gap-6 md:gap-12">
           {/* Sidebar Tools */}
-          <div className="lg:col-span-4 space-y-4">
+          <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 md:gap-4">
             {[
               { id: 'image', icon: Upload, label: 'Image Analysis', desc: 'Scan resumes, certificates, or project screenshots.' },
               { id: 'video', icon: FileVideo, label: 'Video Understanding', desc: 'Summarize lectures, demos, or interview recordings.' },
@@ -140,27 +140,27 @@ export default function MediaAnalysis() {
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1, duration: 0.5 }}
                 onClick={() => { window.open('https://gemini.google.com/', '_blank'); }}
-                className={`w-full p-4 rounded-2xl text-left transition-all flex items-start gap-3 border ${activeType === tool.id ? 'bg-blue-600/10 border-blue-500/50 shadow-2xl shadow-blue-500/10' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
+                className={`w-full p-3 md:p-4 rounded-xl md:rounded-2xl text-left transition-all flex items-start gap-3 border ${activeType === tool.id ? 'bg-blue-600/10 border-blue-500/50 shadow-2xl shadow-blue-500/10' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
               >
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${activeType === tool.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
-                  <tool.icon className="w-5 h-5" />
+                <div className={`w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl flex items-center justify-center flex-shrink-0 ${activeType === tool.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
+                  <tool.icon className="w-4 h-4 md:w-5 md:h-5" />
                 </div>
                 <div>
-                  <h4 className={`font-bold text-base ${activeType === tool.id ? 'text-white' : 'text-slate-300'}`}>{tool.label}</h4>
-                  <p className="text-xs text-slate-500 leading-relaxed font-medium">{tool.desc}</p>
+                  <h4 className={`font-bold text-sm md:text-base ${activeType === tool.id ? 'text-white' : 'text-slate-300'}`}>{tool.label}</h4>
+                  <p className="text-[10px] md:text-xs text-slate-500 leading-relaxed font-medium line-clamp-2">{tool.desc}</p>
                 </div>
               </motion.button>
             ))}
           </div>
 
           {/* Main Interface */}
-          <div className="lg:col-span-8 bg-slate-900/50 p-12 rounded-[48px] border border-white/5 shadow-2xl flex flex-col backdrop-blur-xl">
-            <div className="space-y-10 flex-grow">
+          <div className="lg:col-span-8 bg-slate-900/50 p-6 md:p-12 rounded-[24px] md:rounded-[48px] border border-white/5 shadow-2xl flex flex-col backdrop-blur-xl">
+            <div className="space-y-6 md:space-y-10 flex-grow">
               {/* File Upload */}
               {(activeType === 'image' || activeType === 'video') && (
-                <div className="space-y-4">
-                  <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Upload {activeType}</label>
-                  <div className="relative h-72 rounded-3xl border-2 border-dashed border-white/10 bg-white/5 flex flex-col items-center justify-center overflow-hidden group hover:border-blue-500/50 transition-all">
+                <div className="space-y-3 md:space-y-4">
+                  <label className="text-[10px] md:text-sm font-bold text-slate-500 uppercase tracking-widest">Upload {activeType}</label>
+                  <div className="relative h-40 md:h-72 rounded-xl md:rounded-3xl border-2 border-dashed border-white/10 bg-white/5 flex flex-col items-center justify-center overflow-hidden group hover:border-blue-500/50 transition-all">
                     {preview ? (
                       <>
                         {activeType === 'image' ? (
@@ -170,18 +170,18 @@ export default function MediaAnalysis() {
                         )}
                         <button 
                           onClick={() => { setFile(null); setPreview(null); }}
-                          className="absolute top-4 right-4 w-12 h-12 rounded-full bg-red-500 text-white flex items-center justify-center shadow-2xl hover:scale-110 transition-transform"
+                          className="absolute top-2 md:top-4 right-2 md:right-4 w-8 h-8 md:w-12 md:h-12 rounded-full bg-red-500 text-white flex items-center justify-center shadow-2xl hover:scale-110 transition-transform"
                         >
-                          <X className="w-6 h-6" />
+                          <X className="w-4 h-4 md:w-6 md:h-6" />
                         </button>
                       </>
                     ) : (
                       <>
-                        <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mb-6 group-hover:bg-blue-600/20 transition-colors">
-                          <Upload className="w-10 h-10 text-slate-500 group-hover:text-blue-400 transition-colors" />
+                        <div className="w-12 h-12 md:w-20 md:h-20 rounded-full bg-white/5 flex items-center justify-center mb-3 md:mb-6 group-hover:bg-blue-600/20 transition-colors">
+                          <Upload className="w-6 h-6 md:w-10 md:h-10 text-slate-500 group-hover:text-blue-400 transition-colors" />
                         </div>
-                        <p className="text-slate-400 font-bold text-lg">Click or drag to upload</p>
-                        <p className="text-slate-600 text-sm mt-2">Maximum file size: 10MB</p>
+                        <p className="text-slate-400 font-bold text-sm md:text-lg">Click or drag to upload</p>
+                        <p className="text-slate-600 text-[10px] mt-1">Maximum file size: 10MB</p>
                         <input 
                           type="file" 
                           accept={activeType === 'image' ? 'image/*' : 'video/*'} 
@@ -196,7 +196,7 @@ export default function MediaAnalysis() {
 
               {/* Audio Recording */}
               {activeType === 'audio' && (
-                <div className="flex flex-col items-center justify-center py-16 space-y-8">
+                <div className="flex flex-col items-center justify-center py-6 md:py-16 space-y-4 md:space-y-8">
                   <div className="relative">
                     {isRecording && (
                       <motion.div 
@@ -208,16 +208,16 @@ export default function MediaAnalysis() {
                     )}
                     <button
                       onClick={isRecording ? stopRecording : startRecording}
-                      className={`relative w-32 h-32 rounded-full flex items-center justify-center shadow-2xl transition-all z-10 ${isRecording ? 'bg-red-500 text-white' : 'bg-blue-600 text-white hover:scale-110 hover:shadow-blue-600/20'}`}
+                      className={`relative w-20 h-20 md:w-32 md:h-32 rounded-full flex items-center justify-center shadow-2xl transition-all z-10 ${isRecording ? 'bg-red-500 text-white' : 'bg-blue-600 text-white hover:scale-110 hover:shadow-blue-600/20'}`}
                     >
-                      {isRecording ? <X className="w-10 h-10" /> : <Mic className="w-10 h-10" />}
+                      {isRecording ? <X className="w-6 h-6 md:w-10 md:h-10" /> : <Mic className="w-6 h-6 md:w-10 md:h-10" />}
                     </button>
                   </div>
                   <div className="text-center">
-                    <p className="text-2xl font-bold text-white mb-2">
+                    <p className="text-lg md:text-2xl font-bold text-white mb-1 md:mb-2">
                       {isRecording ? 'Recording...' : 'Voice Transcription'}
                     </p>
-                    <p className="text-slate-500 font-medium">
+                    <p className="text-xs md:text-base text-slate-500 font-medium">
                       {isRecording ? 'Click the button to stop and analyze' : 'Click to start recording your thoughts'}
                     </p>
                   </div>
@@ -226,12 +226,12 @@ export default function MediaAnalysis() {
 
               {/* Prompt Input */}
               {activeType !== 'audio' && (
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">
+                <div className="space-y-3 md:space-y-4">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 md:gap-4">
+                    <label className="text-[10px] md:text-sm font-bold text-slate-500 uppercase tracking-widest">
                       {activeType === 'tts' ? 'Text to Convert' : 'Analysis Prompt'}
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-1.5 md:gap-2">
                       {[
                         { type: 'image', ideas: ['Summarize this resume', 'Analyze this certificate', 'Extract text from image'] },
                         { type: 'video', ideas: ['Summarize this lecture', 'Extract key takeaways', 'Analyze speaker sentiment'] },
@@ -240,7 +240,7 @@ export default function MediaAnalysis() {
                         <button
                           key={i}
                           onClick={() => setPrompt(idea)}
-                          className="text-[10px] px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-all"
+                          className="text-[8px] md:text-[10px] px-2 md:px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-all"
                         >
                           {idea}
                         </button>
@@ -252,7 +252,7 @@ export default function MediaAnalysis() {
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     placeholder={activeType === 'tts' ? 'Enter text to convert to speech...' : 'What should AI analyze in this file?'}
-                    className="w-full px-8 py-6 rounded-3xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-xl resize-none text-white placeholder:text-slate-600"
+                    className="w-full px-4 md:px-8 py-4 md:py-6 rounded-xl md:rounded-3xl bg-white/5 border border-white/10 focus:bg-white/10 focus:border-blue-500 outline-none transition-all text-base md:text-xl resize-none text-white placeholder:text-slate-600"
                   />
                 </div>
               )}
@@ -262,16 +262,16 @@ export default function MediaAnalysis() {
                 <button
                   onClick={handleProcess}
                   disabled={isProcessing || (!prompt.trim() && activeType === 'tts') || (!file && (activeType === 'image' || activeType === 'video'))}
-                  className="w-full py-6 rounded-3xl bg-blue-600 text-white font-bold text-2xl hover:bg-blue-500 transition-all shadow-2xl shadow-blue-600/20 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+                  className="w-full py-4 md:py-6 rounded-xl md:rounded-3xl bg-blue-600 text-white font-bold text-lg md:text-2xl hover:bg-blue-500 transition-all shadow-2xl shadow-blue-600/20 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
                 >
                   {isProcessing ? (
                     <>
-                      <Loader2 className="w-8 h-8 animate-spin" />
+                      <Loader2 className="w-5 h-5 md:w-8 md:h-8 animate-spin" />
                       <span>Processing...</span>
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-8 h-8" />
+                      <Sparkles className="w-5 h-5 md:w-8 md:h-8" />
                       <span>Open AI Assistant</span>
                     </>
                   )}
