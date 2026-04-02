@@ -197,18 +197,11 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
               </div>
               <div className="flex items-center gap-2">
                 <button 
-                  onClick={() => window.open('https://gemini.google.com/', '_blank')}
+                  onClick={() => setIsOpen(false)}
                   className="p-3 rounded-xl bg-white/5 text-slate-500 hover:bg-white/10 hover:text-white transition-all"
-                  title="Open Google Gemini"
+                  title="Close Chat"
                 >
-                  <Sparkles className="w-6 h-6" />
-                </button>
-                <button 
-                  onClick={toggleThinking}
-                  className={`p-3 rounded-xl transition-all ${useThinking ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 text-slate-500 hover:bg-white/10'}`}
-                  title="Toggle Thinking Mode (Requires API Key)"
-                >
-                  <Brain className="w-6 h-6" />
+                  <X className="w-6 h-6" />
                 </button>
               </div>
             </div>

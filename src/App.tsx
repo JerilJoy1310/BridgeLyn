@@ -185,11 +185,11 @@ export default function App() {
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3' : 'bg-transparent py-4'}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
-          <div className="flex items-center gap-2 text-lg font-bold tracking-tight text-white font-display">
-            <Globe className="w-5 h-5 text-blue-500" /> Bridgelyn
+          <div className="flex items-center gap-2 text-2xl font-bold tracking-tight text-white font-display">
+            <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
           </div>
           
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden md:flex items-center gap-6">
             {NAV_ITEMS.map((item) => (
               <button 
                 key={item.label} 
@@ -201,7 +201,7 @@ export default function App() {
                     window.location.hash = item.href;
                   }
                 }}
-                className="text-[11px] font-semibold text-slate-400 hover:text-white transition-colors"
+                className="text-sm font-semibold text-slate-400 hover:text-white transition-colors"
               >
                 {item.label}
               </button>
@@ -235,7 +235,7 @@ export default function App() {
                 onClick={signInWithGoogle}
                 className="px-6 py-2 rounded-full bg-blue-600 text-white text-sm font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20 flex items-center gap-2"
               >
-                <LogIn className="w-4 h-4" /> Login
+                <LogIn className="w-4 h-4" /> Sign Up
               </button>
             )}
           </div>

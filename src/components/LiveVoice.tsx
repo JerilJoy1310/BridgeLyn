@@ -45,10 +45,10 @@ export default function LiveVoice() {
               disabled={isConnecting}
               className="px-16 py-8 rounded-[32px] bg-white text-slate-900 font-bold text-2xl hover:bg-slate-100 transition-all shadow-2xl shadow-white/10 flex items-center gap-4 active:scale-95 disabled:opacity-50"
             >
-              <Play className="w-10 h-10 fill-current" /> Open Google Gemini
+              <Play className="w-10 h-10 fill-current" /> Open AI Assistant
             </button>
             <p className="text-slate-500 font-bold tracking-widest uppercase text-xs">
-              Powered by Google Gemini
+              Powered by Bridgelyn AI
             </p>
           </div>
         </div>

@@ -58,9 +58,9 @@ export default function AIGenerator() {
     <section className="py-16 px-6 bg-[#020617]">
       <div className="max-w-7xl mx-auto">
         <div className="text-center mb-16">
-          <h2 className="text-5xl md:text-6xl font-bold text-white mb-6 tracking-tight font-display">Google Gemini</h2>
+          <h2 className="text-5xl md:text-6xl font-bold text-white mb-6 tracking-tight font-display">AI Assistant</h2>
           <p className="text-xl text-slate-400 max-w-2xl mx-auto font-medium leading-relaxed">
-            Access the world's most capable AI models directly through Google Gemini.
+            Access the world's most capable AI models directly through Bridgelyn.
           </p>
         </div>
 
@@ -81,14 +81,14 @@ export default function AIGenerator() {
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1, duration: 0.5 }}
                 onClick={() => { window.open('https://gemini.google.com/', '_blank'); }}
-                className={`w-full p-6 rounded-[32px] text-left transition-all flex items-start gap-4 border ${activeTool === tool.id ? 'bg-blue-600/10 border-blue-500/50 shadow-2xl shadow-blue-500/10' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
+                className={`w-full p-4 rounded-2xl text-left transition-all flex items-start gap-3 border ${activeTool === tool.id ? 'bg-blue-600/10 border-blue-500/50 shadow-2xl shadow-blue-500/10' : 'bg-white/5 border-white/5 hover:bg-white/10'}`}
               >
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 ${activeTool === tool.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
-                  <tool.icon className="w-6 h-6" />
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${activeTool === tool.id ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-400'}`}>
+                  <tool.icon className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className={`font-bold text-lg ${activeTool === tool.id ? 'text-white' : 'text-slate-300'}`}>{tool.label}</h4>
-                  <p className="text-sm text-slate-500 leading-relaxed font-medium">{tool.desc}</p>
+                  <h4 className={`font-bold text-base ${activeTool === tool.id ? 'text-white' : 'text-slate-300'}`}>{tool.label}</h4>
+                  <p className="text-xs text-slate-500 leading-relaxed font-medium">{tool.desc}</p>
                 </div>
               </motion.button>
             ))}
@@ -99,7 +99,26 @@ export default function AIGenerator() {
             <div className="space-y-10 flex-grow">
               {/* Prompt Input */}
               <div className="space-y-4">
-                <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Prompt</label>
+                <div className="flex justify-between items-center">
+                  <label className="text-sm font-bold text-slate-500 uppercase tracking-widest">Prompt</label>
+                  <div className="flex gap-2">
+                    {[
+                      { tool: 'image', ideas: ['Professional LinkedIn headshot', 'Modern portfolio hero image', 'Abstract tech background'] },
+                      { tool: 'video', ideas: ['Cinematic project intro', '3D product showcase', 'Futuristic city flyover'] },
+                      { tool: 'music', ideas: ['Upbeat presentation track', 'Lo-fi study beats', 'Epic orchestral theme'] },
+                      { tool: 'search', ideas: ['Latest AI industry trends', 'Top tech skills for 2026', 'Remote work market analysis'] },
+                      { tool: 'maps', ideas: ['Tech hubs in Bangalore', 'Networking events in London', 'Top startups in San Francisco'] },
+                    ].find(t => t.tool === activeTool)?.ideas.map((idea, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setPrompt(idea)}
+                        className="text-[10px] px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-all"
+                      >
+                        {idea}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <textarea
                   rows={4}
                   value={prompt}
@@ -141,7 +160,7 @@ export default function AIGenerator() {
                 ) : (
                   <>
                     <Sparkles className="w-8 h-8" />
-                    <span>Open Google Gemini</span>
+                    <span>Open AI Assistant</span>
                   </>
                 )}
               </button>
