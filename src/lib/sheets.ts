@@ -54,7 +54,7 @@
  */
 
 export const syncToSheets = async (data: any) => {
-  const url = import.meta.env.VITE_SHEETS_WEBAPP_URL;
+  const url = (import.meta as any).env.VITE_SHEETS_WEBAPP_URL;
   if (!url) {
     console.warn("VITE_SHEETS_WEBAPP_URL not set. Skipping Google Sheets sync.");
     return;

@@ -42,12 +42,15 @@ export default function MediaAnalysis() {
       }
     }
 
-    // Check for API key for multimodal analysis
+    // Check for API key for multimodal analysis (only in AI Studio)
     if (activeType === 'image' || activeType === 'video') {
-      const hasKey = await (window as any).aistudio?.hasSelectedApiKey();
-      if (!hasKey) {
-        await (window as any).aistudio?.openSelectKey();
-        return;
+      const aistudio = (window as any).aistudio;
+      if (aistudio) {
+        const hasKey = await aistudio.hasSelectedApiKey();
+        if (!hasKey) {
+          await aistudio.openSelectKey();
+          return;
+        }
       }
     }
 

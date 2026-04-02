@@ -227,6 +227,16 @@ export default function App() {
             exit={{ opacity: 0, x: 100, scale: 0.95 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           >
+      {/* Auth Error Banner */}
+      {error && (
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md px-6">
+          <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm font-bold flex items-center gap-3 backdrop-blur-xl shadow-2xl">
+            <X className="w-5 h-5 flex-shrink-0" />
+            <p>Authentication Error: {error.message}. Please check if your domain is authorized in Firebase Console.</p>
+          </div>
+        </div>
+      )}
+
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3' : 'bg-transparent py-4'}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">

@@ -5,7 +5,8 @@ const getApiKey = () => {
   // Safe check for process.env.API_KEY (used in AI Studio)
   const studioKey = typeof process !== 'undefined' && (process.env as any)?.API_KEY;
   // process.env.GEMINI_API_KEY is replaced by Vite's define at build time
-  return studioKey || process.env.GEMINI_API_KEY || "";
+  // import.meta.env.VITE_GEMINI_API_KEY is the standard Vite way for Vercel/local
+  return studioKey || process.env.GEMINI_API_KEY || (import.meta as any).env.VITE_GEMINI_API_KEY || "";
 };
 
 // Create a fresh instance of GoogleGenAI to ensure it uses the most current key
@@ -17,11 +18,11 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
   const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
   const config: any = {
     systemInstruction,
-    tools: [{ googleSearch: {} }],
   };
 
   if (useThinking) {
     config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+    config.tools = [{ googleSearch: {} }];
   }
 
   const response = await ai.models.generateContent({
@@ -30,7 +31,7 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
     config,
   });
 
-  return response.text;
+  return response.candidates?.[0]?.content?.parts?.[0]?.text || "I couldn't generate a response.";
 };
 
 // 1b. Streaming Chat Response
@@ -39,11 +40,11 @@ export const getChatResponseStream = async (messages: { role: string; text: stri
   const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
   const config: any = {
     systemInstruction,
-    tools: [{ googleSearch: {} }],
   };
 
   if (useThinking) {
     config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+    config.tools = [{ googleSearch: {} }];
   }
 
   return await ai.models.generateContentStream({
@@ -66,7 +67,7 @@ export const analyzeMedia = async (file: File, prompt: string, mimeType: string)
       ]
     }
   });
-  return response.text;
+  return response.candidates?.[0]?.content?.parts?.[0]?.text || "No analysis results.";
 };
 
 // 3. Audio Transcription
@@ -82,7 +83,7 @@ export const transcribeAudio = async (audioBlob: Blob) => {
       ]
     }
   });
-  return response.text;
+  return response.candidates?.[0]?.content?.parts?.[0]?.text || "Transcription failed.";
 };
 
 // 4. Text to Speech
@@ -210,7 +211,7 @@ export const getGroundedResponse = async (prompt: string, useMaps: boolean = fal
     config: { tools },
   });
   return {
-    text: response.text,
+    text: response.candidates?.[0]?.content?.parts?.[0]?.text || "No grounded response available.",
     grounding: response.candidates?.[0]?.groundingMetadata?.groundingChunks
   };
 };
@@ -257,7 +258,8 @@ export const scoreApplication = async (applicationData: any) => {
   });
 
   try {
-    const result = JSON.parse(response.text);
+    const text = response.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const result = JSON.parse(text);
     return {
       score: result.score || 50,
       reasoning: result.reasoning || "No reasoning provided."
@@ -295,7 +297,7 @@ export const getProjectFeedback = async (project: { title: string; description: 
     contents: prompt,
   });
 
-  return response.text;
+  return response.candidates?.[0]?.content?.parts?.[0]?.text || "No feedback generated.";
 };
 
 // Helper functions

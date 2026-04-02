@@ -28,15 +28,16 @@ export default function AIGenerator() {
       }
     }
 
-    // Check for API key if using paid models
+    // Check for API key if using paid models (only in AI Studio)
     const paidTools: Tool[] = ['image', 'video', 'music'];
     if (paidTools.includes(activeTool)) {
-      const hasKey = await (window as any).aistudio?.hasSelectedApiKey();
-      if (!hasKey) {
-        await (window as any).aistudio?.openSelectKey();
-        // After opening the dialog, we assume the user will select a key.
-        // The next attempt will use the new key.
-        return;
+      const aistudio = (window as any).aistudio;
+      if (aistudio) {
+        const hasKey = await aistudio.hasSelectedApiKey();
+        if (!hasKey) {
+          await aistudio.openSelectKey();
+          return;
+        }
       }
     }
 

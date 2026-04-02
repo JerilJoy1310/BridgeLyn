@@ -47,6 +47,20 @@ export default function Chatbot() {
     }
   }, [messages]);
 
+  const toggleThinking = async () => {
+    if (!useThinking) {
+      const aistudio = (window as any).aistudio;
+      if (aistudio) {
+        const hasKey = await aistudio.hasSelectedApiKey();
+        if (!hasKey) {
+          await aistudio.openSelectKey();
+          return;
+        }
+      }
+    }
+    setUseThinking(!useThinking);
+  };
+
   const handleSend = async () => {
     if (!input.trim()) return;
 
@@ -114,7 +128,7 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
       let fullResponse = '';
 
       for await (const chunk of stream) {
-        const text = chunk.text || '';
+        const text = chunk.candidates?.[0]?.content?.parts?.[0]?.text || '';
         fullResponse += text;
         setStreamingText(fullResponse);
       }
@@ -182,9 +196,9 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
                 </div>
               </div>
               <button 
-                onClick={() => setUseThinking(!useThinking)}
+                onClick={toggleThinking}
                 className={`p-3 rounded-xl transition-all ${useThinking ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 text-slate-500 hover:bg-white/10'}`}
-                title="Toggle Thinking Mode"
+                title="Toggle Thinking Mode (Requires API Key)"
               >
                 <Brain className="w-6 h-6" />
               </button>
