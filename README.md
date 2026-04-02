@@ -1,20 +1,52 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# 🚀 BridgeLyn  
+### AI-Powered Talent Discovery & Project Showcase Platform  
 
-# Run and deploy your AI Studio app
+---
 
-This contains everything you need to run your app locally.
+## 🌟 Overview  
 
-View your app in AI Studio: https://ai.studio/apps/2c1fe114-0c60-4734-885b-811d7bf150dc
+**BridgeLyn** is an AI-powered platform that enables students to showcase their real-world skills beyond traditional resumes.  
 
-## Run Locally
+It helps learners build a **proof-of-work portfolio**, gain visibility among mentors and recruiters, and get recognized for what they can actually do — not just what’s written on paper.  
 
-**Prerequisites:**  Node.js
+BridgeLyn bridges the gap between **talent and opportunity** by focusing on practical skills, projects, and problem-solving ability.
 
+---
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## 🎯 Mission  
+
+- Shift focus from **marks → skills**  
+- Replace resumes with **real project portfolios**  
+- Enable **fair talent discovery**  
+
+---
+
+## ✨ Features  
+
+- 🔹 AI-powered project evaluation  
+- 🔹 Smart talent discovery system  
+- 🔹 Personalized AI guidance  
+- 🔹 Mentor-student collaboration  
+- 🔹 Proof-of-work portfolio builder  
+
+---
+
+## 🧠 Tech Stack  
+
+**Frontend**
+- React (Vite)  
+- TypeScript  
+- Tailwind CSS  
+
+**Backend**
+- Vercel Serverless Functions  
+
+**AI Integration**
+- Google Gemini API  
+
+**Authentication & Database**
+- Firebase  
+
+---
+
+## 🏗️ Architecture  
