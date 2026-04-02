@@ -29,7 +29,8 @@ export default function LiveVoice() {
     }
 
     // Create a fresh instance of GoogleGenAI to ensure it uses the most current key
-    const currentApiKey = (process.env as any).API_KEY || process.env.GEMINI_API_KEY || "";
+    const studioKey = typeof process !== 'undefined' && (process.env as any)?.API_KEY;
+    const currentApiKey = studioKey || process.env.GEMINI_API_KEY || "";
     const ai = new GoogleGenAI({ apiKey: currentApiKey });
 
     setIsConnecting(true);

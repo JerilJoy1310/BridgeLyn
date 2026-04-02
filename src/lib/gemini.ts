@@ -2,8 +2,10 @@ import { GoogleGenAI, Type, ThinkingLevel, Modality, GenerateContentResponse } f
 
 // Helper to get the correct API key (prioritizing the user-selected one for paid models)
 const getApiKey = () => {
-  // process.env.API_KEY is injected when a user selects a key via the AI Studio dialog
-  return (process.env as any).API_KEY || process.env.GEMINI_API_KEY || "";
+  // Safe check for process.env.API_KEY (used in AI Studio)
+  const studioKey = typeof process !== 'undefined' && (process.env as any)?.API_KEY;
+  // process.env.GEMINI_API_KEY is replaced by Vite's define at build time
+  return studioKey || process.env.GEMINI_API_KEY || "";
 };
 
 // Create a fresh instance of GoogleGenAI to ensure it uses the most current key
