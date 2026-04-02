@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user-specific information and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique ID of the user." },
+        "displayName": { "type": "string", "description": "The display name of the user." },
+        "email": { "type": "string", "format": "email", "description": "The email address of the user." },
+        "photoURL": { "type": "string", "format": "uri", "description": "The URL of the user's profile picture." },
+        "role": { "type": "string", "enum": ["student", "professional", "editor", "admin", "super_admin"], "description": "The user's role in the platform." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the profile was created." }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Application": {
+      "title": "Student Application",
+      "description": "Stores student applications for the Bridgelyn network.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The UID of the applicant." },
+        "name": { "type": "string", "description": "Full name of the applicant." },
+        "college": { "type": "string", "description": "College name." },
+        "degree": { "type": "string", "description": "Degree being pursued." },
+        "year": { "type": "string", "description": "Current year of study." },
+        "portfolio": { "type": "string", "format": "uri", "description": "Portfolio or GitHub URL." },
+        "whyBridgelyn": { "type": "string", "description": "Reason for joining Bridgelyn." },
+        "status": { "type": "string", "enum": ["pending", "reviewing", "accepted", "rejected"], "description": "Current status of the application." },
+        "score": { "type": "number", "description": "AI-generated talent score." },
+        "aiReasoning": { "type": "string", "description": "AI-generated reasoning for the talent score." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the application was submitted." }
+      },
+      "required": ["uid", "name", "college", "status"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Stores individual messages in a chat conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the user who sent the message." },
+        "role": { "type": "string", "enum": ["user", "model"], "description": "The role of the sender." },
+        "text": { "type": "string", "description": "The content of the message." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the message was sent." }
+      },
+      "required": ["userId", "role", "text", "timestamp"]
+    },
+    "StudentShowcase": {
+      "title": "Student Showcase",
+      "description": "Displays a student's projects and skills.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the student." },
+        "bio": { "type": "string", "description": "A short bio of the student." },
+        "skills": { "type": "array", "items": { "type": "string" }, "description": "A list of skills." },
+        "projects": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "title": { "type": "string" },
+              "description": { "type": "string" },
+              "link": { "type": "string", "format": "uri" },
+              "image": { "type": "string", "format": "uri" }
+            },
+            "required": ["title", "description"]
+          },
+          "description": "A list of projects."
+        },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "When the showcase was last updated." }
+      },
+      "required": ["userId", "skills", "projects"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile documents."
+    },
+    "/applications/{applicationId}": {
+      "schema": "Application",
+      "description": "Student applications."
+    },
+    "/chats/{userId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Chat history for a specific user."
+    },
+    "/showcases/{userId}": {
+      "schema": "StudentShowcase",
+      "description": "Student showcase profiles."
+    }
+  }
+}

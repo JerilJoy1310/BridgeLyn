@@ -1,0 +1,316 @@
+import { GoogleGenAI, Type, ThinkingLevel, Modality, GenerateContentResponse } from "@google/genai";
+
+// Helper to get the correct API key (prioritizing the user-selected one for paid models)
+const getApiKey = () => {
+  // process.env.API_KEY is injected when a user selects a key via the AI Studio dialog
+  return (process.env as any).API_KEY || process.env.GEMINI_API_KEY || "";
+};
+
+// Create a fresh instance of GoogleGenAI to ensure it uses the most current key
+const getAI = () => new GoogleGenAI({ apiKey: getApiKey() });
+
+// 1. Gemini Chatbot with Thinking Mode and Tools
+export const getChatResponse = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
+  const ai = getAI();
+  const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
+  const config: any = {
+    systemInstruction,
+    tools: [{ googleSearch: {} }],
+  };
+
+  if (useThinking) {
+    config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+  }
+
+  const response = await ai.models.generateContent({
+    model,
+    contents: messages.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })),
+    config,
+  });
+
+  return response.text;
+};
+
+// 1b. Streaming Chat Response
+export const getChatResponseStream = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
+  const ai = getAI();
+  const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
+  const config: any = {
+    systemInstruction,
+    tools: [{ googleSearch: {} }],
+  };
+
+  if (useThinking) {
+    config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+  }
+
+  return await ai.models.generateContentStream({
+    model,
+    contents: messages.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })),
+    config,
+  });
+};
+
+// 2. Image Analysis
+export const analyzeMedia = async (file: File, prompt: string, mimeType: string) => {
+  const ai = getAI();
+  const base64Data = await fileToBase64(file);
+  const response = await ai.models.generateContent({
+    model: "gemini-3.1-pro-preview",
+    contents: {
+      parts: [
+        { inlineData: { data: base64Data, mimeType } },
+        { text: prompt }
+      ]
+    }
+  });
+  return response.text;
+};
+
+// 3. Audio Transcription
+export const transcribeAudio = async (audioBlob: Blob) => {
+  const ai = getAI();
+  const base64Data = await blobToBase64(audioBlob);
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: {
+      parts: [
+        { inlineData: { data: base64Data, mimeType: "audio/wav" } },
+        { text: "Transcribe this audio accurately." }
+      ]
+    }
+  });
+  return response.text;
+};
+
+// 4. Text to Speech
+export const generateTTS = async (text: string, voiceName: string = "Kore") => {
+  const ai = getAI();
+  const response = await ai.models.generateContent({
+    model: "gemini-2.5-flash-preview-tts",
+    contents: [{ parts: [{ text }] }],
+    config: {
+      responseModalities: [Modality.AUDIO],
+      speechConfig: {
+        voiceConfig: {
+          // 'Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'
+          prebuiltVoiceConfig: { voiceName: 'Kore' },
+        },
+      },
+    },
+  });
+
+  const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+  if (base64Audio) {
+    const binary = atob(base64Audio);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: "audio/wav" });
+    return URL.createObjectURL(blob);
+  }
+  throw new Error("Failed to generate audio");
+};
+
+// 5. Image Generation with Aspect Ratio
+export const generateImage = async (prompt: string, aspectRatio: string = "1:1") => {
+  const ai = getAI();
+  const response = await ai.models.generateContent({
+    model: "gemini-3.1-flash-image-preview",
+    contents: { parts: [{ text: prompt }] },
+    config: {
+      imageConfig: {
+        aspectRatio: aspectRatio as any,
+        imageSize: "1K"
+      }
+    },
+  });
+
+  for (const part of response.candidates[0].content.parts) {
+    if (part.inlineData) {
+      return `data:image/png;base64,${part.inlineData.data}`;
+    }
+  }
+  throw new Error("No image generated");
+};
+
+// 6. Music Generation (Lyria)
+export const generateMusic = async (prompt: string, isFullLength: boolean = false) => {
+  const ai = getAI();
+  const model = isFullLength ? "lyria-3-pro-preview" : "lyria-3-clip-preview";
+  const response = await ai.models.generateContentStream({
+    model,
+    contents: prompt,
+  });
+
+  let audioBase64 = "";
+  let mimeType = "audio/wav";
+
+  for await (const chunk of response) {
+    const parts = chunk.candidates?.[0]?.content?.parts;
+    if (!parts) continue;
+    for (const part of parts) {
+      if (part.inlineData?.data) {
+        if (!audioBase64 && part.inlineData.mimeType) {
+          mimeType = part.inlineData.mimeType;
+        }
+        audioBase64 += part.inlineData.data;
+      }
+    }
+  }
+
+  const binary = atob(audioBase64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: mimeType });
+  return URL.createObjectURL(blob);
+};
+
+// 7. Video Generation (Veo)
+export const generateVideo = async (prompt: string, aspectRatio: "16:9" | "9:16" = "16:9") => {
+  const ai = getAI();
+  let operation = await ai.models.generateVideos({
+    model: 'veo-3.1-lite-generate-preview',
+    prompt,
+    config: {
+      numberOfVideos: 1,
+      resolution: '720p',
+      aspectRatio
+    }
+  });
+
+  while (!operation.done) {
+    await new Promise(resolve => setTimeout(resolve, 10000));
+    operation = await ai.operations.getVideosOperation({ operation });
+  }
+
+  const downloadLink = operation.response?.generatedVideos?.[0]?.video?.uri;
+  if (!downloadLink) throw new Error("Video generation failed");
+
+  const response = await fetch(downloadLink, {
+    method: 'GET',
+    headers: { 'x-goog-api-key': getApiKey() },
+  });
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
+};
+
+// 8. Search & Maps Grounding
+export const getGroundedResponse = async (prompt: string, useMaps: boolean = false) => {
+  const ai = getAI();
+  const tools: any[] = useMaps ? [{ googleMaps: {} }] : [{ googleSearch: {} }];
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: prompt,
+    config: { tools },
+  });
+  return {
+    text: response.text,
+    grounding: response.candidates?.[0]?.groundingMetadata?.groundingChunks
+  };
+};
+
+// 9. Score Application
+export const scoreApplication = async (applicationData: any) => {
+  const ai = getAI();
+  const prompt = `
+    You are an expert talent scout for Bridgelyn, a curated high-potential network.
+    Analyze the following student application and provide a talent score from 0 to 100.
+    
+    CRITERIA:
+    1. Ambition & Vision (30%): Based on the "Why Bridgelyn" statement. Look for clarity, passion, and long-term thinking.
+    2. Proof of Work (50%): Based on the Portfolio link/description. Look for real-world projects, technical depth, or creative execution.
+    3. Academic Standing (20%): Based on college, degree, and year.
+    
+    Application Data:
+    Name: ${applicationData.name}
+    College: ${applicationData.college}
+    Degree: ${applicationData.degree}
+    Year: ${applicationData.year}
+    Portfolio: ${applicationData.portfolio}
+    Statement (Why Bridgelyn): ${applicationData.whyBridgelyn}
+    
+    Return a JSON object with:
+    - "score": (number 0-100)
+    - "reasoning": (string, brief explanation of the score)
+  `;
+
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          score: { type: Type.NUMBER, description: "The talent score from 0 to 100" },
+          reasoning: { type: Type.STRING, description: "Brief explanation of the score" }
+        },
+        required: ["score", "reasoning"]
+      }
+    },
+  });
+
+  try {
+    const result = JSON.parse(response.text);
+    return {
+      score: result.score || 50,
+      reasoning: result.reasoning || "No reasoning provided."
+    };
+  } catch (e) {
+    console.error("Failed to parse score:", e);
+    return { score: 50, reasoning: "Evaluation failed." };
+  }
+};
+
+// 10. Project Feedback
+export const getProjectFeedback = async (project: { title: string; description: string; link: string; image?: string }) => {
+  const ai = getAI();
+  const prompt = `
+    You are an expert technical mentor and talent scout for Bridgelyn. 
+    Analyze the following student project and provide detailed, constructive feedback.
+    
+    PROJECT DETAILS:
+    Title: ${project.title}
+    Description: ${project.description}
+    Link: ${project.link || 'No link provided'}
+    
+    FEEDBACK CRITERIA (Align with the 10 Key Human Quotients):
+    1. Technical Implementation (IQ & DQ): Evaluate the technical depth and use of digital tools.
+    2. Problem Solving (IQ & XQ): How well does it solve the stated problem? Is the execution clear?
+    3. Creativity & Innovation (CQ): Is there something unique or "outside the box" about this?
+    4. Potential Improvements: Suggest 2-3 specific ways to take this project to the next level.
+    5. Overall Quotient Impact: Briefly mention which quotients this project demonstrates most strongly (e.g., high XQ for completion, high CQ for idea).
+ 
+    Provide the feedback in a friendly, encouraging, yet professional tone. Use Markdown for formatting.
+  `;
+
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: prompt,
+  });
+
+  return response.text;
+};
+
+// Helper functions
+const fileToBase64 = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve((reader.result as string).split(',')[1]);
+    reader.onerror = error => reject(error);
+  });
+};
+
+const blobToBase64 = (blob: Blob): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(blob);
+    reader.onload = () => resolve((reader.result as string).split(',')[1]);
+    reader.onerror = error => reject(error);
+  });
+};
