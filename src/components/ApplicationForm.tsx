@@ -36,6 +36,7 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
     organization: '',
     role: '',
     portfolio: '',
+    phone: '',
     whyBridgelyn: '',
   });
 
@@ -75,6 +76,7 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
         type: type === 'student' ? 'Student' : type === 'mentor' ? 'Mentor' : 'Company Partner',
         college: formData.organization,
         degree: formData.role,
+        phone: formData.phone,
         year: 'N/A',
         portfolio: formData.portfolio,
         whyBridgelyn: formData.whyBridgelyn
@@ -91,6 +93,7 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
               <h2 style="color: #2563eb;">New ${type} Application Received</h2>
               <p><strong>Name:</strong> ${formData.name}</p>
               <p><strong>Email:</strong> ${formData.email}</p>
+              <p><strong>Phone:</strong> ${formData.phone}</p>
               <p><strong>Organization/College:</strong> ${formData.organization}</p>
               <p><strong>Role/Title:</strong> ${formData.role}</p>
               <p><strong>Portfolio/LinkedIn:</strong> <a href="${formData.portfolio}">${formData.portfolio}</a></p>
@@ -317,6 +320,21 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                     className="w-full pl-12 pr-6 py-4 rounded-2xl bg-white/5 border border-white/10 focus:border-blue-500 outline-none transition-all text-white"
                     placeholder="e.g. Senior Engineer or 3rd Year Student"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-widest ml-1">Contact Number</label>
+                <div className="relative">
+                  <MessageSquare className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
+                  <input 
+                    type="tel"
+                    required
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    className="w-full pl-12 pr-6 py-4 rounded-2xl bg-white/5 border border-white/10 focus:border-blue-500 outline-none transition-all text-white"
+                    placeholder="+91 98765 43210"
                   />
                 </div>
               </div>

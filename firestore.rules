@@ -21,6 +21,7 @@ service cloud.firestore {
     //   - uid: string (required) - The UID of the applicant.
     //   - name: string (required) - Full name of the applicant.
     //   - email: string (required) - Email of the applicant.
+    //   - phone: string (required) - Contact number of the applicant.
     //   - organization: string (required) - College or Company name.
     //   - role: string (required) - Year of study or Job Title.
     //   - type: string (required) - 'Student Application' or 'Mentor Application'.
@@ -126,6 +127,7 @@ service cloud.firestore {
         return data.uid is string &&
                data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
                data.email is string && isValidEmail(data.email) &&
+               data.phone is string && data.phone.size() > 0 && data.phone.size() < 30 &&
                data.organization is string && data.organization.size() > 0 && data.organization.size() < 200 &&
                data.role is string && data.role.size() > 0 && data.role.size() < 100 &&
                data.type in ['Student', 'Mentor', 'Company Partner'] &&

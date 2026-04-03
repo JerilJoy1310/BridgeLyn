@@ -21,6 +21,8 @@
       "properties": {
         "uid": { "type": "string", "description": "The UID of the applicant." },
         "name": { "type": "string", "description": "Full name of the applicant." },
+        "email": { "type": "string", "format": "email", "description": "Email of the applicant." },
+        "phone": { "type": "string", "description": "Contact number of the applicant." },
         "college": { "type": "string", "description": "College name." },
         "degree": { "type": "string", "description": "Degree being pursued." },
         "year": { "type": "string", "description": "Current year of study." },
