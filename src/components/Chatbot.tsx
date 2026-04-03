@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Send, Bot, User, Sparkles, X, MessageSquare, Brain, Smile, ShieldCheck, Zap, Users, FileText, Paperclip, Loader2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { getChatResponse, getChatResponseStream } from '../lib/gemini';
+import { GenerateContentResponse } from "@google/genai";
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { collection, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 
@@ -128,12 +129,16 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
       let fullResponse = '';
 
       for await (const chunk of stream) {
-        const text = chunk.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const text = (chunk as GenerateContentResponse).text || '';
         fullResponse += text;
         setStreamingText(fullResponse);
       }
 
       setStreamingText('');
+
+      if (!fullResponse.trim()) {
+        throw new Error("Empty response from AI");
+      }
 
       // 3. Save AI response to Firestore if logged in, else local state
       if (auth.currentUser) {

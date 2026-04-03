@@ -2,20 +2,26 @@ import { GoogleGenAI, Type, ThinkingLevel, Modality, GenerateContentResponse } f
 
 // Helper to get the correct API key (prioritizing the user-selected one for paid models)
 const getApiKey = () => {
-  // Safe check for process.env.API_KEY (used in AI Studio)
-  const studioKey = typeof process !== 'undefined' && (process.env as any)?.API_KEY;
   // process.env.GEMINI_API_KEY is replaced by Vite's define at build time
   // import.meta.env.VITE_GEMINI_API_KEY is the standard Vite way for Vercel/local
-  return studioKey || process.env.GEMINI_API_KEY || (import.meta as any).env.VITE_GEMINI_API_KEY || "";
+  // Safe check for process.env.API_KEY (used in AI Studio)
+  const studioKey = typeof process !== 'undefined' && (process.env as any)?.API_KEY;
+  return process.env.GEMINI_API_KEY || (import.meta as any).env.VITE_GEMINI_API_KEY || studioKey || "";
 };
 
 // Create a fresh instance of GoogleGenAI to ensure it uses the most current key
-const getAI = () => new GoogleGenAI({ apiKey: getApiKey() });
+const getAI = () => {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    throw new Error("Gemini API Key is missing. Please set GEMINI_API_KEY in your environment.");
+  }
+  return new GoogleGenAI({ apiKey });
+};
 
 // 1. Gemini Chatbot with Thinking Mode and Tools
 export const getChatResponse = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3-flash-preview";
+  const model = "gemini-3.1-flash-lite-preview";
   const config: any = {
     systemInstruction,
   };
@@ -30,13 +36,13 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
     config,
   });
 
-  return response.candidates?.[0]?.content?.parts?.[0]?.text || "I couldn't generate a response.";
+  return response.text || "I couldn't generate a response.";
 };
 
 // 1b. Streaming Chat Response
 export const getChatResponseStream = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3-flash-preview";
+  const model = "gemini-3.1-flash-lite-preview";
   const config: any = {
     systemInstruction,
   };
@@ -65,7 +71,7 @@ export const analyzeMedia = async (file: File, prompt: string, mimeType: string)
       ]
     }
   });
-  return response.candidates?.[0]?.content?.parts?.[0]?.text || "No analysis results.";
+  return response.text || "No analysis results.";
 };
 
 // 3. Audio Transcription
@@ -81,7 +87,7 @@ export const transcribeAudio = async (audioBlob: Blob) => {
       ]
     }
   });
-  return response.candidates?.[0]?.content?.parts?.[0]?.text || "Transcription failed.";
+  return response.text || "Transcription failed.";
 };
 
 // 4. Text to Speech
@@ -209,7 +215,7 @@ export const getGroundedResponse = async (prompt: string, useMaps: boolean = fal
     config: { tools },
   });
   return {
-    text: response.candidates?.[0]?.content?.parts?.[0]?.text || "No grounded response available.",
+    text: response.text || "No grounded response available.",
     grounding: response.candidates?.[0]?.groundingMetadata?.groundingChunks
   };
 };
@@ -256,7 +262,7 @@ export const scoreApplication = async (applicationData: any) => {
   });
 
   try {
-    const text = response.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const text = response.text || "{}";
     const result = JSON.parse(text);
     return {
       score: result.score || 50,
@@ -295,7 +301,7 @@ export const getProjectFeedback = async (project: { title: string; description: 
     contents: prompt,
   });
 
-  return response.candidates?.[0]?.content?.parts?.[0]?.text || "No feedback generated.";
+  return response.text || "No feedback generated.";
 };
 
 // Helper functions
