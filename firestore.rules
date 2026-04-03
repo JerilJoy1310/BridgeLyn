@@ -20,10 +20,11 @@ service cloud.firestore {
     // Fields:
     //   - uid: string (required) - The UID of the applicant.
     //   - name: string (required) - Full name of the applicant.
-    //   - college: string (required) - College name.
-    //   - degree: string (optional) - Degree being pursued.
-    //   - year: string (optional) - Current year of study.
-    //   - portfolio: string (optional, uri format) - Portfolio or GitHub URL.
+    //   - email: string (required) - Email of the applicant.
+    //   - organization: string (required) - College or Company name.
+    //   - role: string (required) - Year of study or Job Title.
+    //   - type: string (required) - 'Student Application' or 'Mentor Application'.
+    //   - portfolio: string (optional, uri format) - Portfolio or LinkedIn URL.
     //   - whyBridgelyn: string (optional) - Reason for joining Bridgelyn.
     //   - status: string (required, enum: ['pending', 'reviewing', 'accepted', 'rejected']) - Current status.
     //   - score: number (optional) - AI-generated talent score.
@@ -120,7 +121,10 @@ service cloud.firestore {
       function isValidApplication(data) {
         return data.uid is string &&
                data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
-               data.college is string && data.college.size() > 0 && data.college.size() < 200 &&
+               data.email is string && isValidEmail(data.email) &&
+               data.organization is string && data.organization.size() > 0 && data.organization.size() < 200 &&
+               data.role is string && data.role.size() > 0 && data.role.size() < 100 &&
+               data.type in ['Student Application', 'Mentor Application'] &&
                data.status in ['pending', 'reviewing', 'Selected', 'Rejected', 'accepted', 'rejected'] &&
                data.createdAt is timestamp;
       }

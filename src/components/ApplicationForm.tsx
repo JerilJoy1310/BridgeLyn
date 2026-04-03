@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { 
   User, 
@@ -11,11 +11,13 @@ import {
   CheckCircle2,
   ArrowLeft,
   Loader2,
-  Target
+  Target,
+  LogIn
 } from 'lucide-react';
-import { db, auth, handleFirestoreError, OperationType } from '../firebase';
+import { db, auth, handleFirestoreError, OperationType, signInWithGoogle } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { syncToSheets } from '../lib/sheets';
+import { useAuthState } from 'react-firebase-hooks/auth';
 
 interface ApplicationFormProps {
   onBack: () => void;
@@ -24,37 +26,54 @@ interface ApplicationFormProps {
 type ApplicationType = 'student' | 'mentor';
 
 export default function ApplicationForm({ onBack }: ApplicationFormProps) {
+  const [user, authLoading] = useAuthState(auth);
   const [type, setType] = useState<ApplicationType | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
-    name: auth.currentUser?.displayName || '',
-    email: auth.currentUser?.email || '',
+    name: '',
+    email: '',
     organization: '', // College for students, Company for mentors
     role: '', // Year for students, Job Title for mentors
     portfolio: '',
     whyBridgelyn: '',
   });
 
+  useEffect(() => {
+    if (user) {
+      setFormData(prev => ({
+        ...prev,
+        name: user.displayName || '',
+        email: user.email || '',
+      }));
+    }
+  }, [user]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!type) return;
+    if (!type || !user) return;
     
     setLoading(true);
     try {
       const applicationData = {
         ...formData,
         type: type === 'student' ? 'Student Application' : 'Mentor Application',
-        uid: auth.currentUser?.uid || 'anonymous',
+        uid: user.uid,
         createdAt: serverTimestamp(),
         status: 'pending'
       };
 
-      // 1. Save to Firestore
+      // 1. Save to Firestore (Primary Action)
+      console.log("Saving to Firestore...");
       await addDoc(collection(db, 'applications'), applicationData);
+      console.log("Saved to Firestore successfully.");
 
-      // 2. Sync to Sheets (which triggers email notification)
-      await syncToSheets({
+      // 2. Set submitted state immediately to show success UI
+      setSubmitted(true);
+
+      // 3. Background tasks (non-blocking for UI)
+      // Sync to Sheets
+      syncToSheets({
         ...formData,
         type: type === 'student' ? 'Application' : 'Mentor Application',
         college: formData.organization,
@@ -62,46 +81,86 @@ export default function ApplicationForm({ onBack }: ApplicationFormProps) {
         year: type === 'student' ? formData.role : 'N/A',
         portfolio: formData.portfolio,
         whyBridgelyn: formData.whyBridgelyn
-      });
+      }).catch(err => console.error("Sheets sync failed:", err));
 
-      // 3. Send Email via Resend API
-      try {
-        await fetch('/api/send-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            subject: `New Bridgelyn ${type === 'student' ? 'Student' : 'Mentor'} Application: ${formData.name}`,
-            html: `
-              <div style="font-family: sans-serif; padding: 20px; color: #333;">
-                <h2 style="color: #2563eb;">New Application Received</h2>
-                <p><strong>Type:</strong> ${type === 'student' ? 'Student' : 'Mentor'}</p>
-                <p><strong>Name:</strong> ${formData.name}</p>
-                <p><strong>Email:</strong> ${formData.email}</p>
-                <p><strong>${type === 'student' ? 'College' : 'Company'}:</strong> ${formData.organization}</p>
-                <p><strong>${type === 'student' ? 'Year' : 'Role'}:</strong> ${formData.role}</p>
-                <p><strong>Portfolio/LinkedIn:</strong> <a href="${formData.portfolio}">${formData.portfolio}</a></p>
-                <p><strong>Why Bridgelyn:</strong></p>
-                <blockquote style="border-left: 4px solid #e5e7eb; padding-left: 15px; margin-left: 0;">
-                  ${formData.whyBridgelyn}
-                </blockquote>
-                <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
-                <p style="font-size: 12px; color: #666;">This is an automated notification from Bridgelyn Platform.</p>
-              </div>
-            `
-          })
-        });
-      } catch (emailErr) {
-        console.error("Failed to send email notification:", emailErr);
-      }
+      // Send Email via Resend API
+      fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: `New Bridgelyn ${type === 'student' ? 'Student' : 'Mentor'} Application: ${formData.name}`,
+          html: `
+            <div style="font-family: sans-serif; padding: 20px; color: #333;">
+              <h2 style="color: #2563eb;">New Application Received</h2>
+              <p><strong>Type:</strong> ${type === 'student' ? 'Student' : 'Mentor'}</p>
+              <p><strong>Name:</strong> ${formData.name}</p>
+              <p><strong>Email:</strong> ${formData.email}</p>
+              <p><strong>${type === 'student' ? 'College' : 'Company'}:</strong> ${formData.organization}</p>
+              <p><strong>${type === 'student' ? 'Year' : 'Role'}:</strong> ${formData.role}</p>
+              <p><strong>Portfolio/LinkedIn:</strong> <a href="${formData.portfolio}">${formData.portfolio}</a></p>
+              <p><strong>Why Bridgelyn:</strong></p>
+              <blockquote style="border-left: 4px solid #e5e7eb; padding-left: 15px; margin-left: 0;">
+                ${formData.whyBridgelyn}
+              </blockquote>
+              <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
+              <p style="font-size: 12px; color: #666;">This is an automated notification from Bridgelyn Platform.</p>
+            </div>
+          `
+        })
+      }).catch(err => console.error("Email notification failed:", err));
 
-      setSubmitted(true);
     } catch (err) {
+      console.error("Submission error:", err);
       handleFirestoreError(err, OperationType.WRITE, 'applications');
-      alert("Something went wrong. Please try again.");
+      alert("Something went wrong with the submission. Please check your connection and try again.");
     } finally {
       setLoading(false);
     }
   };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#020617]">
+        <Loader2 className="w-10 h-10 text-blue-500 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#020617]">
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="max-w-md w-full p-10 rounded-[40px] bg-white/5 border border-white/10 text-center space-y-8 backdrop-blur-xl"
+        >
+          <div className="w-20 h-20 rounded-3xl bg-blue-500/20 flex items-center justify-center mx-auto">
+            <LogIn className="w-10 h-10 text-blue-400" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-3xl font-bold text-white">Login Required</h2>
+            <p className="text-slate-400 leading-relaxed">
+              Please sign in with your Google account to submit an application. This helps us verify your identity and keep your application secure.
+            </p>
+          </div>
+          <div className="space-y-4">
+            <button 
+              onClick={signInWithGoogle}
+              className="w-full py-4 rounded-2xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all flex items-center justify-center gap-3"
+            >
+              <LogIn className="w-5 h-5" /> Sign in with Google
+            </button>
+            <button 
+              onClick={onBack}
+              className="w-full py-4 rounded-2xl bg-white/5 text-slate-400 font-bold hover:bg-white/10 transition-all"
+            >
+              Back to Home
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
 
   if (submitted) {
     return (
