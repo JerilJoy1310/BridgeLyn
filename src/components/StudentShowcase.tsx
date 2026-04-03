@@ -17,10 +17,16 @@ import {
   Loader2,
   ArrowLeft,
   MessageSquareQuote,
-  BrainCircuit
+  BrainCircuit,
+  Image as ImageIcon,
+  Users as CommunityIcon,
+  CheckCircle2,
+  CreditCard,
+  Zap as ZapIcon
 } from 'lucide-react';
-import { db, auth, handleFirestoreError, OperationType } from '../firebase';
+import { db, auth, handleFirestoreError, OperationType, storage } from '../firebase';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getProjectFeedback } from '../lib/gemini';
 
 interface Project {
@@ -49,6 +55,7 @@ export default function StudentShowcase({ userId, onBack }: StudentShowcaseProps
   const [saving, setSaving] = useState(false);
   const [showcase, setShowcase] = useState<ShowcaseData | null>(null);
   const [userData, setUserData] = useState<any>(null);
+  const [activeTab, setActiveTab] = useState<'showcase' | 'community'>('showcase');
   
   const isOwner = auth.currentUser?.uid === userId;
 
@@ -149,8 +156,26 @@ export default function StudentShowcase({ userId, onBack }: StudentShowcaseProps
       </header>
 
       <main className="max-w-7xl mx-auto px-4 md:px-8 py-6 md:py-8">
+        {/* Tab Navigation */}
+        <div className="flex items-center gap-4 mb-8 bg-white/5 p-1.5 rounded-2xl border border-white/5 w-fit">
+          <button 
+            onClick={() => setActiveTab('showcase')}
+            className={`px-6 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center gap-2 ${activeTab === 'showcase' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-slate-400 hover:text-white'}`}
+          >
+            <Briefcase className="w-4 h-4" /> Showcase
+          </button>
+          <button 
+            onClick={() => setActiveTab('community')}
+            className={`px-6 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center gap-2 ${activeTab === 'community' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-400 hover:text-white'}`}
+          >
+            <CommunityIcon className="w-4 h-4" /> Community
+          </button>
+        </div>
+
         <AnimatePresence mode="wait">
-          {isEditing ? (
+          {activeTab === 'community' ? (
+            <CommunityTab />
+          ) : isEditing ? (
             <ShowcaseEditor 
               initialData={showcase!} 
               onSave={handleSave} 
@@ -167,6 +192,120 @@ export default function StudentShowcase({ userId, onBack }: StudentShowcaseProps
         </AnimatePresence>
       </main>
     </div>
+  );
+}
+
+function CommunityTab() {
+  const benefits = [
+    {
+      title: "Exclusive Mentorship",
+      description: "Get direct access to industry experts and Bridgelyn mentors for career guidance.",
+      icon: <BrainCircuit className="w-6 h-6 text-blue-400" />
+    },
+    {
+      title: "Priority Hiring",
+      description: "Be the first to see job openings from our partner companies and startups.",
+      icon: <Briefcase className="w-6 h-6 text-emerald-400" />
+    },
+    {
+      title: "Project Collaboration",
+      description: "Find teammates for your next big build and collaborate on real-world problems.",
+      icon: <CommunityIcon className="w-6 h-6 text-indigo-400" />
+    },
+    {
+      title: "Skill Workshops",
+      description: "Free access to advanced workshops on AI, Web3, and Full-Stack development.",
+      icon: <ZapIcon className="w-6 h-6 text-amber-400" />
+    }
+  ];
+
+  return (
+    <motion.div 
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -20 }}
+      className="space-y-12"
+    >
+      {/* Hero Section */}
+      <section className="relative p-8 md:p-16 rounded-[48px] bg-gradient-to-br from-indigo-600/20 to-blue-600/20 border border-white/10 overflow-hidden text-center">
+        <div className="absolute top-0 left-0 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
+        <div className="relative z-10 max-w-3xl mx-auto space-y-6">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-bold uppercase tracking-widest mb-4">
+            <Sparkles className="w-4 h-4" /> Join the Elite
+          </div>
+          <h2 className="text-4xl md:text-6xl font-bold text-white font-display tracking-tight">
+            Bridgelyn <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">Elite Community</span>
+          </h2>
+          <p className="text-lg md:text-xl text-slate-400 leading-relaxed">
+            Connect with the top 1% of student innovators, builders, and creators. 
+            Bridge the gap between learning and industry with a community that pushes you further.
+          </p>
+          
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <button className="w-full sm:w-auto px-10 py-4 rounded-2xl bg-indigo-600 text-white font-bold hover:bg-indigo-500 transition-all shadow-xl shadow-indigo-600/20 flex items-center justify-center gap-2">
+              Join Community Now
+            </button>
+            <div className="flex items-center gap-2 text-slate-500 text-sm font-medium">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" /> 500+ Active Members
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Benefits Grid */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {benefits.map((benefit, i) => (
+          <div key={i} className="p-8 rounded-[32px] bg-white/5 border border-white/5 hover:border-white/10 transition-all group">
+            <div className="w-14 h-14 rounded-2xl bg-white/5 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+              {benefit.icon}
+            </div>
+            <h3 className="text-xl font-bold text-white mb-3">{benefit.title}</h3>
+            <p className="text-slate-400 leading-relaxed">{benefit.description}</p>
+          </div>
+        ))}
+      </section>
+
+      {/* Membership Card */}
+      <section className="max-w-2xl mx-auto">
+        <div className="p-8 md:p-12 rounded-[40px] bg-slate-900 border-2 border-indigo-500/30 relative overflow-hidden shadow-2xl">
+          <div className="absolute top-0 right-0 p-6">
+            <div className="px-4 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase">Best Value</div>
+          </div>
+          
+          <div className="space-y-8">
+            <div>
+              <h3 className="text-2xl font-bold text-white mb-2">Elite Membership</h3>
+              <p className="text-slate-400 text-sm">Full access to all community features and perks.</p>
+            </div>
+
+            <div className="flex items-baseline gap-2">
+              <span className="text-5xl font-bold text-white">₹499</span>
+              <span className="text-slate-500 font-medium">/ lifetime</span>
+            </div>
+
+            <ul className="space-y-4">
+              {[
+                "Lifetime access to Community Discord",
+                "Verified 'Elite' badge on profile",
+                "Monthly 1-on-1 with Mentor",
+                "Exclusive Job Board access",
+                "Early access to new AI tools"
+              ].map((item, i) => (
+                <li key={i} className="flex items-center gap-3 text-slate-300 text-sm">
+                  <CheckCircle2 className="w-5 h-5 text-indigo-500" /> {item}
+                </li>
+              ))}
+            </ul>
+
+            <button className="w-full py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold hover:from-blue-500 hover:to-indigo-500 transition-all shadow-xl shadow-indigo-600/20 flex items-center justify-center gap-2">
+              <CreditCard className="w-5 h-5" /> Pay & Join Elite
+            </button>
+            
+            <p className="text-center text-[10px] text-slate-600 uppercase tracking-widest font-bold">Secure Payment via Razorpay</p>
+          </div>
+        </div>
+      </section>
+    </motion.div>
   );
 }
 
@@ -365,6 +504,7 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
 }) {
   const [formData, setFormData] = useState<ShowcaseData>(initialData);
   const [skillInput, setSkillInput] = useState(initialData.skills.join(', '));
+  const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
 
   const addProject = () => {
     setFormData({
@@ -383,6 +523,22 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
     const newProjects = [...formData.projects];
     newProjects[index] = { ...newProjects[index], [field]: value };
     setFormData({ ...formData, projects: newProjects });
+  };
+
+  const handleImageUpload = async (index: number, file: File) => {
+    if (!file) return;
+    setUploadingIndex(index);
+    try {
+      const storageRef = ref(storage, `projects/${auth.currentUser?.uid}/${Date.now()}_${file.name}`);
+      await uploadBytes(storageRef, file);
+      const downloadURL = await getDownloadURL(storageRef);
+      updateProject(index, 'image', downloadURL);
+    } catch (err) {
+      console.error("Upload error:", err);
+      alert("Failed to upload image. Please try again.");
+    } finally {
+      setUploadingIndex(null);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -480,14 +636,41 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
                   />
                 </div>
                 <div className="md:col-span-2 space-y-2 md:space-y-3">
-                  <label className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Image URL (Optional)</label>
-                  <input 
-                    type="url"
-                    value={project.image}
-                    onChange={(e) => updateProject(i, 'image', e.target.value)}
-                    className="w-full px-4 md:px-5 py-2 md:py-3 rounded-lg md:rounded-xl bg-white/5 border border-white/10 focus:border-blue-500 outline-none transition-all text-white text-sm"
-                    placeholder="https://images.unsplash.com/..."
-                  />
+                  <label className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Project Image</label>
+                  <div className="flex flex-col sm:flex-row gap-4 items-start">
+                    <div className="flex-1 w-full">
+                      <input 
+                        type="url"
+                        value={project.image}
+                        onChange={(e) => updateProject(i, 'image', e.target.value)}
+                        className="w-full px-4 md:px-5 py-2 md:py-3 rounded-lg md:rounded-xl bg-white/5 border border-white/10 focus:border-blue-500 outline-none transition-all text-white text-sm"
+                        placeholder="Image URL (https://...)"
+                      />
+                    </div>
+                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                      <span className="text-slate-600 text-xs font-bold uppercase">OR</span>
+                      <label className="flex-1 sm:flex-none cursor-pointer px-4 py-2.5 rounded-xl bg-blue-600/10 border border-blue-600/20 text-blue-400 text-xs font-bold hover:bg-blue-600/20 transition-all flex items-center justify-center gap-2">
+                        {uploadingIndex === i ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <ImageIcon className="w-4 h-4" />
+                        )}
+                        {uploadingIndex === i ? 'Uploading...' : 'Upload Image'}
+                        <input 
+                          type="file" 
+                          accept="image/*" 
+                          className="hidden" 
+                          onChange={(e) => e.target.files?.[0] && handleImageUpload(i, e.target.files[0])}
+                          disabled={uploadingIndex !== null}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  {project.image && (
+                    <div className="mt-2 w-32 h-20 rounded-lg overflow-hidden border border-white/10">
+                      <img src={project.image} alt="Preview" className="w-full h-full object-cover" />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

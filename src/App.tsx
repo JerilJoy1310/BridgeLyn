@@ -27,7 +27,8 @@ import {
   User as UserIcon,
   Sparkles,
   Search,
-  Mail
+  Mail,
+  Send
 } from 'lucide-react';
 import { NAV_ITEMS, FEATURES, AUDIENCE } from './constants';
 import Dashboard from './components/Dashboard';
@@ -39,6 +40,7 @@ import StudentShowcase from './components/StudentShowcase';
 import PlatformDisclaimer from './components/PlatformDisclaimer';
 import EligibilityCriteria from './components/EligibilityCriteria';
 import HowItWorks from './components/HowItWorks';
+import ApplicationForm from './components/ApplicationForm';
 import { AboutCreator } from './components/AboutCreator';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -48,7 +50,7 @@ import { syncToSheets } from './lib/sheets';
 export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility'>('landing');
+  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply'>('landing');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [user, loading, error] = useAuthState(auth);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -164,6 +166,16 @@ export default function App() {
             </nav>
             <EligibilityCriteria />
           </motion.div>
+        ) : view === 'apply' ? (
+          <motion.div
+            key="apply"
+            initial={{ opacity: 0, x: 100 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -100, scale: 0.95 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <ApplicationForm onBack={() => setView('landing')} />
+          </motion.div>
         ) : (
           <motion.div
             key="landing"
@@ -196,6 +208,8 @@ export default function App() {
                 onClick={() => {
                   if (item.label === 'Eligibility') {
                     setView('eligibility');
+                  } else if (item.label === 'Apply') {
+                    setView('apply');
                   } else if (item.href.startsWith('#')) {
                     setView('landing');
                     window.location.hash = item.href;
@@ -262,6 +276,8 @@ export default function App() {
                       setIsMenuOpen(false);
                       if (item.label === 'Eligibility') {
                         setView('eligibility');
+                      } else if (item.label === 'Apply') {
+                        setView('apply');
                       } else if (item.href.startsWith('#')) {
                         setView('landing');
                         window.location.hash = item.href;
@@ -335,10 +351,13 @@ export default function App() {
               A curated network connecting high-potential students with industry professionals — through trust, not noise.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-6 px-6 sm:px-0">
-              <a href="#apply" className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-blue-600 text-white font-bold text-lg md:text-xl hover:bg-blue-500 transition-all flex items-center justify-center gap-2 group shadow-2xl shadow-blue-500/20">
+              <button 
+                onClick={() => setView('apply')}
+                className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-blue-600 text-white font-bold text-lg md:text-xl hover:bg-blue-500 transition-all flex items-center justify-center gap-2 group shadow-2xl shadow-blue-500/20"
+              >
                 <Zap className="w-6 h-6" /> Apply for Access
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </a>
+              </button>
               <a href="#audience" className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-lg md:text-xl hover:bg-white/10 transition-all flex items-center justify-center gap-2">
                 <Search className="w-6 h-6" /> Explore Talent
               </a>
@@ -555,12 +574,12 @@ export default function App() {
               </div>
 
               <div className="flex flex-col gap-4 md:gap-6 pt-4">
-                <a 
-                  href="mailto:jeriljoyjoseph2000@gmail.com?subject=Bridgelyn Application: [Your Name]" 
+                <button 
+                  onClick={() => setView('apply')}
                   className="px-8 md:px-12 py-5 md:py-6 rounded-2xl md:rounded-3xl bg-white text-slate-900 font-bold text-xl md:text-2xl hover:bg-slate-100 transition-all shadow-2xl shadow-white/10 flex items-center justify-center gap-4 active:scale-95"
                 >
-                  <Mail className="w-6 h-6 md:w-8 md:h-8" /> Apply via Email
-                </a>
+                  <Send className="w-6 h-6 md:w-8 md:h-8" /> Start Application
+                </button>
                 <p className="text-slate-500 font-bold tracking-widest uppercase text-[10px] md:text-xs">
                   Response time: 24-48 hours
                 </p>
@@ -600,12 +619,12 @@ export default function App() {
             Have questions or want to collaborate? We'd love to hear from you.
           </p>
           <div className="flex flex-col md:flex-row items-center justify-center gap-4 px-4 md:px-0">
-            <a 
-              href="mailto:jeriljoyjoseph2000@gmail.com" 
+            <button 
+              onClick={() => setView('apply')}
               className="px-6 md:px-8 py-4 rounded-2xl bg-blue-600 text-white font-bold text-base md:text-lg hover:bg-blue-500 transition-all shadow-2xl shadow-blue-500/20 flex items-center gap-3 w-full md:w-auto justify-center"
             >
-              <Mail className="w-5 h-5" /> jeriljoyjoseph2000@gmail.com
-            </a>
+              <Send className="w-5 h-5" /> Start Application
+            </button>
             <a 
               href="mailto:vuegenixtech@gmail.com" 
               className="px-6 md:px-8 py-4 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-base md:text-lg hover:bg-white/10 transition-all flex items-center gap-3 w-full md:w-auto justify-center"
@@ -631,17 +650,25 @@ export default function App() {
               </p>
               
               <div className="grid md:grid-cols-2 gap-4 md:gap-6 pt-6 md:pt-8">
-                <div className="p-6 rounded-[24px] md:rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card">
+                <div className="p-6 rounded-[24px] md:rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card text-left">
                   <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Project Works & Guidance</h3>
-                  <a href="mailto:vuegenixtech@gmail.com" className="text-base md:text-lg font-bold text-blue-400 hover:text-blue-300 transition-colors break-all">
-                    vuegenixtech@gmail.com
-                  </a>
+                  <button 
+                    onClick={() => setView('apply')}
+                    className="text-base md:text-lg font-bold text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-2"
+                  >
+                    Apply as Student <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <p className="text-xs text-slate-500 mt-2">Get project guidance and support.</p>
                 </div>
-                <div className="p-6 rounded-[24px] md:rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card">
+                <div className="p-6 rounded-[24px] md:rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all group/card text-left">
                   <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Direct Mentorship</h3>
-                  <a href="mailto:jeriljoyjoseph2000@gmail.com" className="text-base md:text-lg font-bold text-indigo-400 hover:text-indigo-300 transition-colors break-all">
-                    jeriljoyjoseph2000@gmail.com
-                  </a>
+                  <button 
+                    onClick={() => setView('apply')}
+                    className="text-base md:text-lg font-bold text-indigo-400 hover:text-indigo-300 transition-colors flex items-center gap-2"
+                  >
+                    Join as Mentor <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <p className="text-xs text-slate-500 mt-2">Guide the next generation of talent.</p>
                 </div>
               </div>
             </div>
@@ -665,6 +692,7 @@ export default function App() {
                 <h5 className="text-white font-bold text-xs uppercase tracking-widest">Platform</h5>
                 <a href="#problem" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold">Problem</a>
                 <a href="#solution" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold">Solution</a>
+                <button onClick={() => setView('apply')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Apply</button>
                 <button onClick={() => setView('eligibility')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Eligibility</button>
                 <a href="#support" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Support</a>
                 <button onClick={() => setView('dashboard')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Admin</button>
