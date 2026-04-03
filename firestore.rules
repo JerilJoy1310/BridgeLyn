@@ -63,18 +63,22 @@ service cloud.firestore {
 
     function isSuperAdmin() {
       return isAuthenticated() &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin' ||
-          (request.auth.token.email == "jeriljoyjoseph2000@gmail.com" && request.auth.token.email_verified == true));
+        ((request.auth.token.email == "jeriljoyjoseph2000@gmail.com" && request.auth.token.email_verified == true) ||
+         (request.auth.token.email == "vuegenixtech@gmail.com" && request.auth.token.email_verified == true) ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin'));
     }
 
     function isAdmin() {
-      let role = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-      return isAuthenticated() && (isSuperAdmin() || role == 'admin');
+      return isAuthenticated() && (isSuperAdmin() || 
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
     }
 
     function isEditor() {
-      let role = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-      return isAuthenticated() && (isAdmin() || role == 'editor');
+      return isAuthenticated() && (isAdmin() || 
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'editor'));
     }
 
     function isValidEmail(email) {
@@ -124,7 +128,9 @@ service cloud.firestore {
                data.email is string && isValidEmail(data.email) &&
                data.organization is string && data.organization.size() > 0 && data.organization.size() < 200 &&
                data.role is string && data.role.size() > 0 && data.role.size() < 100 &&
-               data.type in ['Student Application', 'Mentor Application'] &&
+               data.type in ['Student', 'Mentor', 'Company Partner'] &&
+               data.portfolio is string && (data.portfolio == "" || isValidUrl(data.portfolio)) &&
+               data.whyBridgelyn is string &&
                data.status in ['pending', 'reviewing', 'Selected', 'Rejected', 'accepted', 'rejected'] &&
                data.createdAt is timestamp;
       }

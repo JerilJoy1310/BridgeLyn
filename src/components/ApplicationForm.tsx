@@ -159,22 +159,27 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-[#020617]">
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#020617] relative">
+        {/* Background Blur for the "Popup" effect */}
+        <div className="absolute inset-0 bg-[#020617]/40 backdrop-blur-sm z-0" />
+        
         <motion.div 
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="max-w-md w-full p-10 rounded-[40px] bg-white/5 border border-white/10 text-center space-y-6 backdrop-blur-xl"
+          initial={{ opacity: 0, scale: 0.8, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          className="max-w-md w-full p-10 rounded-[40px] bg-[#0f172a] border border-white/10 text-center space-y-6 shadow-2xl relative z-10"
         >
-          <div className="w-20 h-20 rounded-3xl bg-emerald-500/20 flex items-center justify-center mx-auto">
+          <div className="w-20 h-20 rounded-3xl bg-emerald-500/20 flex items-center justify-center mx-auto mb-2">
             <CheckCircle2 className="w-10 h-10 text-emerald-400" />
           </div>
-          <h2 className="text-3xl font-bold text-white">Application submitted successfully</h2>
-          <p className="text-slate-400 leading-relaxed">
-            Thank you for applying to Bridgelyn. Our team will review your application and get back to you at <strong>{formData.email}</strong> within 24-48 hours.
-          </p>
+          <div className="space-y-2">
+            <h2 className="text-3xl font-bold text-white">Application submitted successfully</h2>
+            <p className="text-slate-400 leading-relaxed">
+              Thank you for applying to Bridgelyn. Our team will review your application and get back to you at <strong>{formData.email}</strong> within 24-48 hours.
+            </p>
+          </div>
           <button 
             onClick={onBack}
-            className="w-full py-4 rounded-2xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all"
+            className="w-full py-4 rounded-2xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20"
           >
             Back to Home
           </button>
