@@ -6,11 +6,12 @@ import {
   Zap, 
   Users,
   ArrowLeft,
-  Loader2
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
 import { signInWithGoogle, auth } from '../firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 interface AuthPageProps {
   onBack: () => void;
@@ -19,12 +20,27 @@ interface AuthPageProps {
 
 export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
   const [user, loading] = useAuthState(auth);
+  const [error, setError] = useState<string | null>(null);
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
   useEffect(() => {
     if (user) {
       onSuccess();
     }
   }, [user, onSuccess]);
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setIsSigningIn(true);
+    try {
+      await signInWithGoogle();
+    } catch (err: any) {
+      console.error("Sign in error:", err);
+      setError(err.message || "Failed to sign in with Google. Please try again.");
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#020617] flex flex-col items-center justify-center p-6 relative overflow-hidden">
@@ -84,12 +100,18 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
           </div>
 
           <div className="space-y-4 pt-4">
+            {error && (
+              <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold flex items-center gap-3 animate-shake">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <p>{error}</p>
+              </div>
+            )}
             <button 
-              onClick={signInWithGoogle}
-              disabled={loading}
+              onClick={handleGoogleSignIn}
+              disabled={loading || isSigningIn}
               className="w-full py-4 rounded-2xl bg-white text-slate-900 font-bold text-lg hover:bg-slate-100 transition-all flex items-center justify-center gap-3 shadow-xl shadow-white/5 disabled:opacity-50"
             >
-              {loading ? (
+              {loading || isSigningIn ? (
                 <Loader2 className="w-6 h-6 animate-spin" />
               ) : (
                 <>
