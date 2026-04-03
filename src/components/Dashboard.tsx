@@ -32,7 +32,8 @@ export default function Dashboard({ onBack, userRole, onViewShowcase }: {
 
   const filteredApplications = applications.filter(app => 
     (app as any).name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (app as any).college?.toLowerCase().includes(searchTerm.toLowerCase())
+    (app as any).college?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (app as any).organization?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const handleStatusUpdate = async (id: string, newStatus: string) => {
@@ -139,7 +140,9 @@ export default function Dashboard({ onBack, userRole, onViewShowcase }: {
                               {app.name}
                               <ExternalLink className="w-3.5 h-3.5 md:w-4 md:h-4 opacity-0 group-hover/name:opacity-100 transition-opacity" />
                             </div>
-                            <div className="text-xs md:text-sm text-slate-500 font-medium">{app.college} • {app.degree}</div>
+                            <div className="text-xs md:text-sm text-slate-500 font-medium">
+                              {app.organization || app.college} • {app.role || app.degree}
+                            </div>
                           </button>
                         </td>
                         <td className="px-6 md:px-8 py-4 md:py-6">

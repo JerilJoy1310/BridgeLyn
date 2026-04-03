@@ -41,6 +41,7 @@ import PlatformDisclaimer from './components/PlatformDisclaimer';
 import EligibilityCriteria from './components/EligibilityCriteria';
 import HowItWorks from './components/HowItWorks';
 import ApplicationForm from './components/ApplicationForm';
+import AuthPage from './components/AuthPage';
 import { AboutCreator } from './components/AboutCreator';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -50,7 +51,7 @@ import { syncToSheets } from './lib/sheets';
 export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply'>('landing');
+  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth'>('landing');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [user, loading, error] = useAuthState(auth);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -174,7 +175,22 @@ export default function App() {
             exit={{ opacity: 0, x: -100, scale: 0.95 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           >
-            <ApplicationForm onBack={() => setView('landing')} />
+            <ApplicationForm 
+              onBack={() => setView('landing')} 
+              onShowAuth={() => setView('auth')}
+            />
+          </motion.div>
+        ) : view === 'auth' ? (
+          <motion.div
+            key="auth"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <AuthPage 
+              onBack={() => setView('landing')} 
+              onSuccess={() => setView('landing')} 
+            />
           </motion.div>
         ) : (
           <motion.div
@@ -232,10 +248,13 @@ export default function App() {
             
             {user ? (
               <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10">
-                  <img src={user.photoURL || ''} className="w-6 h-6 rounded-full" alt="User" />
-                  <span className="text-xs font-bold text-slate-300">{user.displayName?.split(' ')[0]}</span>
-                </div>
+                <button 
+                  onClick={() => setView('dashboard')}
+                  className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                >
+                  <LayoutDashboard className="w-4 h-4 text-blue-400" />
+                  <span className="text-xs font-bold text-slate-300">Dashboard</span>
+                </button>
                 <button 
                   onClick={logout}
                   className="p-2 rounded-full hover:bg-white/10 text-slate-400 transition-colors"
@@ -246,10 +265,10 @@ export default function App() {
               </div>
             ) : (
               <button 
-                onClick={signInWithGoogle}
-                className="px-6 py-2 rounded-full bg-blue-600 text-white text-sm font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20 flex items-center gap-2"
+                onClick={() => setView('auth')}
+                className="px-6 py-2 rounded-full bg-white text-slate-900 text-sm font-bold hover:bg-slate-100 transition-all shadow-lg shadow-white/5 flex items-center gap-2"
               >
-                <LogIn className="w-4 h-4" /> Sign Up
+                <LogIn className="w-4 h-4" /> Sign In
               </button>
             )}
           </div>
@@ -297,21 +316,26 @@ export default function App() {
                   </button>
                 )}
                 {user ? (
-                  <button 
-                    onClick={() => { logout(); setIsMenuOpen(false); }}
-                    className="w-full py-4 rounded-2xl bg-white/5 text-white text-center font-bold"
-                  >
-                    Logout
-                  </button>
+                  <>
+                    <button 
+                      onClick={() => { setView('dashboard'); setIsMenuOpen(false); }}
+                      className="w-full py-4 rounded-2xl bg-blue-600/10 border border-blue-500/30 text-blue-400 font-bold flex items-center justify-center gap-3"
+                    >
+                      <LayoutDashboard className="w-5 h-5" /> My Dashboard
+                    </button>
+                    <button 
+                      onClick={() => { logout(); setIsMenuOpen(false); }}
+                      className="w-full py-4 rounded-2xl bg-white/5 border border-white/10 text-slate-400 font-bold flex items-center justify-center gap-3"
+                    >
+                      <LogOut className="w-5 h-5" /> Logout
+                    </button>
+                  </>
                 ) : (
                   <button 
-                    onClick={async () => { 
-                      await signInWithGoogle(); 
-                      setIsMenuOpen(false); 
-                    }}
-                    className="w-full py-4 rounded-2xl bg-blue-600 text-white text-center font-bold flex items-center justify-center gap-2"
+                    onClick={() => { setView('auth'); setIsMenuOpen(false); }}
+                    className="w-full py-4 rounded-2xl bg-white text-slate-900 font-bold flex items-center justify-center gap-3"
                   >
-                    <LogIn className="w-5 h-5" /> Sign Up
+                    <LogIn className="w-5 h-5" /> Sign In with Google
                   </button>
                 )}
               </div>
@@ -555,7 +579,7 @@ export default function App() {
           <div className="text-center mb-12 md:mb-16">
             <h2 className="text-4xl md:text-6xl font-bold text-white mb-6 tracking-tight font-display">Apply to Bridgelyn</h2>
             <p className="text-lg md:text-xl text-slate-400 font-medium max-w-2xl mx-auto px-4 md:px-0">
-              Bridgelyn is an invite-only network. While our automated onboarding is being finalized, we are accepting initial applications via email.
+              Bridgelyn is a curated network of high-potential talent and industry experts. Submit your application to join our exclusive ecosystem.
             </p>
           </div>
 
@@ -563,13 +587,13 @@ export default function App() {
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.1),transparent_70%)]" />
             <div className="relative z-10 text-center space-y-8 md:space-y-10">
               <div className="w-20 h-20 md:w-24 md:h-24 rounded-[24px] md:rounded-[32px] bg-blue-600 text-white flex items-center justify-center mx-auto shadow-2xl shadow-blue-600/20 group-hover:scale-110 transition-transform">
-                <Mail className="w-10 h-10 md:w-12 md:h-12" />
+                <Send className="w-10 h-10 md:w-12 md:h-12" />
               </div>
               
               <div className="space-y-4 md:space-y-6">
-                <h3 className="text-2xl md:text-3xl font-bold text-white">How to Apply</h3>
+                <h3 className="text-2xl md:text-3xl font-bold text-white">Start Your Application</h3>
                 <p className="text-base md:text-lg text-slate-300 leading-relaxed">
-                  Send your portfolio, resume, and a brief statement on why you'd like to join Bridgelyn to our curation team.
+                  Fill out our simple application form with your details, portfolio, and intent. Our team reviews every application manually.
                 </p>
               </div>
 
@@ -578,7 +602,7 @@ export default function App() {
                   onClick={() => setView('apply')}
                   className="px-8 md:px-12 py-5 md:py-6 rounded-2xl md:rounded-3xl bg-white text-slate-900 font-bold text-xl md:text-2xl hover:bg-slate-100 transition-all shadow-2xl shadow-white/10 flex items-center justify-center gap-4 active:scale-95"
                 >
-                  <Send className="w-6 h-6 md:w-8 md:h-8" /> Start Application
+                  <Send className="w-6 h-6 md:w-8 md:h-8" /> Apply Now
                 </button>
                 <p className="text-slate-500 font-bold tracking-widest uppercase text-[10px] md:text-xs">
                   Response time: 24-48 hours
@@ -587,9 +611,9 @@ export default function App() {
 
               <div className="pt-8 md:pt-12 grid grid-cols-1 sm:grid-cols-3 gap-6 md:gap-8 border-t border-white/10">
                 {[
-                  { label: 'Step 1', text: 'Prepare Portfolio' },
-                  { label: 'Step 2', text: 'Email Curation Team' },
-                  { label: 'Step 3', text: 'Interview Call' },
+                  { label: 'Step 1', text: 'Sign In with Google' },
+                  { label: 'Step 2', text: 'Fill Application' },
+                  { label: 'Step 3', text: 'Manual Review' },
                 ].map((step, i) => (
                   <div key={i} className="space-y-1 md:space-y-2">
                     <p className="text-blue-400 text-[10px] md:text-xs font-bold uppercase tracking-widest">{step.label}</p>
