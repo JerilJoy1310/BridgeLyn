@@ -310,10 +310,15 @@ export const getProjectFeedback = async (project: { title: string; description: 
 };
 
 // 8. Live Job Feeds using Google Search Grounding
-export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: string = 'posted within the last 30 days') => {
+export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: string = 'posted within the last 30 days', customQuery: string = '') => {
   const ai = getAI();
   const currentDate = new Date().toISOString().split('T')[0];
-  const prompt = `Find 5-7 current, LIVE, and ACTIVE job openings in India for ${experienceLevel} (e.g., software engineering, product management, data science, marketing, finance). 
+  
+  const basePrompt = customQuery 
+    ? `Find 5-7 current, LIVE, and ACTIVE job openings in India for "${customQuery}" specifically for ${experienceLevel} candidates.`
+    : `Find 5-7 current, LIVE, and ACTIVE job openings in India for ${experienceLevel} (e.g., software engineering, product management, data science, marketing, finance).`;
+
+  const prompt = `${basePrompt}
   
   Current Date: ${currentDate}
   
@@ -329,7 +334,7 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
   3. Double-check that the application link is a direct, functional link to the specific job posting on the source platform.
   4. If a job listing mentions "expired", "no longer accepting applications", or "closed" in the search snippet or page content, DISCARD IT IMMEDIATELY.
   5. Prioritize jobs posted in the last 24-72 hours for maximum accuracy.
-  6. Ensure the job is relevant to the ${experienceLevel} criteria.
+  6. Ensure the job is relevant to the ${experienceLevel} criteria and the search query "${customQuery}".
   
   For each job, provide:
   1. Job Title

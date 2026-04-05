@@ -66,7 +66,7 @@ export default function Jobs({ user, setView }: JobsProps) {
   const fetchJobs = async (force = false) => {
     if (force && refreshCooldown > 0) return;
 
-    const cacheKey = `jobs_cache_${selectedLevel.id}_${selectedTime.id}`;
+    const cacheKey = `jobs_cache_${selectedLevel.id}_${selectedTime.id}_${searchQuery}`;
     const now = Date.now();
     const CACHE_DURATION = 15 * 60 * 1000; // 15 minutes
 
@@ -84,7 +84,7 @@ export default function Jobs({ user, setView }: JobsProps) {
     setLoading(true);
     setError(null);
     try {
-      const data = await getLiveJobFeeds(selectedLevel.query, selectedTime.query);
+      const data = await getLiveJobFeeds(selectedLevel.query, selectedTime.query, searchQuery);
       if (!data || data.length === 0) {
         setJobs([]);
         return;
@@ -175,11 +175,12 @@ export default function Jobs({ user, setView }: JobsProps) {
     }
   };
 
-  const filteredJobs = jobs.filter(job => 
-    job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    job.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    job.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    fetchJobs(true);
+  };
+
+  const filteredJobs = jobs; // We now fetch based on search query directly
 
   const getPlatformIcon = (link: string) => {
     const l = link.toLowerCase();
@@ -223,16 +224,25 @@ export default function Jobs({ user, setView }: JobsProps) {
           </div>
 
             <div className="flex flex-col gap-4 w-full md:w-auto">
-              <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                <input 
-                  type="text" 
-                  placeholder="Search jobs, companies, or keywords..." 
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full md:w-80 pl-12 pr-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50 transition-all"
-                />
-              </div>
+              <form onSubmit={handleSearch} className="relative flex gap-2">
+                <div className="relative flex-grow">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input 
+                    type="text" 
+                    placeholder="Search roles (e.g. React Dev, Analyst)..." 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full md:w-80 pl-12 pr-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50 transition-all"
+                  />
+                </div>
+                <button 
+                  type="submit"
+                  disabled={loading || !searchQuery.trim()}
+                  className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-bold text-sm hover:bg-blue-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  Search
+                </button>
+              </form>
               
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-2">
