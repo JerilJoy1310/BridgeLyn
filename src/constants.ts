@@ -19,6 +19,8 @@ export const NAV_ITEMS = [
   { label: 'Problem', href: '#problem' },
   { label: 'Solution', href: '#solution' },
   { label: 'Eligibility', href: '#eligibility' },
+  { label: 'Jobs', href: '#jobs' },
+  { label: 'Resume Checker', href: '#resume-checker' },
   { label: 'How it Works', href: '#how-it-works' },
   { label: 'For You', href: '#audience' },
   { label: 'Apply', href: '#apply' },

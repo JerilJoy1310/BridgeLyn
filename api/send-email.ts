@@ -6,13 +6,14 @@ export default async function handler(req: any, res: any) {
   }
 
   const { to, subject, body, html } = req.body;
-  const resend = new Resend(process.env.RESEND_API_KEY);
+  const apiKey = process.env.RESEND_API_KEY;
 
-  if (!process.env.RESEND_API_KEY) {
-    return res.status(500).json({ error: "RESEND_API_KEY is not configured" });
+  if (!apiKey) {
+    return res.status(500).json({ error: "RESEND_API_KEY is not configured. Please add it to your environment variables." });
   }
 
   try {
+    const resend = new Resend(apiKey);
     const { data, error } = await resend.emails.send({
       from: "Bridgelyn <onboarding@resend.dev>",
       to: to || ["jeriljoyjoseph2000@gmail.com", "vuegenixtech@gmail.com"],

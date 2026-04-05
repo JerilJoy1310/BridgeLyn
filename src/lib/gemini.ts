@@ -304,6 +304,106 @@ export const getProjectFeedback = async (project: { title: string; description: 
   return response.text || "No feedback generated.";
 };
 
+// 8. Live Job Feeds using Google Search Grounding
+export const getLiveJobFeeds = async (experienceLevel: string) => {
+  const ai = getAI();
+  const prompt = `Find 5-7 current job openings in India for ${experienceLevel} (e.g., software engineering, product management, data science, marketing, finance). 
+  Specifically look for listings on LinkedIn, Naukri.com, and Monster/foundit.
+  For each job, provide:
+  1. Job Title
+  2. Company Name
+  3. Location
+  4. Experience Required (must match the ${experienceLevel} criteria)
+  5. A brief 1-sentence description highlighting a key requirement
+  6. A direct application link to the specific job posting on LinkedIn, Naukri, or Monster/foundit.
+  
+  Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.
+  Only return the JSON array. Do not include any other text.`;
+
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: prompt,
+    config: {
+      tools: [{ googleSearch: {} }],
+      responseMimeType: "application/json",
+    },
+  });
+
+  try {
+    const text = response.text || "[]";
+    return JSON.parse(text);
+  } catch (err) {
+    console.error("Failed to parse jobs JSON:", err);
+    return [];
+  }
+};
+
+// 11. Resume Checker (ATS Score & Corrections)
+export const checkResume = async (file: File) => {
+  const ai = getAI();
+  const base64Data = await fileToBase64(file);
+  const prompt = `
+    You are an expert ATS (Applicant Tracking System) and professional resume reviewer.
+    Analyze the provided resume and provide:
+    1. An overall ATS Score (0-100).
+    2. Specific corrections and improvements categorized by:
+       - Impact (Action verbs, metrics)
+       - Formatting (Structure, readability)
+       - Keywords (Industry-specific terms)
+       - Contact Info & Links
+    3. A brief summary of the resume's strengths and weaknesses.
+
+    Return a JSON object with:
+    - "score": (number)
+    - "corrections": [
+        { "category": "string", "issue": "string", "suggestion": "string", "impact": "High" | "Medium" | "Low" }
+      ]
+    - "summary": "string"
+  `;
+
+  const response = await ai.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: {
+      parts: [
+        { inlineData: { data: base64Data, mimeType: file.type } },
+        { text: prompt }
+      ]
+    },
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          score: { type: Type.NUMBER },
+          corrections: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                category: { type: Type.STRING },
+                issue: { type: Type.STRING },
+                suggestion: { type: Type.STRING },
+                impact: { type: Type.STRING }
+              },
+              required: ["category", "issue", "suggestion", "impact"]
+            }
+          },
+          summary: { type: Type.STRING }
+        },
+        required: ["score", "corrections", "summary"]
+      }
+    }
+  });
+
+  try {
+    const text = response.text || "{}";
+    return JSON.parse(text);
+  } catch (e) {
+    console.error("Failed to parse resume check result:", e);
+    return null;
+  }
+};
+
 // Helper functions
 const fileToBase64 = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {

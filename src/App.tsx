@@ -42,6 +42,8 @@ import EligibilityCriteria from './components/EligibilityCriteria';
 import HowItWorks from './components/HowItWorks';
 import ApplicationForm from './components/ApplicationForm';
 import AuthPage from './components/AuthPage';
+import Jobs from './components/Jobs';
+import ResumeChecker from './components/ResumeChecker';
 import { AboutCreator } from './components/AboutCreator';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -51,7 +53,7 @@ import { syncToSheets } from './lib/sheets';
 export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth'>('landing');
+  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker'>('landing');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [user, loading, error] = useAuthState(auth);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -167,6 +169,54 @@ export default function App() {
             </nav>
             <EligibilityCriteria />
           </motion.div>
+        ) : view === 'jobs' ? (
+          <motion.div
+            key="jobs"
+            initial={{ opacity: 0, x: 100 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -100, scale: 0.95 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="min-h-screen bg-[#020617]"
+          >
+            <nav className={`fixed top-0 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
+              <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+                <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
+                  <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
+                </button>
+                <button 
+                  onClick={() => setView('landing')}
+                  className="px-5 py-1.5 rounded-full bg-white/5 border border-white/10 text-white text-xs font-bold hover:bg-white/10 transition-all"
+                >
+                  Back to Home
+                </button>
+              </div>
+            </nav>
+            <Jobs />
+          </motion.div>
+        ) : view === 'resume-checker' ? (
+          <motion.div
+            key="resume-checker"
+            initial={{ opacity: 0, x: 100 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -100, scale: 0.95 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="min-h-screen bg-[#020617]"
+          >
+            <nav className={`fixed top-0 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
+              <div className="max-w-7xl auto px-6 flex justify-between items-center">
+                <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
+                  <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
+                </button>
+                <button 
+                  onClick={() => setView('landing')}
+                  className="px-5 py-1.5 rounded-full bg-white/5 border border-white/10 text-white text-xs font-bold hover:bg-white/10 transition-all"
+                >
+                  Back to Home
+                </button>
+              </div>
+            </nav>
+            <ResumeChecker />
+          </motion.div>
         ) : view === 'apply' ? (
           <motion.div
             key="apply"
@@ -224,6 +274,10 @@ export default function App() {
                 onClick={() => {
                   if (item.label === 'Eligibility') {
                     setView('eligibility');
+                  } else if (item.label === 'Jobs') {
+                    setView('jobs');
+                  } else if (item.label === 'Resume Checker') {
+                    setView('resume-checker');
                   } else if (item.label === 'Apply') {
                     setView('apply');
                   } else if (item.href.startsWith('#')) {
@@ -295,6 +349,10 @@ export default function App() {
                       setIsMenuOpen(false);
                       if (item.label === 'Eligibility') {
                         setView('eligibility');
+                      } else if (item.label === 'Jobs') {
+                        setView('jobs');
+                      } else if (item.label === 'Resume Checker') {
+                        setView('resume-checker');
                       } else if (item.label === 'Apply') {
                         setView('apply');
                       } else if (item.href.startsWith('#')) {
