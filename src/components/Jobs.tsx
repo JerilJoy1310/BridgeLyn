@@ -302,7 +302,8 @@ export default function Jobs({ user, setView }: JobsProps) {
                   {error}
                 </p>
                 <p className="text-[10px] text-slate-500 font-medium uppercase tracking-widest pt-2">
-                  If you are on Vercel, ensure <code className="text-blue-400">GEMINI_API_KEY</code> or <code className="text-blue-400">VITE_GEMINI_API_KEY</code> is set in your project environment variables.
+                  If you are on Vercel, ensure <code className="text-blue-400">VITE_GEMINI_API_KEY</code> is set in your project environment variables. 
+                  <a href="https://ai.google.dev/gemini-api/docs/billing" target="_blank" rel="noopener noreferrer" className="ml-2 text-blue-400 hover:underline">Check API Quota & Billing</a>
                 </p>
               </div>
             </div>

@@ -2,16 +2,16 @@ import { GoogleGenAI, Type, ThinkingLevel, Modality, GenerateContentResponse } f
 
 // Helper to get the correct API key (prioritizing the user-selected one for paid models)
 const getApiKey = () => {
-  // 1. Check for standard Vite environment variable (Vercel/Local)
+  // 1. Check for Vite environment variable (Required for Vercel/Client-side)
   const viteKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
   
   // 2. Check for process.env (AI Studio / Node environments)
   const processKey = typeof process !== 'undefined' ? (process.env?.GEMINI_API_KEY || (process.env as any)?.API_KEY) : undefined;
   
-  // 3. Check for window global (if injected by platform)
-  const windowKey = typeof window !== 'undefined' ? (window as any).GEMINI_API_KEY : undefined;
+  // 3. Fallback to a non-prefixed VITE_ key if somehow available
+  const viteKeyAlt = (import.meta as any).env?.GEMINI_API_KEY;
 
-  return viteKey || processKey || windowKey || "";
+  return viteKey || processKey || viteKeyAlt || "";
 };
 
 // Create a fresh instance of GoogleGenAI to ensure it uses the most current key
