@@ -215,7 +215,7 @@ export default function App() {
             className="min-h-screen bg-[#020617]"
           >
             <nav className={`fixed top-0 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
-              <div className="max-w-7xl auto px-6 flex justify-between items-center">
+              <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
                 <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
                   <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
                 </button>

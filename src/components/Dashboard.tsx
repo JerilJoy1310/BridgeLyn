@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { 
   Users, 
   CheckCircle2, 
@@ -31,6 +32,8 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50))
   );
 
+  const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null);
+
   const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
 
   const applications = applicationsValue?.docs.map(doc => ({
@@ -55,11 +58,16 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this application?')) return;
+    setShowDeleteModal(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!showDeleteModal) return;
     try {
-      await deleteDoc(doc(db, 'applications', id));
+      await deleteDoc(doc(db, 'applications', showDeleteModal));
+      setShowDeleteModal(null);
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `applications/${id}`);
+      handleFirestoreError(err, OperationType.DELETE, `applications/${showDeleteModal}`);
     }
   };
 
@@ -265,6 +273,49 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
           </>
         )}
       </main>
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {showDeleteModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowDeleteModal(null)}
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative w-full max-w-md p-8 rounded-[32px] bg-[#0f172a] border border-white/10 shadow-2xl space-y-6"
+            >
+              <div className="w-16 h-16 rounded-2xl bg-rose-500/20 flex items-center justify-center mx-auto">
+                <Trash2 className="w-8 h-8 text-rose-400" />
+              </div>
+              <div className="text-center space-y-2">
+                <h3 className="text-2xl font-bold text-white">Delete Application?</h3>
+                <p className="text-slate-400">This action cannot be undone. Are you sure you want to remove this application from the database?</p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button 
+                  onClick={() => setShowDeleteModal(null)}
+                  className="flex-1 px-6 py-3 rounded-xl bg-white/5 text-slate-400 font-bold hover:bg-white/10 transition-all"
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={confirmDelete}
+                  className="flex-1 px-6 py-3 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-500 transition-all shadow-lg shadow-rose-600/20"
+                >
+                  Delete
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

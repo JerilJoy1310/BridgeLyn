@@ -13,7 +13,7 @@ import {
   AlertCircle,
   Building2
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
@@ -100,15 +100,13 @@ export default function ProfileForm({ user }: { user: any }) {
 
       // 2. Sync Role to Users collection
       const userRef = doc(db, 'users', user.uid);
-      const userSnap = await getDoc(userRef);
-      if (userSnap.exists()) {
-        await setDoc(userRef, {
-          ...userSnap.data(),
-          role: formData.role,
-          displayName: formData.name,
-          photoURL: formData.photoURL
-        }, { merge: true });
-      }
+      await setDoc(userRef, {
+        role: formData.role,
+        displayName: formData.name,
+        photoURL: formData.photoURL,
+        profileComplete: true,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
 
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);

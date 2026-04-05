@@ -401,10 +401,10 @@ export const checkResume = async (file: File, jobTitle: string, companyName: str
   `;
 
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-3.1-pro-preview",
     contents: {
       parts: [
-        { inlineData: { data: base64Data, mimeType: file.type } },
+        { inlineData: { data: base64Data, mimeType: file.type || "application/pdf" } },
         { text: prompt }
       ]
     },
@@ -436,9 +436,20 @@ export const checkResume = async (file: File, jobTitle: string, companyName: str
 
   try {
     const text = response.text || "{}";
-    return JSON.parse(text);
+    // Clean the text in case it's wrapped in markdown code blocks
+    const cleanedText = text.replace(/```json\n?|```/g, '').trim();
+    return JSON.parse(cleanedText);
   } catch (e) {
     console.error("Failed to parse resume check result:", e);
+    // If it fails to parse, try to find an object in the text
+    const match = response.text?.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        return JSON.parse(match[0]);
+      } catch (err) {
+        return null;
+      }
+    }
     return null;
   }
 };

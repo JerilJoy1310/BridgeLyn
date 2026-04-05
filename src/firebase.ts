@@ -12,10 +12,18 @@ export const googleProvider = new GoogleAuthProvider();
 
 export const signInWithGoogle = async () => {
   try {
-    await signInWithPopup(auth, googleProvider);
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
   } catch (error: any) {
     console.error("Error signing in with Google:", error);
-    throw error;
+    if (error.code === 'auth/popup-blocked') {
+      throw new Error("The sign-in popup was blocked by your browser. Please allow popups for this site.");
+    } else if (error.code === 'auth/cancelled-popup-request') {
+      throw new Error("The sign-in process was cancelled. Please try again.");
+    } else if (error.code === 'auth/unauthorized-domain') {
+      throw new Error("This domain is not authorized for Google Sign-in. Please check your Firebase settings.");
+    }
+    throw new Error(error.message || "Failed to sign in with Google. Please try again.");
   }
 };
 
