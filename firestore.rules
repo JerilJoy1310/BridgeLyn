@@ -12,8 +12,22 @@ service cloud.firestore {
     //   - displayName: string (optional) - The display name of the user.
     //   - email: string (required, email format) - The email address of the user.
     //   - photoURL: string (optional, uri format) - The URL of the user's profile picture.
-    //   - role: string (required, enum: ['student', 'professional', 'admin']) - The user's role.
+    //   - role: string (required, enum: ['student', 'professional', 'company', 'admin']) - The user's role.
     //   - createdAt: timestamp (required) - When the profile was created.
+    //
+    // Collection: profiles
+    // Document ID: {userId} (matches auth.uid)
+    // Fields:
+    //   - name: string (required)
+    //   - role: string (required)
+    //   - designation: string
+    //   - collegeName: string
+    //   - personalEmail: string
+    //   - collegeEmail: string
+    //   - stream: string
+    //   - currentSem: string
+    //   - cgpa: string
+    //   - updatedAt: timestamp
     //
     // Collection: applications
     // Document ID: {applicationId}
@@ -103,7 +117,7 @@ service cloud.firestore {
       function isValidUser(data) {
         return data.uid is string &&
                data.email is string && isValidEmail(data.email) &&
-               data.role in ['student', 'professional', 'editor', 'admin', 'super_admin'] &&
+               data.role in ['student', 'professional', 'company', 'editor', 'admin', 'super_admin'] &&
                data.createdAt is timestamp;
       }
 
@@ -115,10 +129,25 @@ service cloud.firestore {
       
       allow update: if (isOwner(userId) && 
                         isValidUser(request.resource.data) &&
-                        request.resource.data.role == resource.data.role) || // Cannot change own role
+                        (request.resource.data.role == resource.data.role || 
+                         (resource.data.role in ['student', 'professional', 'company'] && 
+                          request.resource.data.role in ['student', 'professional', 'company']))) || 
                       isAdmin();
       
       allow delete: if isSuperAdmin();
+    }
+
+    // Profiles collection
+    match /profiles/{userId} {
+      function isValidProfile(data) {
+        return data.name is string && data.name.size() > 0 &&
+               data.role in ['student', 'professional', 'company'] &&
+               data.updatedAt is timestamp;
+      }
+
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(userId) && isValidProfile(request.resource.data);
+      allow delete: if isAdmin() || isOwner(userId);
     }
 
     // Applications collection

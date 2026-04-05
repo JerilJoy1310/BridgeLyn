@@ -10,7 +10,8 @@ import {
   Save,
   Loader2,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Building2
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -19,7 +20,7 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 interface ProfileData {
   name: string;
   designation: string;
-  isStudent: boolean;
+  role: 'student' | 'professional' | 'company';
   collegeName: string;
   personalEmail: string;
   collegeEmail: string;
@@ -39,7 +40,7 @@ export default function ProfileForm({ user }: { user: any }) {
   const [formData, setFormData] = useState<ProfileData>({
     name: user?.displayName || '',
     designation: '',
-    isStudent: true,
+    role: 'student',
     collegeName: '',
     personalEmail: user?.email || '',
     collegeEmail: '',
@@ -91,10 +92,24 @@ export default function ProfileForm({ user }: { user: any }) {
     setSaving(true);
     setError(null);
     try {
+      // 1. Update Profile
       await setDoc(doc(db, 'profiles', user.uid), {
         ...formData,
         updatedAt: serverTimestamp()
       });
+
+      // 2. Sync Role to Users collection
+      const userRef = doc(db, 'users', user.uid);
+      const userSnap = await getDoc(userRef);
+      if (userSnap.exists()) {
+        await setDoc(userRef, {
+          ...userSnap.data(),
+          role: formData.role,
+          displayName: formData.name,
+          photoURL: formData.photoURL
+        }, { merge: true });
+      }
+
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
@@ -197,22 +212,35 @@ export default function ProfileForm({ user }: { user: any }) {
                 required
               />
             </div>
-            <div className="flex items-center gap-3 pt-8">
-              <input 
-                type="checkbox" 
-                name="isStudent"
-                id="isStudent"
-                checked={formData.isStudent}
-                onChange={handleInputChange}
-                className="w-5 h-5 rounded border-white/10 bg-white/5 text-blue-600 focus:ring-blue-500"
-              />
-              <label htmlFor="isStudent" className="text-sm font-bold text-slate-300 cursor-pointer">I am a Student</label>
+            <div className="space-y-4">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest">Account Type</label>
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { id: 'student', label: 'Student', icon: GraduationCap },
+                  { id: 'professional', label: 'Professional', icon: Briefcase },
+                  { id: 'company', label: 'Company', icon: Building2 }
+                ].map((type) => (
+                  <button
+                    key={type.id}
+                    type="button"
+                    onClick={() => setFormData(prev => ({ ...prev, role: type.id as any }))}
+                    className={`flex flex-col items-center gap-2 p-4 rounded-2xl border transition-all ${
+                      formData.role === type.id 
+                        ? 'bg-blue-600/10 border-blue-500 text-blue-400' 
+                        : 'bg-white/5 border-white/10 text-slate-500 hover:bg-white/10'
+                    }`}
+                  >
+                    <type.icon className="w-5 h-5" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider">{type.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
 
         {/* Academic Information */}
-        {formData.isStudent && (
+        {formData.role === 'student' && (
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -235,7 +263,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   onChange={handleInputChange}
                   className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                   placeholder="Enter your college name"
-                  required={formData.isStudent}
+                  required={formData.role === 'student'}
                 />
               </div>
               <div className="space-y-2">
@@ -258,7 +286,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   onChange={handleInputChange}
                   className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                   placeholder="e.g. Computer Science, Mechanical"
-                  required={formData.isStudent}
+                  required={formData.role === 'student'}
                 />
               </div>
               <div className="space-y-2">
@@ -270,7 +298,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   onChange={handleInputChange}
                   className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                   placeholder="e.g. 6th Sem"
-                  required={formData.isStudent}
+                  required={formData.role === 'student'}
                 />
               </div>
             </div>
@@ -285,7 +313,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   onChange={handleInputChange}
                   className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                   placeholder="e.g. 92%"
-                  required={formData.isStudent}
+                  required={formData.role === 'student'}
                 />
               </div>
               <div className="space-y-2">
@@ -297,7 +325,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   onChange={handleInputChange}
                   className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                   placeholder="e.g. 88%"
-                  required={formData.isStudent}
+                  required={formData.role === 'student'}
                 />
               </div>
               <div className="space-y-2">
@@ -309,7 +337,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   onChange={handleInputChange}
                   className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                   placeholder="e.g. 8.5 CGPA"
-                  required={formData.isStudent}
+                  required={formData.role === 'student'}
                 />
               </div>
             </div>

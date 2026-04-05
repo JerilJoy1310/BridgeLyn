@@ -47,7 +47,7 @@ import ResumeChecker from './components/ResumeChecker';
 import { AboutCreator } from './components/AboutCreator';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
-import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc, onSnapshot } from 'firebase/firestore';
 import { syncToSheets } from './lib/sheets';
 
 export default function App() {
@@ -67,47 +67,51 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      const syncUser = async () => {
-        try {
-          const userRef = doc(db, 'users', user.uid);
-          const userSnap = await getDoc(userRef);
+      // 1. Sync User Document
+      const userRef = doc(db, 'users', user.uid);
+      const unsubUser = onSnapshot(userRef, async (snap) => {
+        if (!snap.exists()) {
+          const newUser = {
+            uid: user.uid,
+            displayName: user.displayName,
+            email: user.email,
+            photoURL: user.photoURL,
+            role: 'student', // Default role
+            createdAt: serverTimestamp()
+          };
+          await setDoc(userRef, newUser);
+          setUserRole('student');
           
-          if (!userSnap.exists()) {
-            const newUser = {
-              uid: user.uid,
-              displayName: user.displayName,
-              email: user.email,
-              photoURL: user.photoURL,
-              role: 'student', // Default role
-              createdAt: serverTimestamp()
-            };
-            await setDoc(userRef, newUser);
-            setUserRole('student');
-            
-            // Sync new user login to Sheets
-            await syncToSheets({
-              type: 'New User Login',
-              name: user.displayName,
-              email: user.email,
-              college: 'N/A',
-              degree: 'N/A',
-              year: 'N/A',
-              portfolio: 'N/A',
-              whyBridgelyn: 'First time login'
-            });
-          } else {
-            setUserRole(userSnap.data().role);
-          }
-
-          // Check profile completeness
-          const profileRef = doc(db, 'profiles', user.uid);
-          const profileSnap = await getDoc(profileRef);
-          setIsProfileComplete(profileSnap.exists());
-        } catch (err) {
-          handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
+          // Sync new user login to Sheets
+          await syncToSheets({
+            type: 'New User Login',
+            name: user.displayName,
+            email: user.email,
+            college: 'N/A',
+            degree: 'N/A',
+            year: 'N/A',
+            portfolio: 'N/A',
+            whyBridgelyn: 'First time login'
+          });
+        } else {
+          setUserRole(snap.data().role);
         }
+      }, (err) => {
+        handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+      });
+
+      // 2. Check Profile Completeness
+      const profileRef = doc(db, 'profiles', user.uid);
+      const unsubProfile = onSnapshot(profileRef, (snap) => {
+        setIsProfileComplete(snap.exists());
+      }, (err) => {
+        handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`);
+      });
+
+      return () => {
+        unsubUser();
+        unsubProfile();
       };
-      syncUser();
     } else {
       setUserRole(null);
       setIsProfileComplete(true);
