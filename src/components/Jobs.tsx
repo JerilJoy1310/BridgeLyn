@@ -61,8 +61,26 @@ export default function Jobs({ user, setView }: JobsProps) {
   const [applyStep, setApplyStep] = useState<'idle' | 'auth_check' | 'resume_upload' | 'matching' | 'applying' | 'success'>('idle');
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [refreshCooldown, setRefreshCooldown] = useState(0);
 
-  const fetchJobs = async () => {
+  const fetchJobs = async (force = false) => {
+    if (force && refreshCooldown > 0) return;
+
+    const cacheKey = `jobs_cache_${selectedLevel.id}_${selectedTime.id}`;
+    const now = Date.now();
+    const CACHE_DURATION = 15 * 60 * 1000; // 15 minutes
+
+    if (!force) {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        const { data, timestamp } = JSON.parse(cached);
+        if (now - timestamp < CACHE_DURATION) {
+          setJobs(data);
+          return;
+        }
+      }
+    }
+
     setLoading(true);
     setError(null);
     try {
@@ -77,6 +95,11 @@ export default function Jobs({ user, setView }: JobsProps) {
         matchScore: Math.floor(Math.random() * (98 - 85 + 1)) + 85 // High match scores for curated feed
       }));
       setJobs(jobsWithScores);
+      localStorage.setItem(cacheKey, JSON.stringify({ data: jobsWithScores, timestamp: now }));
+      
+      if (force) {
+        setRefreshCooldown(30); // 30 seconds cooldown
+      }
     } catch (err: any) {
       console.error("Error fetching jobs:", err);
       let userMessage = "Failed to fetch job feeds. Please check your API key and connection.";
@@ -95,7 +118,19 @@ export default function Jobs({ user, setView }: JobsProps) {
   };
 
   useEffect(() => {
-    fetchJobs();
+    if (refreshCooldown > 0) {
+      const timer = setInterval(() => {
+        setRefreshCooldown(prev => prev - 1);
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+  }, [refreshCooldown]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchJobs();
+    }, 300);
+    return () => clearTimeout(timer);
   }, [selectedLevel, selectedTime]);
 
   const handleAutoApply = async (jobTitle: string) => {
@@ -202,12 +237,12 @@ export default function Jobs({ user, setView }: JobsProps) {
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-2">
                   <button
-                    onClick={fetchJobs}
-                    disabled={loading}
+                    onClick={() => fetchJobs(true)}
+                    disabled={loading || refreshCooldown > 0}
                     className="px-3 py-1.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10 transition-all flex items-center gap-2 disabled:opacity-50"
                   >
                     {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                    Refresh Feed
+                    {refreshCooldown > 0 ? `Cooldown (${refreshCooldown}s)` : 'Refresh Feed'}
                   </button>
                   {EXPERIENCE_LEVELS.map((level) => (
                     <button
@@ -262,7 +297,7 @@ export default function Jobs({ user, setView }: JobsProps) {
               </div>
             </div>
             <button 
-              onClick={fetchJobs}
+              onClick={() => fetchJobs(true)}
               disabled={loading}
               className="w-full md:w-auto px-6 py-3 rounded-2xl bg-red-500 text-white font-bold text-sm hover:bg-red-600 transition-all flex items-center justify-center gap-2 shadow-lg shadow-red-500/20 disabled:opacity-50"
             >
