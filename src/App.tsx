@@ -191,7 +191,7 @@ export default function App() {
                 </button>
               </div>
             </nav>
-            <Jobs />
+            <Jobs user={user} setView={setView} />
           </motion.div>
         ) : view === 'resume-checker' ? (
           <motion.div
@@ -263,11 +263,11 @@ export default function App() {
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3' : 'bg-transparent py-4'}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
-          <div className="flex items-center gap-2.5 text-2xl md:text-3xl font-bold tracking-tight text-white font-display">
-            <Globe className="w-7 h-7 md:w-8 md:h-8 text-blue-500" /> Bridgelyn
+          <div className="flex items-center gap-2 text-lg md:text-xl font-bold tracking-tight text-white font-display">
+            <Globe className="w-5 h-5 md:w-6 md:h-6 text-blue-500" /> Bridgelyn
           </div>
           
-          <div className="hidden md:flex items-center gap-6">
+          <div className="hidden lg:flex items-center gap-3 xl:gap-4">
             {NAV_ITEMS.map((item) => (
               <button 
                 key={item.label} 
@@ -285,7 +285,7 @@ export default function App() {
                     window.location.hash = item.href;
                   }
                 }}
-                className="text-sm font-semibold text-slate-400 hover:text-white transition-colors"
+                className="text-[9px] xl:text-[10px] font-bold text-slate-400 hover:text-white transition-colors uppercase tracking-widest whitespace-nowrap"
               >
                 {item.label}
               </button>
@@ -294,40 +294,40 @@ export default function App() {
             {isAdminRole && (
               <button 
                 onClick={() => setView('dashboard')}
-                className="text-sm font-semibold text-slate-400 hover:text-white transition-colors flex items-center gap-1"
+                className="text-[9px] xl:text-[10px] font-bold text-slate-400 hover:text-white transition-colors flex items-center gap-1 uppercase tracking-widest"
               >
-                <LayoutDashboard className="w-4 h-4" /> Admin
+                <LayoutDashboard className="w-3 h-3" /> Admin
               </button>
             )}
             
             {user ? (
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
                 <button 
                   onClick={() => setView('dashboard')}
-                  className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
                 >
-                  <LayoutDashboard className="w-4 h-4 text-blue-400" />
-                  <span className="text-xs font-bold text-slate-300">Dashboard</span>
+                  <LayoutDashboard className="w-3 h-3 text-blue-400" />
+                  <span className="text-[9px] font-bold text-slate-300 uppercase tracking-widest">Dashboard</span>
                 </button>
                 <button 
                   onClick={logout}
-                  className="p-2 rounded-full hover:bg-white/10 text-slate-400 transition-colors"
+                  className="p-1.5 rounded-full hover:bg-white/10 text-slate-400 transition-colors"
                   title="Logout"
                 >
-                  <LogOut className="w-5 h-5" />
+                  <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
               <button 
                 onClick={() => setView('auth')}
-                className="px-6 py-2 rounded-full bg-white text-slate-900 text-sm font-bold hover:bg-slate-100 transition-all shadow-lg shadow-white/5 flex items-center gap-2"
+                className="px-3 py-1 rounded-full bg-white text-slate-900 text-[9px] xl:text-[10px] font-bold hover:bg-slate-100 transition-all shadow-lg shadow-white/5 flex items-center gap-1.5 uppercase tracking-widest"
               >
-                <LogIn className="w-4 h-4" /> Sign In
+                <LogIn className="w-3 h-3" /> Sign In
               </button>
             )}
           </div>
 
-          <button className="md:hidden text-white" onClick={() => setIsMenuOpen(!isMenuOpen)}>
+          <button className="lg:hidden text-white" onClick={() => setIsMenuOpen(!isMenuOpen)}>
             {isMenuOpen ? <X /> : <Menu />}
           </button>
         </div>
@@ -339,7 +339,7 @@ export default function App() {
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              className="absolute top-full left-0 w-full bg-[#020617] border-b border-white/5 p-6 md:hidden shadow-2xl"
+              className="absolute top-full left-0 w-full bg-[#020617] border-b border-white/5 p-6 lg:hidden shadow-2xl"
             >
               <div className="flex flex-col gap-4">
                 {NAV_ITEMS.map((item) => (
@@ -419,6 +419,9 @@ export default function App() {
               <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 text-indigo-400 text-[10px] font-bold tracking-widest uppercase border border-indigo-500/20">
                 <Globe className="w-3 h-3" /> Exclusively for Indian Students & Professionals
               </span>
+              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-bold tracking-widest uppercase border border-emerald-500/20">
+                <Briefcase className="w-3 h-3" /> Live Job Feeds Active
+              </span>
             </div>
             <motion.h1 
               initial={{ opacity: 0, y: 30 }}
@@ -440,9 +443,12 @@ export default function App() {
                 <Zap className="w-6 h-6" /> Apply for Access
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </button>
-              <a href="#audience" className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-lg md:text-xl hover:bg-white/10 transition-all flex items-center justify-center gap-2">
-                <Search className="w-6 h-6" /> Explore Talent
-              </a>
+              <button 
+                onClick={() => setView('jobs')}
+                className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-lg md:text-xl hover:bg-white/10 transition-all flex items-center justify-center gap-2"
+              >
+                <Briefcase className="w-6 h-6 text-blue-400" /> Live Job Feeds
+              </button>
             </div>
           </motion.div>
 

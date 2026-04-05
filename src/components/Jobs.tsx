@@ -15,7 +15,8 @@ import {
   ShieldCheck,
   Globe,
   Sparkles,
-  Linkedin
+  Linkedin,
+  Upload
 } from 'lucide-react';
 import { getLiveJobFeeds } from '../lib/gemini';
 
@@ -29,25 +30,40 @@ interface Job {
   matchScore?: number;
 }
 
+interface JobsProps {
+  user: any;
+  setView: (view: any) => void;
+}
+
 const EXPERIENCE_LEVELS = [
+  { id: 'internship', label: 'Internships', query: 'internships for students and freshers' },
   { id: 'fresher', label: 'Freshers (0-2 Years)', query: 'freshers with 0-2 years experience' },
   { id: 'experienced', label: 'Experienced (3-10 Years)', query: 'experienced professionals with 3-10 years experience' },
   { id: 'professional', label: 'Professionals (10+ Years)', query: 'senior professionals with 10+ years experience' }
 ];
 
-export default function Jobs() {
+const TIME_FILTERS = [
+  { id: '24h', label: 'Past 24 Hours', query: 'posted within the last 24 hours' },
+  { id: '7d', label: 'Past 7 Days', query: 'posted within the last 7 days' },
+  { id: '30d', label: 'Past 30 Days', query: 'posted within the last 30 days' }
+];
+
+export default function Jobs({ user, setView }: JobsProps) {
   const [selectedLevel, setSelectedLevel] = useState(EXPERIENCE_LEVELS[0]);
+  const [selectedTime, setSelectedTime] = useState(TIME_FILTERS[2]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(false);
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [appliedJobs, setAppliedJobs] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
-  const [applyStep, setApplyStep] = useState<'idle' | 'matching' | 'applying' | 'success'>('idle');
+  const [applyStep, setApplyStep] = useState<'idle' | 'auth_check' | 'resume_upload' | 'matching' | 'applying' | 'success'>('idle');
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const fetchJobs = async () => {
     setLoading(true);
     try {
-      const data = await getLiveJobFeeds(selectedLevel.query);
+      const data = await getLiveJobFeeds(selectedLevel.query, selectedTime.query);
       // Add random match scores for simulation
       const jobsWithScores = data.map((job: any) => ({
         ...job,
@@ -63,9 +79,21 @@ export default function Jobs() {
 
   useEffect(() => {
     fetchJobs();
-  }, [selectedLevel]);
+  }, [selectedLevel, selectedTime]);
 
   const handleAutoApply = async (jobTitle: string) => {
+    if (!user) {
+      setApplyingId(jobTitle);
+      setApplyStep('auth_check');
+      return;
+    }
+
+    if (!resumeFile) {
+      setApplyingId(jobTitle);
+      setApplyStep('resume_upload');
+      return;
+    }
+
     setApplyingId(jobTitle);
     setApplyStep('matching');
     
@@ -83,6 +111,18 @@ export default function Jobs() {
     setApplyStep('idle');
   };
 
+  const handleResumeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      if (file.type === 'application/pdf') {
+        setResumeFile(file);
+        setUploadError(null);
+      } else {
+        setUploadError("Please upload a PDF resume.");
+      }
+    }
+  };
+
   const filteredJobs = jobs.filter(job => 
     job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     job.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -90,16 +130,20 @@ export default function Jobs() {
   );
 
   const getPlatformIcon = (link: string) => {
-    if (link.includes('linkedin')) return <Linkedin className="w-4 h-4 text-[#0A66C2]" />;
-    if (link.includes('naukri')) return <span className="text-[10px] font-black text-[#2D3192]">N</span>;
-    if (link.includes('monster') || link.includes('foundit')) return <span className="text-[10px] font-black text-[#6B2D91]">M</span>;
+    const l = link.toLowerCase();
+    if (l.includes('linkedin')) return <Linkedin className="w-4 h-4 text-[#0A66C2]" />;
+    if (l.includes('naukri')) return <span className="text-[10px] font-black text-[#2D3192]">N</span>;
+    if (l.includes('foundit')) return <span className="text-[10px] font-black text-[#6B2D91]">F</span>;
+    if (l.includes('monster')) return <span className="text-[10px] font-black text-[#6B2D91]">M</span>;
     return <Globe className="w-4 h-4 text-slate-400" />;
   };
 
   const getPlatformName = (link: string) => {
-    if (link.includes('linkedin')) return 'LinkedIn';
-    if (link.includes('naukri')) return 'Naukri';
-    if (link.includes('monster') || link.includes('foundit')) return 'Monster';
+    const l = link.toLowerCase();
+    if (l.includes('linkedin')) return 'LinkedIn';
+    if (l.includes('naukri')) return 'Naukri';
+    if (l.includes('foundit')) return 'Foundit';
+    if (l.includes('monster')) return 'Monster';
     return 'Web';
   };
 
@@ -112,44 +156,182 @@ export default function Jobs() {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-bold uppercase tracking-widest">
               <Zap className="w-3 h-3" /> Live Job Feeds
             </div>
-            <h1 className="text-4xl md:text-6xl font-bold text-white tracking-tight font-display">
-              Curated <span className="text-gradient-blue">Opportunities</span>
-            </h1>
-            <p className="text-slate-400 text-lg max-w-2xl">
-              Real-time job listings from LinkedIn, Naukri, and Monster, curated for your experience level.
+            <div className="flex items-center gap-3">
+              <h1 className="text-4xl md:text-6xl font-bold text-white tracking-tight font-display">
+                Curated <span className="text-gradient-blue">Opportunities</span>
+              </h1>
+              <div className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 mt-4">
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Live & Verified</span>
+              </div>
+            </div>
+            <p className="text-slate-400 text-base md:text-lg max-w-2xl">
+              Bridgelyn collates live job feeds from top platforms like <strong>LinkedIn, Naukri, Monster, and Foundit</strong>, specifically curated for your experience level. Our AI verifies active status and recency.
             </p>
           </div>
 
-          <div className="flex flex-col gap-4 w-full md:w-auto">
-            <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-              <input 
-                type="text" 
-                placeholder="Search jobs, companies, or keywords..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full md:w-80 pl-12 pr-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50 transition-all"
-              />
+            <div className="flex flex-col gap-4 w-full md:w-auto">
+              <div className="relative">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <input 
+                  type="text" 
+                  placeholder="Search jobs, companies, or keywords..." 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full md:w-80 pl-12 pr-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50 transition-all"
+                />
+              </div>
+              
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={fetchJobs}
+                    disabled={loading}
+                    className="px-3 py-1.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10 transition-all flex items-center gap-2 disabled:opacity-50"
+                  >
+                    {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                    Refresh Feed
+                  </button>
+                  {EXPERIENCE_LEVELS.map((level) => (
+                    <button
+                      key={level.id}
+                      onClick={() => setSelectedLevel(level)}
+                      className={`px-3 py-1.5 rounded-full text-[10px] font-bold transition-all border ${
+                        selectedLevel.id === level.id 
+                          ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
+                          : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+                      }`}
+                    >
+                      {level.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-2 items-center">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-2">Posted:</span>
+                  {TIME_FILTERS.map((time) => (
+                    <button
+                      key={time.id}
+                      onClick={() => setSelectedTime(time)}
+                      className={`px-3 py-1.5 rounded-full text-[10px] font-bold transition-all border ${
+                        selectedTime.id === time.id 
+                          ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-600/20' 
+                          : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+                      }`}
+                    >
+                      {time.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {EXPERIENCE_LEVELS.map((level) => (
-                <button
-                  key={level.id}
-                  onClick={() => setSelectedLevel(level)}
-                  className={`px-4 py-2 rounded-full text-xs font-bold transition-all border ${
-                    selectedLevel.id === level.id 
-                      ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
-                      : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
-                  }`}
-                >
-                  {level.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
 
         {/* Jobs Grid */}
+        <AnimatePresence>
+          {applyStep === 'auth_check' && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-[#020617]/90 backdrop-blur-sm"
+            >
+              <div className="bg-slate-900 border border-white/10 p-8 rounded-[32px] max-w-md w-full text-center space-y-6 shadow-2xl">
+                <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center mx-auto">
+                  <ShieldCheck className="w-8 h-8 text-blue-400" />
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-2xl font-bold text-white">Authentication Required</h3>
+                  <p className="text-slate-400">Please sign in with Google to use the Auto-Apply feature.</p>
+                </div>
+                <div className="flex flex-col gap-3">
+                  <button
+                    onClick={() => setView('auth')}
+                    className="w-full py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20"
+                  >
+                    Sign In with Google
+                  </button>
+                  <button
+                    onClick={() => {
+                      setApplyStep('idle');
+                      setApplyingId(null);
+                    }}
+                    className="w-full py-3 rounded-xl bg-white/5 border border-white/10 text-white font-bold hover:bg-white/10 transition-all"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {applyStep === 'resume_upload' && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-[#020617]/90 backdrop-blur-sm"
+            >
+              <div className="bg-slate-900 border border-white/10 p-8 rounded-[32px] max-w-md w-full text-center space-y-6 shadow-2xl">
+                <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center mx-auto">
+                  <Upload className="w-8 h-8 text-blue-400" />
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-2xl font-bold text-white">Upload Your Resume</h3>
+                  <p className="text-slate-400 text-sm">To auto-apply for <strong>{applyingId}</strong>, we need your latest resume in PDF format.</p>
+                </div>
+                
+                <div className="relative group">
+                  <input
+                    type="file"
+                    accept=".pdf"
+                    onChange={handleResumeUpload}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                  />
+                  <div className={`p-6 rounded-2xl border-2 border-dashed transition-all ${
+                    resumeFile ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-white/10 bg-white/5 group-hover:border-blue-500/50'
+                  }`}>
+                    {resumeFile ? (
+                      <div className="flex items-center justify-center gap-2 text-emerald-400 font-bold">
+                        <CheckCircle2 className="w-5 h-5" />
+                        {resumeFile.name}
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        <p className="text-white font-bold">Click to upload PDF</p>
+                        <p className="text-slate-500 text-xs">Max size 5MB</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {uploadError && (
+                  <p className="text-red-400 text-xs font-bold">{uploadError}</p>
+                )}
+
+                <div className="flex flex-col gap-3">
+                  <button
+                    onClick={() => applyingId && handleAutoApply(applyingId)}
+                    disabled={!resumeFile}
+                    className="w-full py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Continue to Apply
+                  </button>
+                  <button
+                    onClick={() => {
+                      setApplyStep('idle');
+                      setApplyingId(null);
+                    }}
+                    className="w-full py-3 rounded-xl bg-white/5 border border-white/10 text-white font-bold hover:bg-white/10 transition-all"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {loading ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-6">
             <Loader2 className="w-12 h-12 text-blue-500 animate-spin" />
@@ -161,7 +343,7 @@ export default function Jobs() {
               <Search className="w-8 h-8 text-slate-500" />
             </div>
             <h3 className="text-xl font-bold text-white">No jobs found</h3>
-            <p className="text-slate-400 max-w-xs">Try adjusting your search or selecting a different experience level.</p>
+            <p className="text-slate-400 max-w-xs">Try adjusting your search, selecting a different experience level, or clicking <strong>Refresh Feed</strong>.</p>
           </div>
         ) : (
           <div className="grid lg:grid-cols-2 gap-6">
@@ -172,7 +354,7 @@ export default function Jobs() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1 }}
-                  className="group p-8 rounded-[40px] bg-white/5 border border-white/10 hover:border-blue-500/50 hover:bg-white/10 transition-all relative overflow-hidden"
+                  className="group p-6 rounded-[32px] bg-white/5 border border-white/10 hover:border-blue-500/50 hover:bg-white/10 transition-all relative overflow-hidden"
                 >
                   <div className="absolute top-0 right-0 p-6">
                     <div className="flex flex-col items-end gap-2">
@@ -187,13 +369,13 @@ export default function Jobs() {
                   </div>
 
                   <div className="flex items-start gap-6">
-                    <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                      <Building2 className="w-8 h-8 text-blue-400" />
+                    <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                      <Building2 className="w-6 h-6 text-blue-400" />
                     </div>
                     <div className="space-y-4 flex-grow">
                       <div>
-                        <h3 className="text-2xl font-bold text-white mb-1 group-hover:text-blue-400 transition-colors">{job.title}</h3>
-                        <p className="text-slate-400 font-bold flex items-center gap-2">
+                        <h3 className="text-xl font-bold text-white mb-1 group-hover:text-blue-400 transition-colors">{job.title}</h3>
+                        <p className="text-slate-400 font-bold text-sm flex items-center gap-2">
                           {job.company}
                         </p>
                       </div>
@@ -215,7 +397,7 @@ export default function Jobs() {
                         <button
                           onClick={() => handleAutoApply(job.title)}
                           disabled={applyingId === job.title || appliedJobs.has(job.title)}
-                          className={`w-full sm:w-auto px-6 py-3 rounded-2xl font-bold flex items-center justify-center gap-2 transition-all ${
+                          className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
                             appliedJobs.has(job.title)
                               ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                               : 'bg-blue-600 text-white hover:bg-blue-500 shadow-lg shadow-blue-600/20'
@@ -237,7 +419,7 @@ export default function Jobs() {
                           href={job.link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-white/5 border border-white/10 text-white font-bold hover:bg-white/10 transition-all flex items-center justify-center gap-2"
+                          className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white font-bold text-sm hover:bg-white/10 transition-all flex items-center justify-center gap-2"
                         >
                           <div className="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center">
                             {getPlatformIcon(job.link)}

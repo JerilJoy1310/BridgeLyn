@@ -12,7 +12,8 @@ import {
   Sparkles,
   Info,
   ChevronRight,
-  Download
+  Download,
+  Briefcase
 } from 'lucide-react';
 import { checkResume } from '../lib/gemini';
 
@@ -31,6 +32,8 @@ interface ResumeResult {
 
 export default function ResumeChecker() {
   const [file, setFile] = useState<File | null>(null);
+  const [jobTitle, setJobTitle] = useState('');
+  const [companyName, setCompanyName] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ResumeResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,10 +77,14 @@ export default function ResumeChecker() {
 
   const handleCheck = async () => {
     if (!file) return;
+    if (!jobTitle.trim()) {
+      setError("Please enter the Job Title you are applying for.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const data = await checkResume(file);
+      const data = await checkResume(file, jobTitle, companyName);
       if (data) {
         setResult(data);
       } else {
@@ -114,10 +121,10 @@ export default function ResumeChecker() {
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-bold uppercase tracking-widest">
             <ShieldCheck className="w-3 h-3" /> AI-Powered ATS Checker
           </div>
-          <h1 className="text-4xl md:text-6xl font-bold text-white tracking-tight font-display">
+          <h1 className="text-3xl md:text-5xl font-bold text-white tracking-tight font-display">
             Optimize Your <span className="text-gradient-blue">Resume</span>
           </h1>
-          <p className="text-slate-400 text-lg max-w-2xl mx-auto">
+          <p className="text-slate-400 text-base max-w-2xl mx-auto">
             Get an instant ATS score and professional corrections to land your dream role.
           </p>
         </div>
@@ -131,6 +138,30 @@ export default function ResumeChecker() {
               exit={{ opacity: 0, y: -20 }}
               className="space-y-8"
             >
+              {/* Job Details Inputs */}
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider ml-1">Job Title *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Senior Software Engineer"
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    className="w-full px-5 py-3 rounded-2xl bg-white/5 border border-white/10 text-white placeholder:text-slate-600 focus:border-blue-500/50 focus:bg-white/10 transition-all outline-none"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-slate-400 uppercase tracking-wider ml-1">Company Name (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Google"
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    className="w-full px-5 py-3 rounded-2xl bg-white/5 border border-white/10 text-white placeholder:text-slate-600 focus:border-blue-500/50 focus:bg-white/10 transition-all outline-none"
+                  />
+                </div>
+              </div>
+
               {/* Upload Area */}
               <div
                 onDragOver={onDragOver}
@@ -157,39 +188,41 @@ export default function ResumeChecker() {
                     )}
                   </div>
                   <div>
-                    <h3 className="text-2xl font-bold text-white mb-2">
+                    <h3 className="text-xl font-bold text-white mb-2">
                       {file ? file.name : 'Upload your Resume'}
                     </h3>
-                    <p className="text-slate-400">
+                    <p className="text-slate-400 text-sm">
                       Drag and drop your PDF or image here, or click to browse
                     </p>
                   </div>
-                  {file && (
-                    <motion.button
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCheck();
-                      }}
-                      disabled={loading}
-                      className="px-8 py-4 rounded-2xl bg-blue-600 text-white font-bold text-lg hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 flex items-center gap-3 mx-auto"
-                    >
-                      {loading ? (
-                        <>
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                          Analyzing...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-5 h-5" />
-                          Check ATS Score
-                        </>
-                      )}
-                    </motion.button>
-                  )}
                 </div>
               </div>
+
+              {file && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex justify-center"
+                >
+                  <button
+                    onClick={handleCheck}
+                    disabled={loading}
+                    className="px-8 py-4 rounded-2xl bg-blue-600 text-white font-bold text-base hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 flex items-center gap-3"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        Analyzing...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-5 h-5" />
+                        Check ATS Score
+                      </>
+                    )}
+                  </button>
+                </motion.div>
+              )}
 
               {error && (
                 <motion.div
@@ -226,6 +259,30 @@ export default function ResumeChecker() {
               animate={{ opacity: 1, scale: 1 }}
               className="space-y-8"
             >
+              {/* Target Info */}
+              <div className="p-6 rounded-[32px] bg-blue-500/5 border border-blue-500/10 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-500/20 flex items-center justify-center">
+                    <Briefcase className="w-6 h-6 text-blue-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-white">{jobTitle}</h3>
+                    <p className="text-slate-400 text-sm">{companyName || 'Target Role Analysis'}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    setResult(null);
+                    setFile(null);
+                    setJobTitle('');
+                    setCompanyName('');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-xs font-bold hover:bg-white/10 transition-all"
+                >
+                  Check Another
+                </button>
+              </div>
+
               {/* Score Card */}
               <div className="p-8 md:p-12 rounded-[40px] bg-white/5 border border-white/10 relative overflow-hidden">
                 <div className="absolute top-0 right-0 p-8 opacity-10">

@@ -305,17 +305,33 @@ export const getProjectFeedback = async (project: { title: string; description: 
 };
 
 // 8. Live Job Feeds using Google Search Grounding
-export const getLiveJobFeeds = async (experienceLevel: string) => {
+export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: string = 'posted within the last 30 days') => {
   const ai = getAI();
-  const prompt = `Find 5-7 current job openings in India for ${experienceLevel} (e.g., software engineering, product management, data science, marketing, finance). 
-  Specifically look for listings on LinkedIn, Naukri.com, and Monster/foundit.
+  const currentDate = new Array(new Date().toISOString().split('T')[0]);
+  const prompt = `Find 5-7 current, LIVE, and ACTIVE job openings in India for ${experienceLevel} (e.g., software engineering, product management, data science, marketing, finance). 
+  
+  Current Date: ${currentDate}
+  
+  CRITICAL: You MUST strictly source these jobs from the following platforms ONLY:
+  - LinkedIn: https://www.linkedin.com/jobs/
+  - Monster: https://www.monster.com/
+  - Foundit: https://www.foundit.in/
+  - Naukri: https://www.naukri.com/
+  
+  STRICT ACCURACY REQUIREMENTS:
+  1. ONLY return jobs that are currently accepting applications. DO NOT return expired, archived, or closed job postings.
+  2. Verify that the job posting is recent (${timeFilter}). Use the current date (${currentDate}) to validate "recent".
+  3. Double-check that the application link is a direct, functional link to the specific job posting on the source platform.
+  4. If a job listing mentions "expired" or "no longer accepting applications" in the search snippet, DISCARD IT IMMEDIATELY.
+  5. Prioritize jobs posted in the last 24-72 hours for maximum accuracy.
+  
   For each job, provide:
   1. Job Title
   2. Company Name
   3. Location
   4. Experience Required (must match the ${experienceLevel} criteria)
   5. A brief 1-sentence description highlighting a key requirement
-  6. A direct application link to the specific job posting on LinkedIn, Naukri, or Monster/foundit.
+  6. A direct application link to the specific job posting on LinkedIn, Naukri, Monster, or Foundit.
   
   Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.
   Only return the JSON array. Do not include any other text.`;
@@ -339,19 +355,21 @@ export const getLiveJobFeeds = async (experienceLevel: string) => {
 };
 
 // 11. Resume Checker (ATS Score & Corrections)
-export const checkResume = async (file: File) => {
+export const checkResume = async (file: File, jobTitle: string, companyName: string) => {
   const ai = getAI();
   const base64Data = await fileToBase64(file);
   const prompt = `
     You are an expert ATS (Applicant Tracking System) and professional resume reviewer.
-    Analyze the provided resume and provide:
-    1. An overall ATS Score (0-100).
+    Analyze the provided resume specifically for the position of "${jobTitle}" ${companyName ? `at "${companyName}"` : ''}.
+    
+    Provide:
+    1. An overall ATS Score (0-100) based on how well this resume matches the target role.
     2. Specific corrections and improvements categorized by:
        - Impact (Action verbs, metrics)
        - Formatting (Structure, readability)
-       - Keywords (Industry-specific terms)
+       - Keywords (Industry-specific terms for ${jobTitle})
        - Contact Info & Links
-    3. A brief summary of the resume's strengths and weaknesses.
+    3. A brief summary of the resume's strengths and weaknesses relative to this specific role.
 
     Return a JSON object with:
     - "score": (number)
