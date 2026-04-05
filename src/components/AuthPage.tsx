@@ -3,7 +3,7 @@ import {
   Globe, 
   LogIn, 
   ShieldCheck, 
-  Zap, 
+  Activity, 
   Users,
   ArrowLeft,
   Loader2,
@@ -81,7 +81,7 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
             </div>
             <div className="flex items-start gap-4">
               <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center shrink-0">
-                <Zap className="w-5 h-5 text-indigo-400" />
+                <Activity className="w-5 h-5 text-indigo-400" />
               </div>
               <div>
                 <h3 className="text-white font-bold">Direct Access</h3>

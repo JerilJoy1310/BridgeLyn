@@ -312,7 +312,7 @@ export const getProjectFeedback = async (project: { title: string; description: 
 // 8. Live Job Feeds using Google Search Grounding
 export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: string = 'posted within the last 30 days') => {
   const ai = getAI();
-  const currentDate = new Array(new Date().toISOString().split('T')[0]);
+  const currentDate = new Date().toISOString().split('T')[0];
   const prompt = `Find 5-7 current, LIVE, and ACTIVE job openings in India for ${experienceLevel} (e.g., software engineering, product management, data science, marketing, finance). 
   
   Current Date: ${currentDate}
@@ -327,15 +327,16 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
   1. ONLY return jobs that are currently accepting applications. DO NOT return expired, archived, or closed job postings.
   2. Verify that the job posting is recent (${timeFilter}). Use the current date (${currentDate}) to validate "recent".
   3. Double-check that the application link is a direct, functional link to the specific job posting on the source platform.
-  4. If a job listing mentions "expired" or "no longer accepting applications" in the search snippet, DISCARD IT IMMEDIATELY.
+  4. If a job listing mentions "expired", "no longer accepting applications", or "closed" in the search snippet or page content, DISCARD IT IMMEDIATELY.
   5. Prioritize jobs posted in the last 24-72 hours for maximum accuracy.
+  6. Ensure the job is relevant to the ${experienceLevel} criteria.
   
   For each job, provide:
   1. Job Title
   2. Company Name
   3. Location
   4. Experience Required (must match the ${experienceLevel} criteria)
-  5. A brief 1-sentence description highlighting a key requirement
+  5. A short Job Description (JD) - 2-3 sentences highlighting key responsibilities and required skills.
   6. A direct application link to the specific job posting on LinkedIn, Naukri, Monster, or Foundit.
   
   Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.

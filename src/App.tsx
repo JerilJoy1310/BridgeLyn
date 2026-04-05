@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   Users, 
   ShieldCheck, 
-  Zap, 
+  Activity, 
   Target, 
   GraduationCap, 
   Briefcase, 
@@ -25,7 +25,7 @@ import {
   LogIn,
   LogOut,
   User as UserIcon,
-  Sparkles,
+  Cpu,
   Search,
   Mail,
   Send
@@ -475,7 +475,7 @@ export default function App() {
                 onClick={() => setView('apply')}
                 className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-blue-600 text-white font-bold text-lg md:text-xl hover:bg-blue-500 transition-all flex items-center justify-center gap-2 group shadow-2xl shadow-blue-500/20"
               >
-                <Zap className="w-6 h-6" /> Apply for Access
+                <Activity className="w-6 h-6" /> Apply for Access
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </button>
               <button 

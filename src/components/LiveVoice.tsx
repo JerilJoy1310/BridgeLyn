@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Mic, Sparkles, Loader2, Play } from 'lucide-react';
+import { Mic, Loader2, Play } from 'lucide-react';
 
 export default function LiveVoice() {
   const [isConnecting, setIsConnecting] = useState(false);

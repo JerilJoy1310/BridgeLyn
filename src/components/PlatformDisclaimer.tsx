@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { 
   ShieldCheck, 
   AlertCircle, 
-  Zap, 
+  Activity, 
   UserCheck, 
   HeartHandshake,
   ArrowRight,
@@ -138,7 +138,7 @@ export default function PlatformDisclaimer() {
           >
             <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-3xl" />
             <div className="relative z-10">
-              <Zap className="w-12 h-12 mb-8 text-blue-200" />
+              <Activity className="w-12 h-12 mb-8 text-blue-200" />
               <h3 className="text-3xl font-bold mb-6 font-display">Our Philosophy</h3>
               <div className="space-y-4 mb-8">
                 {["Effort.", "Merit.", "Consistency."].map((word, i) => (

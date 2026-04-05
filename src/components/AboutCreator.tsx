@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { User, Award, Lightbulb, Heart, Globe, ShieldCheck, Zap, Users, Linkedin, Github, ExternalLink, Mail } from 'lucide-react';
+import { User, Award, Lightbulb, Heart, Globe, ShieldCheck, Activity, Users, Linkedin, Github, ExternalLink, Mail } from 'lucide-react';
 
 export const AboutCreator: React.FC = () => {
   return (
@@ -108,7 +108,7 @@ export const AboutCreator: React.FC = () => {
               </div>
               
               <h3 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
-                <Zap className="w-6 h-6 text-blue-400" /> BridgeLyn – Professional Description
+                <Activity className="w-6 h-6 text-blue-400" /> BridgeLyn – Professional Description
               </h3>
               
               <div className="space-y-6 text-slate-300 leading-relaxed">

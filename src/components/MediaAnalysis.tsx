@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Upload, FileVideo, Mic, Volume2, Sparkles, Loader2, X, Play, Pause, FileText, Search, Brain } from 'lucide-react';
+import { Upload, FileVideo, Mic, Volume2, Cpu, Loader2, X, Play, Pause, FileText, Search, Brain } from 'lucide-react';
 import { analyzeMedia, transcribeAudio, generateTTS } from '../lib/gemini';
 import ReactMarkdown from 'react-markdown';
 import { auth, signInWithGoogle } from '../firebase';
@@ -271,7 +271,7 @@ export default function MediaAnalysis() {
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-5 h-5 md:w-8 md:h-8" />
+                      <Cpu className="w-5 h-5 md:w-8 md:h-8" />
                       <span>Open AI Assistant</span>
                     </>
                   )}

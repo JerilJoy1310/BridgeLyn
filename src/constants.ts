@@ -1,7 +1,7 @@
 import { 
   Users, 
   ShieldCheck, 
-  Zap, 
+  Activity, 
   Target, 
   GraduationCap, 
   Briefcase, 
@@ -38,7 +38,7 @@ export const FEATURES: Feature[] = [
   {
     title: 'Project-First Visibility',
     description: 'Showcase what you have built. Your work speaks louder than your resume.',
-    icon: Zap,
+    icon: Activity,
   },
   {
     title: 'No Spam',

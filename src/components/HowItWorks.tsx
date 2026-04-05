@@ -4,9 +4,9 @@ import {
   UserPlus, 
   Search, 
   ShieldCheck, 
-  Zap, 
+  Activity, 
   ArrowRight,
-  Sparkles,
+  Cpu,
   Target,
   Users
 } from 'lucide-react';
@@ -22,7 +22,7 @@ const steps = [
   {
     title: "AI Curation",
     description: "Our AI agent, Jo, analyzes your 10 Human Quotients (IQ, EQ, XQ, etc.) to evaluate your real-world potential.",
-    icon: Sparkles,
+    icon: Cpu,
     color: "text-indigo-400",
     bg: "bg-indigo-400/10"
   },
@@ -56,7 +56,7 @@ export default function HowItWorks() {
             viewport={{ once: true }}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] md:text-xs font-bold uppercase tracking-widest mb-6"
           >
-            <Zap className="w-3 h-3 md:w-4 md:h-4" /> The Process
+            <Activity className="w-3 h-3 md:w-4 md:h-4" /> The Process
           </motion.div>
           <motion.h2 
             initial={{ opacity: 0, y: 20 }}

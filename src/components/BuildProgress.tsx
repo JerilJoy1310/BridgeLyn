@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, useInView } from 'motion/react';
-import { Rocket, Construction, Sparkles } from 'lucide-react';
+import { Rocket, Construction, Activity } from 'lucide-react';
 
 export default function BuildProgress() {
   const [progress, setProgress] = useState(0);
@@ -88,7 +88,7 @@ export default function BuildProgress() {
               </p>
             </div>
             <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
-              <Sparkles className="w-3 h-3 animate-pulse" /> Still Progressing
+              <Activity className="w-3 h-3 animate-pulse" /> Still Progressing
             </div>
           </div>
 

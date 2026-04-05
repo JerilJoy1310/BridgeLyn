@@ -5,7 +5,7 @@ import {
   Search, 
   Filter, 
   ExternalLink, 
-  Zap, 
+  Activity, 
   Loader2, 
   CheckCircle2, 
   Building2, 
@@ -14,7 +14,8 @@ import {
   ArrowRight,
   ShieldCheck,
   Globe,
-  Sparkles,
+  AlertCircle,
+  RefreshCw,
   Linkedin,
   Upload
 } from 'lucide-react';
@@ -78,7 +79,15 @@ export default function Jobs({ user, setView }: JobsProps) {
       setJobs(jobsWithScores);
     } catch (err: any) {
       console.error("Error fetching jobs:", err);
-      setError(err.message || "Failed to fetch job feeds. Please check your API key and connection.");
+      let userMessage = "Failed to fetch job feeds. Please check your API key and connection.";
+      
+      if (err.message?.includes('429') || err.message?.includes('RESOURCE_EXHAUSTED')) {
+        userMessage = "API Quota Exceeded. You've reached the limit for the free Gemini API. Please wait a few minutes or check your Google AI Studio billing settings.";
+      } else if (err.message?.includes('API_KEY_INVALID')) {
+        userMessage = "Invalid API Key. Please check your environment variables.";
+      }
+
+      setError(userMessage);
       setJobs([]);
     } finally {
       setLoading(false);
@@ -162,7 +171,7 @@ export default function Jobs({ user, setView }: JobsProps) {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-12">
           <div className="space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-bold uppercase tracking-widest">
-              <Zap className="w-3 h-3" /> Live Job Feeds
+              <Activity className="w-3 h-3" /> Live Job Feeds
             </div>
             <div className="flex items-center gap-3">
               <h1 className="text-4xl md:text-6xl font-bold text-white tracking-tight font-display">
@@ -197,7 +206,7 @@ export default function Jobs({ user, setView }: JobsProps) {
                     disabled={loading}
                     className="px-3 py-1.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10 transition-all flex items-center gap-2 disabled:opacity-50"
                   >
-                    {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                    {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
                     Refresh Feed
                   </button>
                   {EXPERIENCE_LEVELS.map((level) => (
@@ -237,17 +246,29 @@ export default function Jobs({ user, setView }: JobsProps) {
 
         {/* Error Message */}
         {error && (
-          <div className="mb-8 p-4 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-red-500/20">
-              <Zap className="w-5 h-5 text-red-400" />
+          <div className="mb-8 p-6 rounded-3xl bg-red-500/5 border border-red-500/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 backdrop-blur-xl">
+            <div className="flex items-start gap-4">
+              <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/20">
+                <AlertCircle className="w-6 h-6 text-red-400" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold text-white">Connection Error</h3>
+                <p className="text-sm text-red-400/80 leading-relaxed max-w-2xl">
+                  {error}
+                </p>
+                <p className="text-[10px] text-slate-500 font-medium uppercase tracking-widest pt-2">
+                  If you are on Vercel, ensure <code className="text-blue-400">GEMINI_API_KEY</code> or <code className="text-blue-400">VITE_GEMINI_API_KEY</code> is set in your project environment variables.
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-red-400">Connection Error</h3>
-              <p className="text-xs text-red-400/80 mt-1">{error}</p>
-              <p className="text-[10px] text-red-400/60 mt-2">
-                If you are on Vercel, ensure <strong>GEMINI_API_KEY</strong> or <strong>VITE_GEMINI_API_KEY</strong> is set in your project environment variables.
-              </p>
-            </div>
+            <button 
+              onClick={fetchJobs}
+              disabled={loading}
+              className="w-full md:w-auto px-6 py-3 rounded-2xl bg-red-500 text-white font-bold text-sm hover:bg-red-600 transition-all flex items-center justify-center gap-2 shadow-lg shadow-red-500/20 disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              Try Again
+            </button>
           </div>
         )}
 
@@ -386,7 +407,7 @@ export default function Jobs({ user, setView }: JobsProps) {
                         Live
                       </span>
                       <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20">
-                        <Sparkles className="w-3 h-3 text-blue-400" />
+                        <ShieldCheck className="w-3 h-3 text-blue-400" />
                         <span className="text-[10px] font-bold text-blue-400">{job.matchScore}% Match</span>
                       </div>
                     </div>
@@ -413,9 +434,12 @@ export default function Jobs({ user, setView }: JobsProps) {
                         </div>
                       </div>
 
-                      <p className="text-slate-400 leading-relaxed line-clamp-2">
-                        {job.description}
-                      </p>
+                      <div className="space-y-2">
+                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Job Description</p>
+                        <p className="text-slate-400 leading-relaxed text-sm">
+                          {job.description}
+                        </p>
+                      </div>
 
                       <div className="flex flex-col sm:flex-row items-center gap-4 pt-4">
                         <button
@@ -432,7 +456,7 @@ export default function Jobs({ user, setView }: JobsProps) {
                           ) : appliedJobs.has(job.title) ? (
                             <CheckCircle2 className="w-4 h-4" />
                           ) : (
-                            <Zap className="w-4 h-4" />
+                            <Activity className="w-4 h-4" />
                           )}
                           {applyingId === job.title 
                             ? applyStep === 'matching' ? 'Matching Profile...' : 'Applying...' 
@@ -468,7 +492,7 @@ export default function Jobs({ user, setView }: JobsProps) {
               desc: "Every job feed is scanned and verified for authenticity before being displayed." 
             },
             { 
-              icon: Zap, 
+              icon: Activity, 
               title: "Smart Auto-Apply", 
               desc: "Our AI matches your profile with job requirements for a seamless application experience." 
             },

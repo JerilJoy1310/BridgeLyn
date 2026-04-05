@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Image, Video, Music, Search, MapPin, Sparkles, Download, Loader2, Play, Pause, ChevronDown } from 'lucide-react';
+import { Image, Video, Music, Search, MapPin, Cpu, Download, Loader2, Play, Pause, ChevronDown } from 'lucide-react';
 import { generateImage, generateVideo, generateMusic, getGroundedResponse } from '../lib/gemini';
 import { auth, signInWithGoogle } from '../firebase';
 
@@ -159,7 +159,7 @@ export default function AIGenerator() {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-5 h-5 md:w-8 md:h-8" />
+                    <Cpu className="w-5 h-5 md:w-8 md:h-8" />
                     <span>Open AI Assistant</span>
                   </>
                 )}

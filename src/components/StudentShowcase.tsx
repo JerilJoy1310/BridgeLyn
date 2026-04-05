@@ -13,7 +13,10 @@ import {
   Code2, 
   Briefcase,
   User as UserIcon,
-  Sparkles,
+  Cpu,
+  ShieldCheck,
+  Target,
+  Activity as ActivityIcon,
   Loader2,
   ArrowLeft,
   MessageSquareQuote,
@@ -21,8 +24,7 @@ import {
   Image as ImageIcon,
   Users as CommunityIcon,
   CheckCircle2,
-  CreditCard,
-  Zap as ZapIcon
+  CreditCard
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType, storage } from '../firebase';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -215,7 +217,7 @@ function CommunityTab() {
     {
       title: "Skill Workshops",
       description: "Free access to advanced workshops on AI, Web3, and Full-Stack development.",
-      icon: <ZapIcon className="w-6 h-6 text-amber-400" />
+      icon: <ActivityIcon className="w-6 h-6 text-amber-400" />
     }
   ];
 
@@ -231,7 +233,7 @@ function CommunityTab() {
         <div className="absolute top-0 left-0 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
         <div className="relative z-10 max-w-3xl mx-auto space-y-6">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-bold uppercase tracking-widest mb-4">
-            <Sparkles className="w-4 h-4" /> Join the Elite
+            <Target className="w-4 h-4" /> Join the Elite
           </div>
           <h2 className="text-4xl md:text-6xl font-bold text-white font-display tracking-tight">
             Bridgelyn <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400">Elite Community</span>
@@ -369,7 +371,7 @@ function ShowcaseDisplay({ data, userData, isOwner }: { data: ShowcaseData, user
                   <div className="flex flex-col items-center justify-center py-20 space-y-6">
                     <div className="relative">
                       <div className="w-20 h-20 rounded-full border-4 border-blue-500/20 border-t-blue-500 animate-spin" />
-                      <Sparkles className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-blue-400 animate-pulse" />
+                      <Cpu className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-blue-400 animate-pulse" />
                     </div>
                     <div className="text-center">
                       <p className="text-xl font-bold text-white mb-2">Analyzing Project...</p>
@@ -417,7 +419,7 @@ function ShowcaseDisplay({ data, userData, isOwner }: { data: ShowcaseData, user
               />
             </div>
             <div className="absolute -bottom-1 -right-1 md:-bottom-2 md:-right-2 w-8 h-8 md:w-12 md:h-12 rounded-lg md:rounded-2xl bg-blue-600 flex items-center justify-center border-2 md:border-4 border-[#020617] shadow-xl">
-              <Sparkles className="w-4 h-4 md:w-6 md:h-6 text-white" />
+              <Cpu className="w-4 h-4 md:w-6 md:h-6 text-white" />
             </div>
           </div>
           <div className="flex-1 text-center md:text-left">
@@ -479,7 +481,7 @@ function ShowcaseDisplay({ data, userData, isOwner }: { data: ShowcaseData, user
                     onClick={() => handleRequestFeedback(project)}
                     className="mt-4 md:mt-6 w-full py-2.5 md:py-3 rounded-xl md:rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 font-bold text-xs md:text-sm hover:bg-blue-500/20 transition-all flex items-center justify-center gap-2"
                   >
-                    <Sparkles className="w-3.5 h-3.5 md:w-4 md:h-4" /> Request AI Feedback
+                    <ShieldCheck className="w-3.5 h-3.5 md:w-4 md:h-4" /> Request AI Feedback
                   </button>
                 )}
               </div>

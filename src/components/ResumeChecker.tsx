@@ -5,11 +5,11 @@ import {
   Upload, 
   CheckCircle2, 
   AlertCircle, 
-  Zap, 
+  Activity, 
   Loader2, 
   ArrowRight, 
   ShieldCheck, 
-  Sparkles,
+  Cpu,
   Info,
   ChevronRight,
   Download,
@@ -216,7 +216,7 @@ export default function ResumeChecker() {
                       </>
                     ) : (
                       <>
-                        <Sparkles className="w-5 h-5" />
+                        <Cpu className="w-5 h-5" />
                         Check ATS Score
                       </>
                     )}
@@ -238,7 +238,7 @@ export default function ResumeChecker() {
               {/* Features Grid */}
               <div className="grid md:grid-cols-3 gap-6">
                 {[
-                  { icon: Zap, title: "Instant Feedback", desc: "Get your score in seconds using advanced AI analysis." },
+                  { icon: Activity, title: "Instant Feedback", desc: "Get your score in seconds using advanced AI analysis." },
                   { icon: CheckCircle2, title: "Actionable Steps", desc: "Clear corrections to improve your resume's impact." },
                   { icon: Info, title: "ATS Friendly", desc: "Optimized for modern Applicant Tracking Systems." }
                 ].map((item, i) => (
@@ -286,7 +286,7 @@ export default function ResumeChecker() {
               {/* Score Card */}
               <div className="p-8 md:p-12 rounded-[40px] bg-white/5 border border-white/10 relative overflow-hidden">
                 <div className="absolute top-0 right-0 p-8 opacity-10">
-                  <Sparkles className="w-32 h-32 text-blue-400" />
+                  <Cpu className="w-32 h-32 text-blue-400" />
                 </div>
                 
                 <div className="flex flex-col md:flex-row items-center gap-12 relative z-10">

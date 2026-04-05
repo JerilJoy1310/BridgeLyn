@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Send, Bot, User, Sparkles, X, MessageSquare, Brain, Smile, ShieldCheck, Zap, Users, FileText, Paperclip, Loader2 } from 'lucide-react';
+import { Send, Bot, User, Cpu, X, MessageSquare, Brain, Smile, ShieldCheck, Activity, Users, FileText, Paperclip, Loader2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { getChatResponse, getChatResponseStream } from '../lib/gemini';
 import { GenerateContentResponse } from "@google/genai";
@@ -223,7 +223,7 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
                   
                   <div className="grid grid-cols-2 gap-2 max-w-[340px] mx-auto px-4">
                     <button onClick={() => setInput("How can I improve my portfolio?")} className="px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-[11px] text-slate-300 hover:bg-white/10 transition-all text-left flex items-center gap-2">
-                      <Sparkles className="w-3 h-3 text-blue-400" /> Portfolio Tips
+                      <Cpu className="w-3 h-3 text-blue-400" /> Portfolio Tips
                     </button>
                     <button onClick={() => setInput("What are the eligibility criteria?")} className="px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-[11px] text-slate-300 hover:bg-white/10 transition-all text-left flex items-center gap-2">
                       <ShieldCheck className="w-3 h-3 text-blue-400" /> Eligibility
@@ -232,7 +232,7 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
                       <MessageSquare className="w-3 h-3 text-blue-400" /> The Problem
                     </button>
                     <button onClick={() => setInput("How does the Solution work?")} className="px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-[11px] text-slate-300 hover:bg-white/10 transition-all text-left flex items-center gap-2">
-                      <Zap className="w-3 h-3 text-blue-400" /> The Solution
+                      <Activity className="w-3 h-3 text-blue-400" /> The Solution
                     </button>
                     <button onClick={() => setInput("Tell me about the 10 Human Quotients.")} className="px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-[11px] text-slate-300 hover:bg-white/10 transition-all text-left flex items-center gap-2">
                       <Brain className="w-3 h-3 text-blue-400" /> Human Quotients
