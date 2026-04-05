@@ -90,8 +90,15 @@ export default function ResumeChecker() {
       } else {
         throw new Error("Failed to analyze resume.");
       }
-    } catch (err) {
-      setError("Something went wrong during analysis. Please try again.");
+    } catch (err: any) {
+      const errorMessage = err?.message || "Something went wrong during analysis. Please try again.";
+      if (errorMessage.includes("API Key is missing")) {
+        setError("Gemini API Key is missing. Please set VITE_GEMINI_API_KEY in your environment variables.");
+      } else if (errorMessage.includes("429")) {
+        setError("Rate limit exceeded. Please try again in a few minutes.");
+      } else {
+        setError(errorMessage);
+      }
       console.error(err);
     } finally {
       setLoading(false);

@@ -377,80 +377,70 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
 
 // 11. Resume Checker (ATS Score & Corrections)
 export const checkResume = async (file: File, jobTitle: string, companyName: string) => {
-  const ai = getAI();
-  const base64Data = await fileToBase64(file);
-  const prompt = `
-    You are an expert ATS (Applicant Tracking System) and professional resume reviewer.
-    Analyze the provided resume specifically for the position of "${jobTitle}" ${companyName ? `at "${companyName}"` : ''}.
-    
-    Provide:
-    1. An overall ATS Score (0-100) based on how well this resume matches the target role.
-    2. Specific corrections and improvements categorized by:
-       - Impact (Action verbs, metrics)
-       - Formatting (Structure, readability)
-       - Keywords (Industry-specific terms for ${jobTitle})
-       - Contact Info & Links
-    3. A brief summary of the resume's strengths and weaknesses relative to this specific role.
-
-    Return a JSON object with:
-    - "score": (number)
-    - "corrections": [
-        { "category": "string", "issue": "string", "suggestion": "string", "impact": "High" | "Medium" | "Low" }
-      ]
-    - "summary": "string"
-  `;
-
-  const response = await ai.models.generateContent({
-    model: "gemini-3.1-pro-preview",
-    contents: {
-      parts: [
-        { inlineData: { data: base64Data, mimeType: file.type || "application/pdf" } },
-        { text: prompt }
-      ]
-    },
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          score: { type: Type.NUMBER },
-          corrections: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                category: { type: Type.STRING },
-                issue: { type: Type.STRING },
-                suggestion: { type: Type.STRING },
-                impact: { type: Type.STRING }
-              },
-              required: ["category", "issue", "suggestion", "impact"]
-            }
-          },
-          summary: { type: Type.STRING }
-        },
-        required: ["score", "corrections", "summary"]
-      }
-    }
-  });
-
   try {
+    const ai = getAI();
+    const base64Data = await fileToBase64(file);
+    const prompt = `
+      You are an expert ATS (Applicant Tracking System) and professional resume reviewer.
+      Analyze the provided resume specifically for the position of "${jobTitle}" ${companyName ? `at "${companyName}"` : ''}.
+      
+      Provide:
+      1. An overall ATS Score (0-100) based on how well this resume matches the target role.
+      2. Specific corrections and improvements categorized by:
+         - Impact (Action verbs, metrics)
+         - Formatting (Structure, readability)
+         - Keywords (Industry-specific terms for ${jobTitle})
+         - Contact Info & Links
+      3. A brief summary of the resume's strengths and weaknesses relative to this specific role.
+
+      Return a JSON object with:
+      - "score": (number)
+      - "corrections": [
+          { "category": "string", "issue": "string", "suggestion": "string", "impact": "High" | "Medium" | "Low" }
+        ]
+      - "summary": "string"
+    `;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview", // Changed from 3.1-pro for better availability
+      contents: {
+        parts: [
+          { inlineData: { data: base64Data, mimeType: file.type || "application/pdf" } },
+          { text: prompt }
+        ]
+      },
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score: { type: Type.NUMBER },
+            corrections: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  category: { type: Type.STRING },
+                  issue: { type: Type.STRING },
+                  suggestion: { type: Type.STRING },
+                  impact: { type: Type.STRING }
+                },
+                required: ["category", "issue", "suggestion", "impact"]
+              }
+            },
+            summary: { type: Type.STRING }
+          },
+          required: ["score", "corrections", "summary"]
+        }
+      }
+    });
+
     const text = response.text || "{}";
-    // Clean the text in case it's wrapped in markdown code blocks
     const cleanedText = text.replace(/```json\n?|```/g, '').trim();
     return JSON.parse(cleanedText);
-  } catch (e) {
-    console.error("Failed to parse resume check result:", e);
-    // If it fails to parse, try to find an object in the text
-    const match = response.text?.match(/\{[\s\S]*\}/);
-    if (match) {
-      try {
-        return JSON.parse(match[0]);
-      } catch (err) {
-        return null;
-      }
-    }
-    return null;
+  } catch (e: any) {
+    console.error("Resume Check Error:", e);
+    throw e; // Re-throw to be caught by the UI
   }
 };
 
