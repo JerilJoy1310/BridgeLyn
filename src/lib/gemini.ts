@@ -2,11 +2,16 @@ import { GoogleGenAI, Type, ThinkingLevel, Modality, GenerateContentResponse } f
 
 // Helper to get the correct API key (prioritizing the user-selected one for paid models)
 const getApiKey = () => {
-  // process.env.GEMINI_API_KEY is replaced by Vite's define at build time
-  // import.meta.env.VITE_GEMINI_API_KEY is the standard Vite way for Vercel/local
-  // Safe check for process.env.API_KEY (used in AI Studio)
-  const studioKey = typeof process !== 'undefined' && (process.env as any)?.API_KEY;
-  return process.env.GEMINI_API_KEY || (import.meta as any).env.VITE_GEMINI_API_KEY || studioKey || "";
+  // 1. Check for standard Vite environment variable (Vercel/Local)
+  const viteKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
+  
+  // 2. Check for process.env (AI Studio / Node environments)
+  const processKey = typeof process !== 'undefined' ? (process.env?.GEMINI_API_KEY || (process.env as any)?.API_KEY) : undefined;
+  
+  // 3. Check for window global (if injected by platform)
+  const windowKey = typeof window !== 'undefined' ? (window as any).GEMINI_API_KEY : undefined;
+
+  return viteKey || processKey || windowKey || "";
 };
 
 // Create a fresh instance of GoogleGenAI to ensure it uses the most current key
@@ -341,15 +346,25 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
     contents: prompt,
     config: {
       tools: [{ googleSearch: {} }],
-      responseMimeType: "application/json",
     },
   });
 
   try {
     const text = response.text || "[]";
-    return JSON.parse(text);
+    // Clean the text in case it's wrapped in markdown code blocks
+    const cleanedText = text.replace(/```json\n?|```/g, '').trim();
+    return JSON.parse(cleanedText);
   } catch (err) {
     console.error("Failed to parse jobs JSON:", err);
+    // If it fails to parse, try to find an array in the text
+    const match = response.text?.match(/\[[\s\S]*\]/);
+    if (match) {
+      try {
+        return JSON.parse(match[0]);
+      } catch (e) {
+        return [];
+      }
+    }
     return [];
   }
 };

@@ -8,22 +8,30 @@ import {
   ExternalLink,
   MoreVertical,
   Loader2,
-  X
+  X,
+  Trash2,
+  LayoutDashboard,
+  User as UserIcon
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
-import { Trash2 } from 'lucide-react';
+import ProfileForm from './ProfileForm';
 
-export default function Dashboard({ onBack, userRole, onViewShowcase }: { 
+export default function Dashboard({ onBack, userRole, onViewShowcase, user }: { 
   onBack: () => void, 
   userRole: string | null,
-  onViewShowcase: (uid: string) => void
+  onViewShowcase: (uid: string) => void,
+  user: any
 }) {
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState<'applications' | 'profile'>(userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor' ? 'applications' : 'profile');
+
   const [applicationsValue, loading, error] = useCollection(
     query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50))
   );
+
+  const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
 
   const applications = applicationsValue?.docs.map(doc => ({
     id: doc.id,
@@ -72,28 +80,56 @@ export default function Dashboard({ onBack, userRole, onViewShowcase }: {
               <ArrowLeft className="w-5 h-5 md:w-6 md:h-6 text-slate-400 group-hover:text-white transition-colors" />
             </button>
             <div className="flex flex-col">
-              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white font-display">Admin Dashboard</h1>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white font-display">
+                {isAdmin ? 'Admin Dashboard' : 'My Dashboard'}
+              </h1>
               <div className="flex items-center gap-2 mt-1">
                 <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-blue-500 animate-pulse" />
                 <span className="text-[10px] md:text-xs font-bold text-blue-400 uppercase tracking-widest">{userRole?.replace('_', ' ')} Mode</span>
               </div>
             </div>
           </div>
-          <div className="relative hidden sm:block">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 md:w-5 md:h-5 text-slate-500" />
-            <input 
-              type="text" 
-              placeholder="Search applications..."
-              className="pl-10 md:pl-12 pr-4 md:pr-6 py-2 md:py-3 bg-white/5 border border-white/10 rounded-xl md:rounded-2xl text-xs md:text-sm focus:ring-2 focus:ring-blue-500 outline-none w-48 md:w-80 transition-all text-white placeholder:text-slate-600"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+
+          <div className="flex items-center gap-4">
+            {isAdmin && (
+              <div className="flex bg-white/5 p-1 rounded-xl border border-white/10">
+                <button 
+                  onClick={() => setActiveTab('applications')}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'applications' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-slate-500 hover:text-slate-300'}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <LayoutDashboard className="w-3 h-3" /> Applications
+                  </div>
+                </button>
+                <button 
+                  onClick={() => setActiveTab('profile')}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'profile' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-slate-500 hover:text-slate-300'}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <UserIcon className="w-3 h-3" /> My Profile
+                  </div>
+                </button>
+              </div>
+            )}
+
+            <div className="relative hidden sm:block">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 md:w-5 md:h-5 text-slate-500" />
+              <input 
+                type="text" 
+                placeholder="Search applications..."
+                className="pl-10 md:pl-12 pr-4 md:pr-6 py-2 md:py-3 bg-white/5 border border-white/10 rounded-xl md:rounded-2xl text-xs md:text-sm focus:ring-2 focus:ring-blue-500 outline-none w-48 md:w-80 transition-all text-white placeholder:text-slate-600"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
-        {loading ? (
+        {activeTab === 'profile' ? (
+          <ProfileForm user={user} />
+        ) : loading ? (
           <div className="flex flex-col items-center justify-center py-20 md:py-32">
             <Loader2 className="w-12 h-12 md:w-16 md:h-16 animate-spin text-blue-600 mb-4 md:mb-6" />
             <p className="text-slate-500 font-bold text-lg md:text-xl">Synchronizing applications...</p>

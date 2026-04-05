@@ -53,6 +53,7 @@ export default function Jobs({ user, setView }: JobsProps) {
   const [selectedTime, setSelectedTime] = useState(TIME_FILTERS[2]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [appliedJobs, setAppliedJobs] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,16 +63,23 @@ export default function Jobs({ user, setView }: JobsProps) {
 
   const fetchJobs = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await getLiveJobFeeds(selectedLevel.query, selectedTime.query);
+      if (!data || data.length === 0) {
+        setJobs([]);
+        return;
+      }
       // Add random match scores for simulation
       const jobsWithScores = data.map((job: any) => ({
         ...job,
         matchScore: Math.floor(Math.random() * (98 - 85 + 1)) + 85 // High match scores for curated feed
       }));
       setJobs(jobsWithScores);
-    } catch (error) {
-      console.error("Error fetching jobs:", error);
+    } catch (err: any) {
+      console.error("Error fetching jobs:", err);
+      setError(err.message || "Failed to fetch job feeds. Please check your API key and connection.");
+      setJobs([]);
     } finally {
       setLoading(false);
     }
@@ -226,6 +234,22 @@ export default function Jobs({ user, setView }: JobsProps) {
               </div>
             </div>
         </div>
+
+        {/* Error Message */}
+        {error && (
+          <div className="mb-8 p-4 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-start gap-3">
+            <div className="p-2 rounded-lg bg-red-500/20">
+              <Zap className="w-5 h-5 text-red-400" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-red-400">Connection Error</h3>
+              <p className="text-xs text-red-400/80 mt-1">{error}</p>
+              <p className="text-[10px] text-red-400/60 mt-2">
+                If you are on Vercel, ensure <strong>GEMINI_API_KEY</strong> or <strong>VITE_GEMINI_API_KEY</strong> is set in your project environment variables.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Jobs Grid */}
         <AnimatePresence>
