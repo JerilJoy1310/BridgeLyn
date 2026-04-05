@@ -82,7 +82,7 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
         whyBridgelyn: formData.whyBridgelyn
       }).catch(err => console.error("Sheets sync failed:", err));
 
-      fetch('/api/send-email', {
+      const emailResponse = await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -106,7 +106,14 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
             </div>
           `
         })
-      }).catch(err => console.error("Email notification failed:", err));
+      });
+
+      if (!emailResponse.ok) {
+        const errorData = await emailResponse.json();
+        console.error("Email notification failed:", errorData);
+      } else {
+        console.log("Email notification sent successfully to vuegenixtech@gmail.com");
+      }
 
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'applications');
