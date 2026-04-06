@@ -15,7 +15,7 @@ import {
   LogIn
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType, signInWithGoogle } from '../firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 import { syncToSheets } from '../lib/sheets';
 import { useAuthState } from 'react-firebase-hooks/auth';
 
@@ -41,13 +41,34 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
   });
 
   useEffect(() => {
-    if (user) {
-      setFormData(prev => ({
-        ...prev,
-        name: user.displayName || '',
-        email: user.email || '',
-      }));
-    }
+    const fetchProfile = async () => {
+      if (user) {
+        setFormData(prev => ({
+          ...prev,
+          name: user.displayName || '',
+          email: user.email || '',
+        }));
+
+        try {
+          const docRef = doc(db, 'profiles', user.uid);
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            const profileData = docSnap.data();
+            setFormData(prev => ({
+              ...prev,
+              name: profileData.name || user.displayName || '',
+              email: profileData.personalEmail || user.email || '',
+              phone: profileData.phoneNumber || '',
+              organization: profileData.collegeName || '',
+              role: profileData.designation || '',
+            }));
+          }
+        } catch (err) {
+          console.error("Error fetching profile for pre-fill:", err);
+        }
+      }
+    };
+    fetchProfile();
   }, [user]);
 
   const handleSubmit = async (e: React.FormEvent) => {

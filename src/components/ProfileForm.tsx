@@ -24,6 +24,7 @@ interface ProfileData {
   collegeName: string;
   personalEmail: string;
   collegeEmail: string;
+  phoneNumber: string;
   stream: string;
   tenthMarks: string;
   twelfthMarks: string;
@@ -44,6 +45,7 @@ export default function ProfileForm({ user }: { user: any }) {
     collegeName: '',
     personalEmail: user?.email || '',
     collegeEmail: '',
+    phoneNumber: '',
     stream: '',
     tenthMarks: '',
     twelfthMarks: '',
@@ -207,6 +209,18 @@ export default function ProfileForm({ user }: { user: any }) {
                 onChange={handleInputChange}
                 className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                 placeholder="yourname@gmail.com"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest">Phone Number</label>
+              <input 
+                type="tel" 
+                name="phoneNumber"
+                value={formData.phoneNumber}
+                onChange={handleInputChange}
+                className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                placeholder="+91 98765 43210"
                 required
               />
             </div>

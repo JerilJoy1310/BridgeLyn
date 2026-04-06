@@ -1,9 +1,10 @@
 import BuildProgress from './components/BuildProgress';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import * as LucideIcons from 'lucide-react';
 import { 
   Users, 
-  ShieldCheck, 
+  ShieldCheck as Shield, 
   Activity, 
   Target, 
   GraduationCap, 
@@ -28,14 +29,29 @@ import {
   Cpu,
   Search,
   Mail,
-  Send
+  Send,
+  ChevronDown,
+  Map,
+  XCircle,
+  Newspaper,
+  UserCheck,
+  Info,
+  FileSearch,
+  Zap,
+  LifeBuoy
 } from 'lucide-react';
-import { NAV_ITEMS, FEATURES, AUDIENCE } from './constants';
+import { NAV_STRUCTURE, FEATURES, AUDIENCE } from './constants';
 import Dashboard from './components/Dashboard';
 import Chatbot from './components/Chatbot';
 import AIGenerator from './components/AIGenerator';
 import MediaAnalysis from './components/MediaAnalysis';
 import LiveVoice from './components/LiveVoice';
+import AssessmentCenter from './components/AssessmentCenter';
+import NewsRoom from './components/NewsRoom';
+import EmotionalSupport from './components/EmotionalSupport';
+import MentorNetwork from './components/MentorNetwork';
+import CommunityLinks from './components/CommunityLinks';
+import NavigationMap from './components/NavigationMap';
 import StudentShowcase from './components/StudentShowcase';
 import PlatformDisclaimer from './components/PlatformDisclaimer';
 import EligibilityCriteria from './components/EligibilityCriteria';
@@ -52,6 +68,7 @@ import { syncToSheets } from './lib/sheets';
 
 export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [activeMegaMenu, setActiveMegaMenu] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker'>('landing');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
@@ -306,34 +323,76 @@ export default function App() {
             <Globe className="w-5 h-5 md:w-6 md:h-6 text-blue-500" /> Bridgelyn
           </div>
           
-          <div className="hidden lg:flex items-center gap-3 xl:gap-4">
-            {NAV_ITEMS.map((item) => (
-              <button 
-                key={item.label} 
-                onClick={() => {
-                  if (item.label === 'Eligibility') {
-                    setView('eligibility');
-                  } else if (item.label === 'Jobs') {
-                    setView('jobs');
-                  } else if (item.label === 'Resume Checker') {
-                    setView('resume-checker');
-                  } else if (item.label === 'Apply') {
-                    setView('apply');
-                  } else if (item.href.startsWith('#')) {
-                    setView('landing');
-                    window.location.hash = item.href;
-                  }
-                }}
-                className="text-[9px] xl:text-[10px] font-bold text-slate-400 hover:text-white transition-colors uppercase tracking-widest whitespace-nowrap"
+          <div className="hidden lg:flex items-center gap-8">
+            {Object.entries(NAV_STRUCTURE).map(([category, items]) => (
+              <div 
+                key={category} 
+                className="relative"
+                onMouseEnter={() => setActiveMegaMenu(category)}
+                onMouseLeave={() => setActiveMegaMenu(null)}
               >
-                {item.label}
-              </button>
+                <button className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 hover:text-white transition-colors py-4 uppercase tracking-widest">
+                  {category}
+                  <ChevronDown className={`w-3 h-3 transition-transform duration-300 ${activeMegaMenu === category ? 'rotate-180' : ''}`} />
+                </button>
+
+                <AnimatePresence>
+                  {activeMegaMenu === category && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                      transition={{ duration: 0.2 }}
+                      className="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-[500px] z-50"
+                    >
+                      <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-2xl overflow-hidden p-6 grid grid-cols-2 gap-4">
+                        {items.map((item) => {
+                          const Icon = (LucideIcons as any)[item.icon] || LucideIcons.Circle;
+                          return (
+                            <button
+                              key={item.label}
+                              onClick={() => {
+                                if (item.label === 'Eligibility') {
+                                  setView('eligibility');
+                                } else if (item.label === 'Jobs') {
+                                  setView('jobs');
+                                } else if (item.label === 'Resume Checker') {
+                                  setView('resume-checker');
+                                } else if (item.label === 'Apply') {
+                                  setView('apply');
+                                } else if (item.href.startsWith('#')) {
+                                  setView('landing');
+                                  window.location.hash = item.href;
+                                }
+                                setActiveMegaMenu(null);
+                              }}
+                              className="flex items-start gap-4 p-4 rounded-2xl hover:bg-white/5 transition-all group/item text-left"
+                            >
+                              <div className="mt-1 w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 group-hover/item:text-blue-400 group-hover/item:bg-blue-500/10 transition-all">
+                                <Icon className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-bold text-white group-hover/item:text-blue-400 transition-colors">
+                                  {item.label}
+                                </p>
+                                <p className="text-xs text-slate-500 leading-relaxed mt-1">
+                                  {item.desc}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             ))}
             
             {isAdminRole && (
               <button 
                 onClick={() => setView('dashboard')}
-                className="text-[9px] xl:text-[10px] font-bold text-slate-400 hover:text-white transition-colors flex items-center gap-1 uppercase tracking-widest"
+                className="text-[10px] font-bold text-slate-400 hover:text-white transition-colors flex items-center gap-1 uppercase tracking-widest"
               >
                 <LayoutDashboard className="w-3 h-3" /> Admin
               </button>
@@ -343,14 +402,14 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <button 
                   onClick={() => setView('dashboard')}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
                 >
                   <LayoutDashboard className="w-3 h-3 text-blue-400" />
-                  <span className="text-[9px] font-bold text-slate-300 uppercase tracking-widest">Dashboard</span>
+                  <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest">Dashboard</span>
                 </button>
                 <button 
                   onClick={logout}
-                  className="p-1.5 rounded-full hover:bg-white/10 text-slate-400 transition-colors"
+                  className="p-2 rounded-full hover:bg-white/10 text-slate-400 transition-colors"
                   title="Logout"
                 >
                   <LogOut className="w-4 h-4" />
@@ -359,7 +418,7 @@ export default function App() {
             ) : (
               <button 
                 onClick={() => setView('auth')}
-                className="px-3 py-1 rounded-full bg-white text-slate-900 text-[9px] xl:text-[10px] font-bold hover:bg-slate-100 transition-all shadow-lg shadow-white/5 flex items-center gap-1.5 uppercase tracking-widest"
+                className="px-4 py-1.5 rounded-full bg-white text-slate-900 text-[10px] font-bold hover:bg-slate-100 transition-all shadow-lg shadow-white/5 flex items-center gap-1.5 uppercase tracking-widest"
               >
                 <LogIn className="w-3 h-3" /> Sign In
               </button>
@@ -381,28 +440,44 @@ export default function App() {
               className="absolute top-full left-0 w-full bg-[#020617] border-b border-white/5 p-6 lg:hidden shadow-2xl"
             >
               <div className="flex flex-col gap-4">
-                {NAV_ITEMS.map((item) => (
-                  <button 
-                    key={item.label} 
-                    onClick={() => {
-                      setIsMenuOpen(false);
-                      if (item.label === 'Eligibility') {
-                        setView('eligibility');
-                      } else if (item.label === 'Jobs') {
-                        setView('jobs');
-                      } else if (item.label === 'Resume Checker') {
-                        setView('resume-checker');
-                      } else if (item.label === 'Apply') {
-                        setView('apply');
-                      } else if (item.href.startsWith('#')) {
-                        setView('landing');
-                        window.location.hash = item.href;
-                      }
-                    }}
-                    className="text-lg font-semibold text-slate-300 text-left"
-                  >
-                    {item.label}
-                  </button>
+                {Object.entries(NAV_STRUCTURE).map(([category, items]) => (
+                  <div key={category}>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 px-2">{category}</p>
+                    <div className="grid grid-cols-1 gap-2">
+                      {items.map((item) => {
+                        const Icon = (LucideIcons as any)[item.icon] || LucideIcons.Circle;
+                        return (
+                          <button 
+                            key={item.label} 
+                            onClick={() => {
+                              if (item.label === 'Eligibility') {
+                                setView('eligibility');
+                              } else if (item.label === 'Jobs') {
+                                setView('jobs');
+                              } else if (item.label === 'Resume Checker') {
+                                setView('resume-checker');
+                              } else if (item.label === 'Apply') {
+                                setView('apply');
+                              } else if (item.href.startsWith('#')) {
+                                setView('landing');
+                                window.location.hash = item.href;
+                              }
+                              setIsMenuOpen(false);
+                            }}
+                            className="flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 text-left"
+                          >
+                            <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-slate-400">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-bold text-white">{item.label}</p>
+                              <p className="text-[10px] text-slate-500">{item.desc}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 ))}
                 {isAdminRole && (
                   <button 
@@ -533,6 +608,9 @@ export default function App() {
         </div>
       </section>
 
+      {/* Navigation Map Section */}
+      <NavigationMap />
+
       {/* Build Progress Section */}
       <BuildProgress />
 
@@ -540,6 +618,13 @@ export default function App() {
       <AIGenerator />
       <MediaAnalysis />
       <LiveVoice />
+
+      {/* New Sections */}
+      <AssessmentCenter />
+      <NewsRoom />
+      <EmotionalSupport />
+      <MentorNetwork />
+      <CommunityLinks />
 
       {/* The Problem Section */}
       <section id="problem" className="py-16 px-6 bg-slate-900/30">
