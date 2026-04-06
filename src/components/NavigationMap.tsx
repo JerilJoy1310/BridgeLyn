@@ -1,41 +1,72 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useRef } from 'react';
+import { motion, useScroll, useTransform, useSpring } from 'motion/react';
 import { NAV_STRUCTURE } from '../constants';
 import * as LucideIcons from 'lucide-react';
-import { ArrowRight, Sparkles, Zap, Target, Compass, Activity, Briefcase, Map as MapIcon } from 'lucide-react';
+import { 
+  ArrowRight, 
+  Sparkles, 
+  Zap, 
+  Target, 
+  Compass, 
+  Activity, 
+  Briefcase, 
+  Map as MapIcon,
+  GraduationCap,
+  Building2,
+  Store,
+  School,
+  Warehouse,
+  Factory
+} from 'lucide-react';
 
 const NavigationMap: React.FC = () => {
-  const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start end", "end start"]
+  });
 
-  const getCategoryIcon = (category: string) => {
-    switch (category) {
-      case 'Explore': return <Compass className="w-8 h-8" />;
-      case 'Assessments': return <Activity className="w-8 h-8" />;
-      case 'Career': return <Briefcase className="w-8 h-8" />;
-      default: return <Target className="w-8 h-8" />;
-    }
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 30,
+    restDelta: 0.001
+  });
+
+  // Student movement along the road
+  const studentY = useTransform(smoothProgress, [0, 1], ["0%", "100%"]);
+  const studentRotate = useTransform(smoothProgress, [0, 1], [0, 360]);
+
+  // Flatten nav structure for the street layout
+  const allItems = [
+    ...NAV_STRUCTURE.Explore.map(item => ({ ...item, category: 'Explore' })),
+    ...NAV_STRUCTURE.Assessments.map(item => ({ ...item, category: 'Assessments' })),
+    ...NAV_STRUCTURE.Career.map(item => ({ ...item, category: 'Career' }))
+  ];
+
+  const getBuildingIcon = (index: number) => {
+    const icons = [Building2, Store, School, Warehouse, Factory];
+    const Icon = icons[index % icons.length];
+    return <Icon className="w-8 h-8 md:w-12 md:h-12" />;
   };
 
   const getCategoryColor = (category: string) => {
     switch (category) {
-      case 'Explore': return 'from-blue-500 to-cyan-400';
-      case 'Assessments': return 'from-purple-500 to-pink-400';
-      case 'Career': return 'from-emerald-500 to-teal-400';
-      default: return 'from-blue-500 to-indigo-400';
+      case 'Explore': return 'text-blue-400 border-blue-500/30 bg-blue-500/5';
+      case 'Assessments': return 'text-emerald-400 border-emerald-500/30 bg-emerald-500/5';
+      case 'Career': return 'text-purple-400 border-purple-500/30 bg-purple-500/5';
+      default: return 'text-yellow-400 border-yellow-500/30 bg-yellow-500/5';
     }
   };
 
   return (
-    <section id="nav-map" className="py-32 bg-slate-950 relative overflow-hidden">
-      {/* Dynamic Background */}
-      <div className="absolute inset-0 z-0">
-        <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[120px] animate-pulse" />
-        <div className="absolute bottom-0 right-1/4 w-[500px] h-[500px] bg-purple-600/10 rounded-full blur-[120px] animate-pulse" style={{ animationDelay: '2s' }} />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-5" />
+    <section id="nav-map" ref={containerRef} className="py-32 bg-[#020617] relative overflow-hidden">
+      {/* Background Elements */}
+      <div className="absolute inset-0 z-0 opacity-20">
+        <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.1),transparent_70%)]" />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="text-center mb-24">
+        <div className="text-center mb-32">
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             whileInView={{ opacity: 1, scale: 1 }}
@@ -43,99 +74,152 @@ const NavigationMap: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-blue-400 text-sm font-bold mb-6 backdrop-blur-md"
           >
             <MapIcon className="w-4 h-4" />
-            Interactive Platform Map
+            Interactive Platform Journey
           </motion.div>
           <h2 className="text-4xl md:text-7xl font-bold text-white mb-6 tracking-tight font-display">
-            Navigate Your <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400">Future</span>
+            The <span className="text-gradient-blue">Bridgelyn</span> Street
           </h2>
-          <p className="text-slate-400 max-w-2xl mx-auto text-lg leading-relaxed">
-            A creative bird's-eye view of the Bridgelyn ecosystem. Discover your path through our structured modules.
+          <p className="text-slate-400 max-w-2xl mx-auto text-lg font-medium">
+            Walk through our ecosystem. Each building represents a milestone in your professional journey.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 relative">
-          {/* Decorative SVG Lines (Desktop Only) */}
-          <svg className="hidden lg:block absolute inset-0 w-full h-full pointer-events-none -z-10" viewBox="0 0 1200 600">
-            <motion.path
-              d="M 400 300 Q 600 100 800 300"
-              stroke="url(#gradient-line)"
-              strokeWidth="2"
-              fill="none"
-              initial={{ pathLength: 0, opacity: 0 }}
-              whileInView={{ pathLength: 1, opacity: 0.2 }}
-              transition={{ duration: 2, ease: "easeInOut" }}
-            />
-            <defs>
-              <linearGradient id="gradient-line" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#3b82f6" />
-                <stop offset="50%" stopColor="#a855f7" />
-                <stop offset="100%" stopColor="#ec4899" />
-              </linearGradient>
-            </defs>
-          </svg>
-
-          {Object.entries(NAV_STRUCTURE).map(([category, items], catIndex) => (
-            <motion.div
-              key={category}
-              initial={{ opacity: 0, y: 50 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: catIndex * 0.2 }}
-              viewport={{ once: true }}
-              onMouseEnter={() => setHoveredCategory(category)}
-              onMouseLeave={() => setHoveredCategory(null)}
-              className="relative group"
+        {/* The Street Layout */}
+        <div className="relative min-h-[1500px] md:min-h-[2000px] py-20">
+          {/* The Road */}
+          <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-16 md:w-24 bg-slate-800/50 rounded-full border-x-4 border-slate-700/30 overflow-hidden">
+            {/* Road Markings */}
+            <div className="absolute inset-0 flex flex-col items-center justify-around py-10">
+              {Array.from({ length: 20 }).map((_, i) => (
+                <div key={i} className="w-1 md:w-2 h-10 md:h-16 bg-yellow-500/30 rounded-full" />
+              ))}
+            </div>
+            
+            {/* Walking Student */}
+            <motion.div 
+              style={{ top: studentY }}
+              className="absolute left-1/2 -translate-x-1/2 z-30"
             >
-              {/* Card Glow */}
-              <div className={`absolute -inset-1 bg-gradient-to-r ${getCategoryColor(category)} rounded-[40px] blur opacity-0 group-hover:opacity-20 transition duration-500`} />
-              
-              <div className="relative p-10 rounded-[40px] bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition-all backdrop-blur-2xl h-full flex flex-col shadow-2xl">
-                <div className="flex flex-col items-center text-center mb-10">
-                  <motion.div 
-                    whileHover={{ scale: 1.1, rotate: 5 }}
-                    className={`w-20 h-20 rounded-3xl bg-gradient-to-br ${getCategoryColor(category)} flex items-center justify-center text-white shadow-lg mb-6 group-hover:shadow-blue-500/20 transition-all`}
-                  >
-                    {getCategoryIcon(category)}
-                  </motion.div>
-                  <h3 className="text-3xl font-bold text-white mb-2">{category}</h3>
-                  <div className="w-12 h-1 bg-slate-800 rounded-full group-hover:w-24 transition-all duration-500" />
-                </div>
-
-                <div className="space-y-6 flex-grow">
-                  {items.map((item, itemIndex) => {
-                    const Icon = (LucideIcons as any)[item.icon] || LucideIcons.Circle;
-                    return (
-                      <motion.a
-                        key={item.label}
-                        href={item.href}
-                        whileHover={{ x: 10 }}
-                        className="flex items-center gap-5 p-4 rounded-2xl hover:bg-white/5 transition-all group/item border border-transparent hover:border-white/5"
-                      >
-                        <div className="w-12 h-12 rounded-xl bg-slate-800/50 flex items-center justify-center text-slate-500 group-hover/item:text-white group-hover/item:bg-blue-500/20 transition-all">
-                          <Icon className="w-6 h-6" />
-                        </div>
-                        <div className="flex-grow">
-                          <p className="text-lg font-bold text-slate-200 group-hover/item:text-white transition-colors flex items-center gap-2">
-                            {item.label}
-                            <Zap className="w-4 h-4 text-yellow-500 opacity-0 group-hover/item:opacity-100 transition-opacity" />
-                          </p>
-                          <p className="text-sm text-slate-500 leading-relaxed group-hover/item:text-slate-400 transition-colors">
-                            {item.desc}
-                          </p>
-                        </div>
-                        <ArrowRight className="w-5 h-5 text-slate-700 group-hover/item:text-blue-400 transition-colors" />
-                      </motion.a>
-                    );
-                  })}
-                </div>
-
-                {/* Footer Sparkle */}
-                <div className="mt-10 pt-6 border-t border-slate-800/50 flex items-center justify-center gap-2 text-slate-600 text-xs font-bold uppercase tracking-widest">
-                  <Sparkles className="w-3 h-3" />
-                  Explore {category}
-                </div>
+              <div className="relative">
+                <motion.div 
+                  animate={{ 
+                    y: [0, -10, 0],
+                    scale: [1, 1.1, 1]
+                  }}
+                  transition={{ 
+                    duration: 0.6, 
+                    repeat: Infinity,
+                    ease: "easeInOut"
+                  }}
+                  className="w-12 h-12 md:w-16 md:h-16 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-2xl shadow-blue-600/50 border-2 border-white/20"
+                >
+                  <GraduationCap className="w-6 h-6 md:w-8 md:h-8" />
+                </motion.div>
+                {/* Walking Dust/Particles */}
+                <motion.div 
+                  animate={{ opacity: [0, 1, 0], scale: [0.5, 1.5, 0.5] }}
+                  transition={{ duration: 0.8, repeat: Infinity }}
+                  className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-1 bg-white/20 rounded-full blur-sm"
+                />
               </div>
             </motion.div>
-          ))}
+          </div>
+
+          {/* Buildings (Navigation Items) */}
+          <div className="relative z-10 space-y-32 md:space-y-48">
+            {allItems.map((item, index) => {
+              const Icon = (LucideIcons as any)[item.icon] || LucideIcons.Circle;
+              const isLeft = index % 2 === 0;
+              
+              return (
+                <div key={item.label} className="flex items-center justify-center w-full">
+                  <div className={`flex items-center w-full max-w-5xl ${isLeft ? 'flex-row' : 'flex-row-reverse'}`}>
+                    {/* Building Side */}
+                    <motion.div 
+                      initial={{ opacity: 0, x: isLeft ? -50 : 50 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      viewport={{ once: true, margin: "-100px" }}
+                      className={`w-[40%] md:w-[45%] ${isLeft ? 'text-right pr-8 md:pr-16' : 'text-left pl-8 md:pl-16'}`}
+                    >
+                      <a 
+                        href={item.href}
+                        className="group inline-block"
+                      >
+                        <div className={`p-6 md:p-8 rounded-[32px] md:rounded-[40px] border transition-all duration-500 hover:scale-105 hover:shadow-2xl ${getCategoryColor(item.category)}`}>
+                          <div className={`flex items-center gap-4 mb-4 ${isLeft ? 'flex-row-reverse' : 'flex-row'}`}>
+                            <div className="p-3 md:p-4 rounded-2xl bg-white/5 border border-white/10 text-white group-hover:bg-blue-600 group-hover:text-white transition-all">
+                              <Icon className="w-5 h-5 md:w-6 md:h-6" />
+                            </div>
+                            <h3 className="text-xl md:text-3xl font-bold text-white group-hover:text-blue-400 transition-colors">
+                              {item.label}
+                            </h3>
+                          </div>
+                          <p className="text-sm md:text-lg text-slate-400 leading-relaxed group-hover:text-slate-300 transition-colors">
+                            {item.desc}
+                          </p>
+                          <div className={`mt-6 flex items-center gap-2 text-xs font-bold uppercase tracking-widest ${isLeft ? 'justify-end' : 'justify-start'}`}>
+                            Explore <ArrowRight className={`w-3 h-3 transition-transform group-hover:translate-x-1 ${isLeft ? 'rotate-0' : 'rotate-0'}`} />
+                          </div>
+                        </div>
+                      </a>
+                    </motion.div>
+
+                    {/* Spacer for Road */}
+                    <div className="w-16 md:w-24 flex-shrink-0 flex items-center justify-center">
+                      <motion.div 
+                        initial={{ scale: 0 }}
+                        whileInView={{ scale: 1 }}
+                        className="w-4 h-4 rounded-full bg-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.5)]"
+                      />
+                    </div>
+
+                    {/* Building Visual Side */}
+                    <motion.div 
+                      initial={{ opacity: 0, scale: 0.8, rotate: isLeft ? 5 : -5 }}
+                      whileInView={{ opacity: 1, scale: 1, rotate: 0 }}
+                      viewport={{ once: true, margin: "-100px" }}
+                      className={`w-[40%] md:w-[45%] flex ${isLeft ? 'justify-start pl-8 md:pl-16' : 'justify-end pr-8 md:pr-16'}`}
+                    >
+                      <div className={`relative w-24 h-32 md:w-40 md:h-56 rounded-t-[24px] md:rounded-t-[40px] bg-gradient-to-b from-slate-800 to-slate-900 border-x-4 border-t-4 border-slate-700/50 shadow-2xl flex flex-col items-center justify-center group overflow-hidden`}>
+                        {/* Windows */}
+                        <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4">
+                          {Array.from({ length: 4 }).map((_, i) => (
+                            <motion.div 
+                              key={i}
+                              animate={{ opacity: [0.2, 0.5, 0.2] }}
+                              transition={{ duration: 2, delay: i * 0.5, repeat: Infinity }}
+                              className="w-4 h-4 md:w-8 md:h-8 rounded-md bg-blue-400/20" 
+                            />
+                          ))}
+                        </div>
+                        <div className="text-slate-500 group-hover:text-blue-400 transition-colors">
+                          {getBuildingIcon(index)}
+                        </div>
+                        {/* Door */}
+                        <div className="absolute bottom-0 w-8 h-10 md:w-12 md:h-16 bg-slate-950 rounded-t-lg border-t-2 border-x-2 border-slate-800" />
+                      </div>
+                    </motion.div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* End of Street */}
+        <div className="text-center mt-32">
+          <div className="inline-block p-8 rounded-[40px] bg-blue-600/10 border border-blue-500/20 backdrop-blur-xl">
+            <h3 className="text-2xl md:text-3xl font-bold text-white mb-4">Your Journey Continues...</h3>
+            <p className="text-slate-400 mb-8 max-w-md mx-auto">
+              The road to success is always under construction. Keep moving forward with Bridgelyn.
+            </p>
+            <button 
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="px-8 py-4 rounded-2xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all flex items-center gap-2 mx-auto"
+            >
+              Back to Start <Zap className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
     </section>

@@ -120,7 +120,18 @@ export default function App() {
       // 2. Check Profile Completeness
       const profileRef = doc(db, 'profiles', user.uid);
       const unsubProfile = onSnapshot(profileRef, (snap) => {
-        setIsProfileComplete(snap.exists());
+        if (snap.exists()) {
+          const data = snap.data();
+          const isComplete = !!(
+            data.name && 
+            data.personalEmail && 
+            data.phoneNumber && 
+            data.role
+          );
+          setIsProfileComplete(isComplete);
+        } else {
+          setIsProfileComplete(false);
+        }
       }, (err) => {
         handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`);
       });
@@ -136,6 +147,24 @@ export default function App() {
   }, [user]);
 
   const isAdminRole = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
+
+  const handleFeatureAccess = (targetView: typeof view, href?: string) => {
+    if (!user) {
+      setView('auth');
+      return;
+    }
+    if (!isProfileComplete) {
+      setView('dashboard');
+      // We'll assume Dashboard handles showing the profile tab if incomplete
+      return;
+    }
+    if (href && href.startsWith('#')) {
+      setView('landing');
+      window.location.hash = href;
+    } else {
+      setView(targetView);
+    }
+  };
 
   return (
     <div className="min-h-screen font-sans bg-[#020617] text-slate-100 overflow-x-hidden">
@@ -220,7 +249,7 @@ export default function App() {
                 </button>
               </div>
             </nav>
-            <Jobs user={user} setView={setView} />
+            <Jobs user={user} isProfileComplete={isProfileComplete} setView={setView} />
           </motion.div>
         ) : view === 'resume-checker' ? (
           <motion.div
@@ -244,7 +273,12 @@ export default function App() {
                 </button>
               </div>
             </nav>
-            <ResumeChecker />
+            <ResumeChecker 
+              user={user} 
+              isProfileComplete={isProfileComplete} 
+              onShowAuth={() => setView('auth')} 
+              onShowProfile={() => setView('dashboard')} 
+            />
           </motion.div>
         ) : view === 'apply' ? (
           <motion.div
@@ -353,16 +387,15 @@ export default function App() {
                               key={item.label}
                               onClick={() => {
                                 if (item.label === 'Eligibility') {
-                                  setView('eligibility');
+                                  handleFeatureAccess('eligibility');
                                 } else if (item.label === 'Jobs') {
-                                  setView('jobs');
+                                  handleFeatureAccess('jobs');
                                 } else if (item.label === 'Resume Checker') {
-                                  setView('resume-checker');
+                                  handleFeatureAccess('resume-checker');
                                 } else if (item.label === 'Apply') {
-                                  setView('apply');
+                                  handleFeatureAccess('apply');
                                 } else if (item.href.startsWith('#')) {
-                                  setView('landing');
-                                  window.location.hash = item.href;
+                                  handleFeatureAccess('landing', item.href);
                                 }
                                 setActiveMegaMenu(null);
                               }}
@@ -451,16 +484,15 @@ export default function App() {
                             key={item.label} 
                             onClick={() => {
                               if (item.label === 'Eligibility') {
-                                setView('eligibility');
+                                handleFeatureAccess('eligibility');
                               } else if (item.label === 'Jobs') {
-                                setView('jobs');
+                                handleFeatureAccess('jobs');
                               } else if (item.label === 'Resume Checker') {
-                                setView('resume-checker');
+                                handleFeatureAccess('resume-checker');
                               } else if (item.label === 'Apply') {
-                                setView('apply');
+                                handleFeatureAccess('apply');
                               } else if (item.href.startsWith('#')) {
-                                setView('landing');
-                                window.location.hash = item.href;
+                                handleFeatureAccess('landing', item.href);
                               }
                               setIsMenuOpen(false);
                             }}
@@ -551,14 +583,14 @@ export default function App() {
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-6 px-6 sm:px-0">
               <button 
-                onClick={() => setView('apply')}
+                onClick={() => handleFeatureAccess('apply')}
                 className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-blue-600 text-white font-bold text-lg md:text-xl hover:bg-blue-500 transition-all flex items-center justify-center gap-2 group shadow-2xl shadow-blue-500/20"
               >
                 <Activity className="w-6 h-6" /> Apply for Access
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </button>
               <button 
-                onClick={() => setView('jobs')}
+                onClick={() => handleFeatureAccess('jobs')}
                 className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-lg md:text-xl hover:bg-white/10 transition-all flex items-center justify-center gap-2"
               >
                 <Briefcase className="w-6 h-6 text-blue-400" /> Live Job Feeds
@@ -620,9 +652,19 @@ export default function App() {
       <LiveVoice />
 
       {/* New Sections */}
-      <AssessmentCenter />
+      <AssessmentCenter 
+        user={user} 
+        isProfileComplete={isProfileComplete} 
+        onShowAuth={() => setView('auth')} 
+        onShowProfile={() => setView('dashboard')} 
+      />
       <NewsRoom />
-      <EmotionalSupport />
+      <EmotionalSupport 
+        user={user} 
+        isProfileComplete={isProfileComplete} 
+        onShowAuth={() => setView('auth')} 
+        onShowProfile={() => setView('dashboard')} 
+      />
       <MentorNetwork />
       <CommunityLinks />
 
@@ -787,7 +829,7 @@ export default function App() {
 
               <div className="flex flex-col gap-4 md:gap-6 pt-4">
                 <button 
-                  onClick={() => setView('apply')}
+                  onClick={() => handleFeatureAccess('apply')}
                   className="px-8 md:px-12 py-5 md:py-6 rounded-2xl md:rounded-3xl bg-white text-slate-900 font-bold text-xl md:text-2xl hover:bg-slate-100 transition-all shadow-2xl shadow-white/10 flex items-center justify-center gap-4 active:scale-95"
                 >
                   <Send className="w-6 h-6 md:w-8 md:h-8" /> Apply Now
@@ -907,7 +949,6 @@ export default function App() {
                 <button onClick={() => setView('apply')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Apply</button>
                 <button onClick={() => setView('eligibility')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Eligibility</button>
                 <a href="#support" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Support</a>
-                <button onClick={() => setView('dashboard')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Admin</button>
               </div>
               <div className="flex flex-col gap-3 md:gap-4">
                 <h5 className="text-white font-bold text-xs uppercase tracking-widest">Connect</h5>

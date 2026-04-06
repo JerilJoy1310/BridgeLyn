@@ -30,7 +30,14 @@ interface ResumeResult {
   summary: string;
 }
 
-export default function ResumeChecker() {
+interface ResumeCheckerProps {
+  user: any;
+  isProfileComplete: boolean;
+  onShowAuth: () => void;
+  onShowProfile: () => void;
+}
+
+export default function ResumeChecker({ user, isProfileComplete, onShowAuth, onShowProfile }: ResumeCheckerProps) {
   const [file, setFile] = useState<File | null>(null);
   const [jobTitle, setJobTitle] = useState('');
   const [companyName, setCompanyName] = useState('');
@@ -76,6 +83,14 @@ export default function ResumeChecker() {
   }, []);
 
   const handleCheck = async () => {
+    if (!user) {
+      onShowAuth();
+      return;
+    }
+    if (!isProfileComplete) {
+      onShowProfile();
+      return;
+    }
     if (!file) return;
     if (!jobTitle.trim()) {
       setError("Please enter the Job Title you are applying for.");

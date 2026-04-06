@@ -82,8 +82,8 @@ export const AUDIENCE = [
       'Get seen for your work.',
       'Access people who matter.',
     ],
-    color: 'text-cyan-400',
-    bg: 'bg-cyan-400/10',
+    color: 'text-yellow-400',
+    bg: 'bg-yellow-400/10',
   },
   {
     title: 'Professionals',
@@ -93,8 +93,8 @@ export const AUDIENCE = [
       'Discover real talent.',
       'Engage on your terms.',
     ],
-    color: 'text-blue-400',
-    bg: 'bg-blue-400/10',
+    color: 'text-white',
+    bg: 'bg-white/10',
   },
   {
     title: 'Companies',
@@ -104,8 +104,8 @@ export const AUDIENCE = [
       'Identify skills early.',
       'Hire beyond resumes.',
     ],
-    color: 'text-indigo-400',
-    bg: 'bg-indigo-400/10',
+    color: 'text-zinc-400',
+    bg: 'bg-zinc-400/10',
   },
 ];
 

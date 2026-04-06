@@ -57,7 +57,14 @@ const ASSESSMENT_QUESTIONS: Record<string, string[]> = {
   ]
 };
 
-const AssessmentCenter: React.FC = () => {
+interface AssessmentCenterProps {
+  user: any;
+  isProfileComplete: boolean;
+  onShowAuth: () => void;
+  onShowProfile: () => void;
+}
+
+const AssessmentCenter: React.FC<AssessmentCenterProps> = ({ user, isProfileComplete, onShowAuth, onShowProfile }) => {
   const [activeAssessment, setActiveAssessment] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
@@ -67,6 +74,18 @@ const AssessmentCenter: React.FC = () => {
   const [sendSuccess, setSendSuccess] = useState(false);
   const [report, setReport] = useState<string>('');
   const [userProfile, setUserProfile] = useState<any>(null);
+
+  const handleStartAssessment = (modelId: string) => {
+    if (!user) {
+      onShowAuth();
+      return;
+    }
+    if (!isProfileComplete) {
+      onShowProfile();
+      return;
+    }
+    setActiveAssessment(modelId);
+  };
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -235,7 +254,7 @@ const AssessmentCenter: React.FC = () => {
                   {model.desc}
                 </p>
                 <button 
-                  onClick={() => setActiveAssessment(model.id)}
+                  onClick={() => handleStartAssessment(model.id)}
                   className="w-full py-2 px-4 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-blue-600 transition-colors flex items-center justify-center gap-2"
                 >
                   Take Assessment

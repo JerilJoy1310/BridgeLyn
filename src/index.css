@@ -4,41 +4,41 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Space Grotesk", sans-serif;
-  --color-brand-blue: #3b82f6;
-  --color-deep-blue: #0f172a;
-  --color-dark-blue: #1e293b;
+  --color-brand-yellow: #facc15;
+  --color-deep-black: #000000;
+  --color-dark-gray: #1a1a1a;
   --radius-apple: 32px;
 }
 
 @layer base {
   body {
-    @apply bg-[#020617] text-slate-100 antialiased selection:bg-blue-500/20 selection:text-blue-400;
+    @apply bg-black text-white antialiased selection:bg-yellow-400/20 selection:text-yellow-400;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
 .glass-dark {
-  @apply bg-slate-900/40 backdrop-blur-2xl border border-white/5 shadow-2xl;
+  @apply bg-black/60 backdrop-blur-2xl border border-white/10 shadow-2xl;
 }
 
-.glass-blue {
-  @apply bg-blue-500/10 backdrop-blur-xl border border-blue-500/20 shadow-lg;
+.glass-yellow {
+  @apply bg-yellow-400/10 backdrop-blur-xl border border-yellow-400/20 shadow-lg;
 }
 
 .apple-card {
-  @apply rounded-[32px] transition-all duration-700 hover:scale-[1.02] active:scale-[0.98] bg-slate-900/50 border border-white/5;
+  @apply rounded-[32px] transition-all duration-700 hover:scale-[1.02] active:scale-[0.98] bg-zinc-900/50 border border-white/5;
 }
 
-.text-gradient-blue {
-  @apply bg-clip-text text-transparent bg-gradient-to-br from-blue-400 via-blue-500 to-indigo-600;
+.text-gradient-yellow {
+  @apply bg-clip-text text-transparent bg-gradient-to-br from-yellow-300 via-yellow-400 to-yellow-600;
 }
 
 .text-gradient-silver {
-  @apply bg-clip-text text-transparent bg-gradient-to-b from-white to-slate-400;
+  @apply bg-clip-text text-transparent bg-gradient-to-b from-white to-zinc-400;
 }
 
 .btn-primary {
-  @apply px-8 py-4 rounded-2xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20 active:scale-95;
+  @apply px-8 py-4 rounded-2xl bg-yellow-400 text-black font-bold hover:bg-yellow-300 transition-all shadow-lg shadow-yellow-400/20 active:scale-95;
 }
 
 .btn-secondary {
@@ -54,7 +54,7 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-800 rounded-full hover:bg-slate-700 transition-colors;
+  @apply bg-zinc-800 rounded-full hover:bg-zinc-700 transition-colors;
 }
 
 @keyframes shake {

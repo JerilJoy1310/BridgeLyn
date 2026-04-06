@@ -17,19 +17,21 @@ export default function BuildProgress() {
       const elapsed = currentTime - startTime;
       
       // Custom timing logic to match user request:
-      // 0-50 fast, 50-70 slow, 70-80 very slow
+      // 0-50 fast, 50-80 slow, 80-85 very slow, 85-90 medium
       if (currentProgress < 50) {
         currentProgress += 0.8; // Fast rise
-      } else if (currentProgress < 70) {
-        currentProgress += 0.15; // Slow down
       } else if (currentProgress < 80) {
-        currentProgress += 0.03; // Very slow crawl
+        currentProgress += 0.1; // Slow down
+      } else if (currentProgress < 85) {
+        currentProgress += 0.02; // Very slow crawl (80-85)
+      } else if (currentProgress < 90) {
+        currentProgress += 0.15; // Medium speed (85-90)
       } else {
-        setProgress(80);
+        setProgress(90);
         return;
       }
 
-      if (currentProgress > 80) currentProgress = 80;
+      if (currentProgress > 90) currentProgress = 90;
       setProgress(currentProgress);
       requestAnimationFrame(animate);
     };
@@ -83,7 +85,7 @@ export default function BuildProgress() {
               </h3>
               <p className="text-slate-500 font-bold tracking-widest uppercase text-[10px]">
                 {progress < 50 ? 'Initializing Core Systems...' : 
-                 progress < 70 ? 'Optimizing AI Curation Logic...' : 
+                 progress < 80 ? 'Optimizing AI Curation Logic...' : 
                  'Finalizing Security & Curation Protocols'}
               </p>
             </div>
@@ -106,9 +108,9 @@ export default function BuildProgress() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-12">
             {[
               { label: 'AI Engine', target: 95, color: 'text-emerald-400' },
-              { label: 'Curation Logic', target: 88, color: 'text-emerald-400' },
-              { label: 'Network Security', target: 72, color: 'text-blue-400' },
-              { label: 'User Interface', target: 82, color: 'text-blue-400' },
+              { label: 'Curation Logic', target: 92, color: 'text-emerald-400' },
+              { label: 'Network Security', target: 85, color: 'text-blue-400' },
+              { label: 'User Interface', target: 88, color: 'text-blue-400' },
             ].map((item, i) => (
               <motion.div 
                 key={i} 
@@ -119,7 +121,7 @@ export default function BuildProgress() {
               >
                 <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">{item.label}</p>
                 <p className={`text-xl font-bold ${item.color}`}>
-                  {Math.min(Math.floor((progress / 80) * item.target), item.target)}%
+                  {Math.min(Math.floor((progress / 90) * item.target), item.target)}%
                 </p>
               </motion.div>
             ))}

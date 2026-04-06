@@ -33,6 +33,7 @@ interface Job {
 
 interface JobsProps {
   user: any;
+  isProfileComplete: boolean;
   setView: (view: any) => void;
 }
 
@@ -49,7 +50,7 @@ const TIME_FILTERS = [
   { id: '30d', label: 'Past 30 Days', query: 'posted within the last 30 days' }
 ];
 
-export default function Jobs({ user, setView }: JobsProps) {
+export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
   const [selectedLevel, setSelectedLevel] = useState(EXPERIENCE_LEVELS[0]);
   const [selectedTime, setSelectedTime] = useState(TIME_FILTERS[2]);
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -58,7 +59,7 @@ export default function Jobs({ user, setView }: JobsProps) {
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [appliedJobs, setAppliedJobs] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
-  const [applyStep, setApplyStep] = useState<'idle' | 'auth_check' | 'resume_upload' | 'matching' | 'applying' | 'success'>('idle');
+  const [applyStep, setApplyStep] = useState<'idle' | 'auth_check' | 'profile_check' | 'resume_upload' | 'matching' | 'applying' | 'success'>('idle');
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [refreshCooldown, setRefreshCooldown] = useState(0);
@@ -137,6 +138,12 @@ export default function Jobs({ user, setView }: JobsProps) {
     if (!user) {
       setApplyingId(jobTitle);
       setApplyStep('auth_check');
+      return;
+    }
+
+    if (!isProfileComplete) {
+      setApplyingId(jobTitle);
+      setApplyStep('profile_check');
       return;
     }
 
@@ -341,6 +348,42 @@ export default function Jobs({ user, setView }: JobsProps) {
                     className="w-full py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20"
                   >
                     Sign In with Google
+                  </button>
+                  <button
+                    onClick={() => {
+                      setApplyStep('idle');
+                      setApplyingId(null);
+                    }}
+                    className="w-full py-3 rounded-xl bg-white/5 border border-white/10 text-white font-bold hover:bg-white/10 transition-all"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {applyStep === 'profile_check' && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-[#020617]/90 backdrop-blur-sm"
+            >
+              <div className="bg-slate-900 border border-white/10 p-8 rounded-[32px] max-w-md w-full text-center space-y-6 shadow-2xl">
+                <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center mx-auto">
+                  <ShieldCheck className="w-8 h-8 text-blue-400" />
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-2xl font-bold text-white">Profile Incomplete</h3>
+                  <p className="text-slate-400">Please complete your profile details (Name, Email, Phone, Role) to use the Auto-Apply feature.</p>
+                </div>
+                <div className="flex flex-col gap-3">
+                  <button
+                    onClick={() => setView('dashboard')}
+                    className="w-full py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20"
+                  >
+                    Go to Dashboard
                   </button>
                   <button
                     onClick={() => {

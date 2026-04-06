@@ -28,12 +28,31 @@ const WELLBEING_RESOURCES = [
   }
 ];
 
-const EmotionalSupport: React.FC = () => {
+interface EmotionalSupportProps {
+  user: any;
+  isProfileComplete: boolean;
+  onShowAuth: () => void;
+  onShowProfile: () => void;
+}
+
+const EmotionalSupport: React.FC<EmotionalSupportProps> = ({ user, isProfileComplete, onShowAuth, onShowProfile }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [userProfile, setUserProfile] = useState<any>(null);
+
+  const handleOpenModal = () => {
+    if (!user) {
+      onShowAuth();
+      return;
+    }
+    if (!isProfileComplete) {
+      onShowProfile();
+      return;
+    }
+    setIsModalOpen(true);
+  };
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -157,7 +176,7 @@ const EmotionalSupport: React.FC = () => {
             </div>
 
             <button 
-              onClick={() => setIsModalOpen(true)}
+              onClick={handleOpenModal}
               className="px-8 py-4 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 text-white font-bold hover:scale-105 transition-all shadow-xl shadow-pink-600/20 flex items-center gap-3"
             >
               <MessageCircle className="w-5 h-5" />
