@@ -54,7 +54,7 @@ const NavigationMap: React.FC = () => {
       case 'Explore': return 'text-blue-400 border-blue-500/30 bg-blue-500/5';
       case 'Assessments': return 'text-emerald-400 border-emerald-500/30 bg-emerald-500/5';
       case 'Career': return 'text-purple-400 border-purple-500/30 bg-purple-500/5';
-      default: return 'text-yellow-400 border-yellow-500/30 bg-yellow-500/5';
+      default: return 'text-blue-400 border-blue-500/30 bg-blue-500/5';
     }
   };
 
@@ -91,7 +91,7 @@ const NavigationMap: React.FC = () => {
             {/* Road Markings */}
             <div className="absolute inset-0 flex flex-col items-center justify-around py-10">
               {Array.from({ length: 20 }).map((_, i) => (
-                <div key={i} className="w-1 md:w-2 h-10 md:h-16 bg-yellow-500/30 rounded-full" />
+                <div key={i} className="w-1 md:w-2 h-10 md:h-16 bg-blue-500/30 rounded-full" />
               ))}
             </div>
             

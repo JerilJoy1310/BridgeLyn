@@ -422,15 +422,6 @@ export default function App() {
               </div>
             ))}
             
-            {isAdminRole && (
-              <button 
-                onClick={() => setView('dashboard')}
-                className="text-[10px] font-bold text-slate-400 hover:text-white transition-colors flex items-center gap-1 uppercase tracking-widest"
-              >
-                <LayoutDashboard className="w-3 h-3" /> Admin
-              </button>
-            )}
-            
             {user ? (
               <div className="flex items-center gap-3">
                 <button 
@@ -511,14 +502,6 @@ export default function App() {
                     </div>
                   </div>
                 ))}
-                {isAdminRole && (
-                  <button 
-                    onClick={() => { setView('dashboard'); setIsMenuOpen(false); }}
-                    className="text-lg font-semibold text-slate-300 text-left"
-                  >
-                    Admin Dashboard
-                  </button>
-                )}
                 {user ? (
                   <>
                     <button 

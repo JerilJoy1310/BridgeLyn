@@ -12,7 +12,7 @@ const NewsRoom: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400/10 text-yellow-400 text-sm font-medium mb-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-sm font-medium mb-4">
               <TrendingUp className="w-4 h-4" />
               Live Success Feed
             </div>
@@ -23,7 +23,7 @@ const NewsRoom: React.FC = () => {
               Celebrating success stories, positive articles, and achievements from students across India.
             </p>
           </div>
-          <button className="flex items-center gap-2 px-6 py-3 rounded-xl bg-yellow-400 text-black font-semibold hover:bg-yellow-300 transition-all">
+          <button className="flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20">
             <Newspaper className="w-5 h-5" />
             View All Stories
           </button>
@@ -37,7 +37,7 @@ const NewsRoom: React.FC = () => {
               whileInView={{ opacity: 1, x: 0 }}
               transition={{ delay: index * 0.1 }}
               viewport={{ once: true }}
-              className="group relative overflow-hidden rounded-3xl bg-zinc-900/50 border border-zinc-800 hover:border-yellow-400/50 transition-all cursor-pointer"
+              className="group relative overflow-hidden rounded-3xl bg-zinc-900/50 border border-zinc-800 hover:border-blue-500/50 transition-all cursor-pointer"
               onClick={() => setSelectedStory(story)}
             >
               <div className="flex flex-col lg:flex-row h-full">
@@ -51,12 +51,12 @@ const NewsRoom: React.FC = () => {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent lg:hidden" />
                 </div>
                 <div className="p-8 lg:w-3/5 flex flex-col">
-                  <div className="flex items-center gap-2 text-yellow-400 text-xs font-bold uppercase tracking-wider mb-3">
+                  <div className="flex items-center gap-2 text-blue-400 text-xs font-bold uppercase tracking-wider mb-3">
                     <span>{story.field}</span>
                     <span className="w-1 h-1 rounded-full bg-zinc-700" />
                     <span>Success Story</span>
                   </div>
-                  <h3 className="text-2xl font-bold text-white mb-4 group-hover:text-yellow-400 transition-colors">
+                  <h3 className="text-2xl font-bold text-white mb-4 group-hover:text-blue-400 transition-colors">
                     {story.title}
                   </h3>
                   <div className="relative mb-6 flex-grow">
@@ -75,7 +75,7 @@ const NewsRoom: React.FC = () => {
                         <p className="text-zinc-500 text-xs">Featured Story</p>
                       </div>
                     </div>
-                    <div className="text-yellow-400 group-hover:translate-x-1 transition-transform">
+                    <div className="text-blue-400 group-hover:translate-x-1 transition-transform">
                       <ArrowRight className="w-5 h-5" />
                     </div>
                   </div>
@@ -119,14 +119,14 @@ const NewsRoom: React.FC = () => {
                 </button>
               </div>
               <div className="p-8 md:p-12 -mt-12 relative z-10">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400/10 text-yellow-400 text-xs font-bold uppercase tracking-widest mb-6">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-xs font-bold uppercase tracking-widest mb-6">
                   {selectedStory.field} Success Story
                 </div>
                 <h3 className="text-3xl md:text-4xl font-bold text-white mb-6 leading-tight">
                   {selectedStory.title}
                 </h3>
                 <div className="flex items-center gap-4 mb-8 p-4 rounded-2xl bg-white/5 border border-white/5">
-                  <div className="w-12 h-12 rounded-full bg-yellow-400 flex items-center justify-center text-black font-bold text-xl">
+                  <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-xl">
                     {selectedStory.author[0]}
                   </div>
                   <div>
@@ -153,7 +153,7 @@ const NewsRoom: React.FC = () => {
                   </div>
                   <button 
                     onClick={() => setSelectedStory(null)}
-                    className="px-8 py-3 rounded-xl bg-yellow-400 text-black font-bold hover:bg-yellow-300 transition-all"
+                    className="px-8 py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20"
                   >
                     Close Story
                   </button>

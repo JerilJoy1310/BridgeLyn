@@ -17,15 +17,15 @@ export default function BuildProgress() {
       const elapsed = currentTime - startTime;
       
       // Custom timing logic to match user request:
-      // 0-50 fast, 50-80 slow, 80-85 very slow, 85-90 medium
+      // 0-50 fast, 50-80 slow, 80-85 slow, 85-90 medium
       if (currentProgress < 50) {
         currentProgress += 0.8; // Fast rise
       } else if (currentProgress < 80) {
         currentProgress += 0.1; // Slow down
       } else if (currentProgress < 85) {
-        currentProgress += 0.02; // Very slow crawl (80-85)
+        currentProgress += 0.05; // Slow (80-85)
       } else if (currentProgress < 90) {
-        currentProgress += 0.15; // Medium speed (85-90)
+        currentProgress += 0.12; // Medium speed (85-90)
       } else {
         setProgress(90);
         return;

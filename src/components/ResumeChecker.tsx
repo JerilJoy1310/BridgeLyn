@@ -122,14 +122,14 @@ export default function ResumeChecker({ user, isProfileComplete, onShowAuth, onS
 
   const getScoreColor = (score: number) => {
     if (score >= 80) return 'text-emerald-400';
-    if (score >= 60) return 'text-yellow-400';
+    if (score >= 60) return 'text-amber-400';
     return 'text-red-400';
   };
 
   const getImpactColor = (impact: string) => {
     switch (impact) {
       case 'High': return 'bg-red-500/10 text-red-400 border-red-500/20';
-      case 'Medium': return 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20';
+      case 'Medium': return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
       case 'Low': return 'bg-blue-500/10 text-blue-400 border-blue-500/20';
       default: return 'bg-slate-500/10 text-slate-400 border-slate-500/20';
     }

@@ -92,8 +92,8 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                 {isAdmin ? 'Admin Dashboard' : 'My Dashboard'}
               </h1>
               <div className="flex items-center gap-2 mt-1">
-                <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-yellow-400 animate-pulse" />
-                <span className="text-[10px] md:text-xs font-bold text-yellow-400 uppercase tracking-widest">{userRole?.replace('_', ' ')} Mode</span>
+                <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-blue-500 animate-pulse" />
+                <span className="text-[10px] md:text-xs font-bold text-blue-400 uppercase tracking-widest">{userRole?.replace('_', ' ')} Mode</span>
               </div>
             </div>
           </div>
@@ -103,7 +103,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
               <div className="flex bg-white/5 p-1 rounded-xl border border-white/10">
                 <button 
                   onClick={() => setActiveTab('applications')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'applications' ? 'bg-yellow-400 text-black shadow-lg shadow-yellow-400/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'applications' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
                   <div className="flex items-center gap-2">
                     <LayoutDashboard className="w-3 h-3" /> Applications
@@ -111,7 +111,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                 </button>
                 <button 
                   onClick={() => setActiveTab('profile')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'profile' ? 'bg-yellow-400 text-black shadow-lg shadow-yellow-400/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'profile' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
                   <div className="flex items-center gap-2">
                     <UserIcon className="w-3 h-3" /> My Profile
@@ -125,7 +125,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
               <input 
                 type="text" 
                 placeholder="Search applications..."
-                className="pl-10 md:pl-12 pr-4 md:pr-6 py-2 md:py-3 bg-white/5 border border-white/10 rounded-xl md:rounded-2xl text-xs md:text-sm focus:ring-2 focus:ring-yellow-400 outline-none w-48 md:w-80 transition-all text-white placeholder:text-zinc-600"
+                className="pl-10 md:pl-12 pr-4 md:pr-6 py-2 md:py-3 bg-white/5 border border-white/10 rounded-xl md:rounded-2xl text-xs md:text-sm focus:ring-2 focus:ring-blue-600 outline-none w-48 md:w-80 transition-all text-white placeholder:text-zinc-600"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -139,14 +139,14 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
           <ProfileForm user={user} />
         ) : loading ? (
           <div className="flex flex-col items-center justify-center py-20 md:py-32">
-            <Loader2 className="w-12 h-12 md:w-16 md:h-16 animate-spin text-yellow-400 mb-4 md:mb-6" />
+            <Loader2 className="w-12 h-12 md:w-16 md:h-16 animate-spin text-blue-500 mb-4 md:mb-6" />
             <p className="text-zinc-500 font-bold text-lg md:text-xl">Synchronizing applications...</p>
           </div>
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-8 md:mb-12">
               {[
-                { label: 'Total Applications', value: stats.total, icon: Users, color: 'text-yellow-400', bg: 'bg-yellow-400/10', border: 'border-yellow-400/20' },
+                { label: 'Total Applications', value: stats.total, icon: Users, color: 'text-blue-400', bg: 'bg-blue-600/10', border: 'border-blue-600/20' },
                 { label: 'Selected Talent', value: stats.selected, icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20' },
                 { label: 'Pending Review', value: stats.pending, icon: Clock, color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/20' },
               ].map((stat, i) => (
@@ -180,7 +180,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                             onClick={() => onViewShowcase(app.uid)}
                             className="text-left group/name"
                           >
-                            <div className="font-bold text-white text-base md:text-lg mb-0.5 md:mb-1 group-hover/name:text-yellow-400 transition-colors flex items-center gap-2">
+                            <div className="font-bold text-white text-base md:text-lg mb-0.5 md:mb-1 group-hover/name:text-blue-400 transition-colors flex items-center gap-2">
                               {app.name}
                               <ExternalLink className="w-3.5 h-3.5 md:w-4 md:h-4 opacity-0 group-hover/name:opacity-100 transition-opacity" />
                             </div>
@@ -200,7 +200,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                         </td>
                         <td className="px-6 md:px-8 py-4 md:py-6 text-center">
                           <div className="flex flex-col items-center gap-1">
-                            <div className="inline-flex items-center justify-center w-10 h-10 md:w-12 md:h-12 rounded-lg md:rounded-xl bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 font-bold text-sm md:text-base relative group/score">
+                            <div className="inline-flex items-center justify-center w-10 h-10 md:w-12 md:h-12 rounded-lg md:rounded-xl bg-blue-600/10 border border-blue-600/20 text-blue-400 font-bold text-sm md:text-base relative group/score">
                               {app.score}%
                             </div>
                           </div>
@@ -212,7 +212,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                             </p>
                             {app.aiReasoning && (
                               <div className="absolute bottom-full left-0 mb-2 w-64 md:w-80 p-3 md:p-4 bg-zinc-800 border border-white/10 rounded-xl md:rounded-2xl text-[10px] md:text-xs text-zinc-300 opacity-0 group-hover/feedback:opacity-100 transition-all pointer-events-none z-50 shadow-2xl translate-y-2 group-hover/feedback:translate-y-0">
-                                <div className="font-bold text-yellow-400 mb-1 md:mb-2 uppercase tracking-widest text-[8px] md:text-[10px]">Full AI Analysis</div>
+                                <div className="font-bold text-blue-400 mb-1 md:mb-2 uppercase tracking-widest text-[8px] md:text-[10px]">Full AI Analysis</div>
                                 {app.aiReasoning}
                               </div>
                             )}

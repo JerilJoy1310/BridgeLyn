@@ -30,10 +30,10 @@ const MentorNetwork: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
               viewport={{ once: true }}
-              className="p-8 rounded-3xl bg-zinc-900/50 border border-zinc-800 text-center group hover:bg-yellow-400/10 transition-all shadow-xl"
+              className="p-8 rounded-3xl bg-zinc-900/50 border border-zinc-800 text-center group hover:bg-blue-600/10 transition-all shadow-xl"
             >
-              <div className="w-16 h-16 rounded-2xl bg-yellow-400/10 flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
-                <stage.icon className="w-8 h-8 text-yellow-400" />
+              <div className="w-16 h-16 rounded-2xl bg-blue-600/10 flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                <stage.icon className="w-8 h-8 text-blue-400" />
               </div>
               <h3 className="text-xl font-bold text-white mb-3">{stage.title}</h3>
               <p className="text-zinc-400 text-sm leading-relaxed">
@@ -47,7 +47,7 @@ const MentorNetwork: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           <div>
             <h3 className="text-2xl font-bold text-white mb-8 flex items-center gap-3">
-              <Users className="w-6 h-6 text-yellow-400" />
+              <Users className="w-6 h-6 text-blue-400" />
               Mentor Personas
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -60,10 +60,10 @@ const MentorNetwork: React.FC = () => {
                     whileInView={{ opacity: 1, x: 0 }}
                     transition={{ delay: index * 0.05 }}
                     viewport={{ once: true }}
-                    className="p-4 rounded-xl bg-zinc-900/30 border border-zinc-800 hover:border-yellow-400/30 transition-all flex items-center gap-4 group"
+                    className="p-4 rounded-xl bg-zinc-900/30 border border-zinc-800 hover:border-blue-600/30 transition-all flex items-center gap-4 group"
                   >
-                    <div className="w-10 h-10 rounded-lg bg-zinc-800 flex items-center justify-center group-hover:bg-yellow-400/20 transition-colors">
-                      <Icon className="w-5 h-5 text-zinc-400 group-hover:text-yellow-400" />
+                    <div className="w-10 h-10 rounded-lg bg-zinc-800 flex items-center justify-center group-hover:bg-blue-600/20 transition-colors">
+                      <Icon className="w-5 h-5 text-zinc-400 group-hover:text-blue-400" />
                     </div>
                     <div>
                       <p className="text-white font-semibold text-sm">{persona.title}</p>
@@ -77,7 +77,7 @@ const MentorNetwork: React.FC = () => {
  
           <div>
             <h3 className="text-2xl font-bold text-white mb-8 flex items-center gap-3">
-              <LucideIcons.Building2 className="w-6 h-6 text-yellow-400" />
+              <LucideIcons.Building2 className="w-6 h-6 text-blue-400" />
               Industry Branching
             </h3>
             <div className="space-y-4">
@@ -90,12 +90,12 @@ const MentorNetwork: React.FC = () => {
                     whileInView={{ opacity: 1, x: 0 }}
                     transition={{ delay: index * 0.1 }}
                     viewport={{ once: true }}
-                    className="p-6 rounded-2xl bg-zinc-900/30 border border-zinc-800 hover:border-yellow-400/30 transition-all group"
+                    className="p-6 rounded-2xl bg-zinc-900/30 border border-zinc-800 hover:border-blue-600/30 transition-all group"
                   >
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-xl bg-zinc-800 flex items-center justify-center group-hover:bg-yellow-400/20 transition-colors">
-                          <Icon className="w-6 h-6 text-zinc-400 group-hover:text-yellow-400" />
+                        <div className="w-12 h-12 rounded-xl bg-zinc-800 flex items-center justify-center group-hover:bg-blue-600/20 transition-colors">
+                          <Icon className="w-6 h-6 text-zinc-400 group-hover:text-blue-400" />
                         </div>
                         <h4 className="text-lg font-bold text-white">{cat.title}</h4>
                       </div>

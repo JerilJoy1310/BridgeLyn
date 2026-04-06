@@ -45,8 +45,8 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center p-6 relative overflow-hidden">
       {/* Background Glows */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-yellow-400/10 blur-[120px] rounded-full" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-yellow-600/10 blur-[120px] rounded-full" />
+      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 blur-[120px] rounded-full" />
+      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-800/10 blur-[120px] rounded-full" />
 
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
@@ -62,7 +62,7 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
           </button>
           
           <div className="flex items-center justify-center gap-3 text-3xl font-bold text-white font-display mb-2">
-            <Globe className="w-10 h-10 text-yellow-400" /> Bridgelyn
+            <Globe className="w-10 h-10 text-blue-500" /> Bridgelyn
           </div>
           <h1 className="text-4xl font-bold text-white tracking-tight">Create your account</h1>
           <p className="text-zinc-400">Join the curated network of high-potential talent and industry experts.</p>
@@ -71,8 +71,8 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
         <div className="bg-white/5 border border-white/10 p-8 rounded-[40px] backdrop-blur-xl space-y-8 shadow-2xl">
           <div className="space-y-6">
             <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-yellow-400/10 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-5 h-5 text-yellow-400" />
+              <div className="w-10 h-10 rounded-xl bg-blue-600/10 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5 text-blue-400" />
               </div>
               <div>
                 <h3 className="text-white font-bold">Verified Network</h3>
@@ -80,8 +80,8 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
               </div>
             </div>
             <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-yellow-400/10 flex items-center justify-center shrink-0">
-                <Activity className="w-5 h-5 text-yellow-400" />
+              <div className="w-10 h-10 rounded-xl bg-blue-600/10 flex items-center justify-center shrink-0">
+                <Activity className="w-5 h-5 text-blue-400" />
               </div>
               <div>
                 <h3 className="text-white font-bold">Direct Access</h3>
@@ -89,8 +89,8 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
               </div>
             </div>
             <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-yellow-400/10 flex items-center justify-center shrink-0">
-                <Users className="w-5 h-5 text-yellow-400" />
+              <div className="w-10 h-10 rounded-xl bg-blue-600/10 flex items-center justify-center shrink-0">
+                <Users className="w-5 h-5 text-blue-400" />
               </div>
               <div>
                 <h3 className="text-white font-bold">Collaborative Ecosystem</h3>
@@ -109,7 +109,7 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
             <button 
               onClick={handleGoogleSignIn}
               disabled={loading || isSigningIn}
-              className="w-full py-4 rounded-2xl bg-yellow-400 text-black font-bold text-lg hover:bg-yellow-300 transition-all flex items-center justify-center gap-3 shadow-xl shadow-yellow-400/5 disabled:opacity-50"
+              className="w-full py-4 rounded-2xl bg-blue-600 text-white font-bold text-lg hover:bg-blue-500 transition-all flex items-center justify-center gap-3 shadow-xl shadow-blue-600/20 disabled:opacity-50"
             >
               {loading || isSigningIn ? (
                 <Loader2 className="w-6 h-6 animate-spin" />
