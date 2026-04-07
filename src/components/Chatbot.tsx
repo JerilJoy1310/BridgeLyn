@@ -69,21 +69,19 @@ export default function Chatbot() {
     setInput('');
     setIsLoading(true);
 
-    // If no user, add to local state immediately
-    if (!auth.currentUser) {
-      const newUserMsg: Message = { role: 'user', text: userMessage };
-      setMessages(prev => [...prev, newUserMsg]);
-    }
+    // Add to local state immediately for snappy UI
+    const newUserMsg: Message = { role: 'user', text: userMessage };
+    setMessages(prev => [...prev, newUserMsg]);
 
     try {
-      // 1. Save user message to Firestore if logged in
+      // 1. Save user message to Firestore if logged in (Non-blocking for faster response)
       if (auth.currentUser) {
-        await addDoc(collection(db, `chats/${auth.currentUser.uid}/messages`), {
+        addDoc(collection(db, `chats/${auth.currentUser.uid}/messages`), {
           role: 'user',
           text: userMessage,
           timestamp: serverTimestamp(),
           userId: auth.currentUser.uid
-        });
+        }).catch(err => console.error("Error saving user message:", err));
       }
 
       // 2. Get AI response (Streaming)
@@ -142,12 +140,12 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
 
       // 3. Save AI response to Firestore if logged in, else local state
       if (auth.currentUser) {
-        await addDoc(collection(db, `chats/${auth.currentUser.uid}/messages`), {
+        addDoc(collection(db, `chats/${auth.currentUser.uid}/messages`), {
           role: 'model',
           text: fullResponse,
           timestamp: serverTimestamp(),
           userId: auth.currentUser.uid
-        });
+        }).catch(err => console.error("Error saving AI response:", err));
       } else {
         const newAiMsg: Message = { role: 'model', text: fullResponse };
         setMessages(prev => [...prev, newAiMsg]);

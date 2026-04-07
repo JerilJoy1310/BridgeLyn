@@ -19,7 +19,11 @@ import {
   Factory
 } from 'lucide-react';
 
-const NavigationMap: React.FC = () => {
+interface NavigationMapProps {
+  onNavigate: (view: any, href?: string) => void;
+}
+
+const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -27,8 +31,8 @@ const NavigationMap: React.FC = () => {
   });
 
   const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 100,
-    damping: 30,
+    stiffness: 500,
+    damping: 40,
     restDelta: 0.001
   });
 
@@ -141,9 +145,22 @@ const NavigationMap: React.FC = () => {
                       viewport={{ once: true, margin: "-100px" }}
                       className={`w-[40%] md:w-[45%] ${isLeft ? 'text-right pr-8 md:pr-16' : 'text-left pl-8 md:pl-16'}`}
                     >
-                      <a 
-                        href={item.href}
-                        className="group inline-block"
+                      <button 
+                        onClick={() => {
+                          const viewMap: Record<string, string> = {
+                            'Eligibility': 'eligibility',
+                            'Jobs': 'jobs',
+                            'Resume Checker': 'resume-checker',
+                            'Apply': 'apply'
+                          };
+
+                          if (viewMap[item.label]) {
+                            onNavigate(viewMap[item.label]);
+                          } else if (item.href.startsWith('#')) {
+                            onNavigate('landing', item.href);
+                          }
+                        }}
+                        className="group inline-block text-left w-full"
                       >
                         <div className={`p-6 md:p-8 rounded-[32px] md:rounded-[40px] border transition-all duration-500 hover:scale-105 hover:shadow-2xl ${getCategoryColor(item.category)}`}>
                           <div className={`flex items-center gap-4 mb-4 ${isLeft ? 'flex-row-reverse' : 'flex-row'}`}>
@@ -161,7 +178,7 @@ const NavigationMap: React.FC = () => {
                             Explore <ArrowRight className={`w-3 h-3 transition-transform group-hover:translate-x-1 ${isLeft ? 'rotate-0' : 'rotate-0'}`} />
                           </div>
                         </div>
-                      </a>
+                      </button>
                     </motion.div>
 
                     {/* Spacer for Road */}

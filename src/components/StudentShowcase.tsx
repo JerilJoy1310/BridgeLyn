@@ -217,7 +217,7 @@ function CommunityTab() {
     {
       title: "Skill Workshops",
       description: "Free access to advanced workshops on AI, Web3, and Full-Stack development.",
-      icon: <ActivityIcon className="w-6 h-6 text-amber-400" />
+      icon: <ActivityIcon className="w-6 h-6 text-blue-400" />
     }
   ];
 

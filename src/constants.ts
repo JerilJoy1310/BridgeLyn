@@ -82,8 +82,8 @@ export const AUDIENCE = [
       'Get seen for your work.',
       'Access people who matter.',
     ],
-    color: 'text-yellow-400',
-    bg: 'bg-yellow-400/10',
+    color: 'text-blue-400',
+    bg: 'bg-blue-400/10',
   },
   {
     title: 'Professionals',

@@ -26,7 +26,7 @@ const getAI = () => {
 // 1. Gemini Chatbot with Thinking Mode and Tools
 export const getChatResponse = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3.1-flash-lite-preview";
+  const model = "gemini-3.1-flash-preview";
   const config: any = {
     systemInstruction,
   };
@@ -47,7 +47,7 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
 // 1b. Streaming Chat Response
 export const getChatResponseStream = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3.1-flash-lite-preview";
+  const model = "gemini-3.1-flash-preview";
   const config: any = {
     systemInstruction,
   };

@@ -23,8 +23,8 @@ const WELLBEING_RESOURCES = [
     title: "Stress Management",
     desc: "Practical strategies for maintaining mental clarity during high-pressure exam or interview seasons.",
     icon: Zap,
-    color: "text-yellow-400",
-    bg: "bg-yellow-400/10"
+    color: "text-blue-400",
+    bg: "bg-blue-400/10"
   }
 ];
 

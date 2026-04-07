@@ -80,10 +80,10 @@ export default function PlatformDisclaimer() {
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
             transition={{ delay: 0.1 }}
-            className="p-8 rounded-[32px] bg-white/5 border border-white/5 hover:border-amber-500/30 transition-all group"
+            className="p-8 rounded-[32px] bg-white/5 border border-white/5 hover:border-blue-500/30 transition-all group"
           >
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-              <AlertCircle className="w-6 h-6 text-amber-400" />
+            <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+              <AlertCircle className="w-6 h-6 text-blue-400" />
             </div>
             <h3 className="text-xl font-bold text-white mb-4">What We Do NOT Guarantee</h3>
             <ul className="space-y-3">
@@ -94,7 +94,7 @@ export default function PlatformDisclaimer() {
                 "Career advancement solely through access"
               ].map((item, i) => (
                 <li key={i} className="flex items-start gap-3 text-slate-400 text-sm">
-                  <div className="mt-1 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                  <div className="mt-1 w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
                   {item}
                 </li>
               ))}

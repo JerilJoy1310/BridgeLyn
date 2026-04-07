@@ -386,14 +386,15 @@ export default function App() {
                             <button
                               key={item.label}
                               onClick={() => {
-                                if (item.label === 'Eligibility') {
-                                  handleFeatureAccess('eligibility');
-                                } else if (item.label === 'Jobs') {
-                                  handleFeatureAccess('jobs');
-                                } else if (item.label === 'Resume Checker') {
-                                  handleFeatureAccess('resume-checker');
-                                } else if (item.label === 'Apply') {
-                                  handleFeatureAccess('apply');
+                                const viewMap: Record<string, any> = {
+                                  'Eligibility': 'eligibility',
+                                  'Jobs': 'jobs',
+                                  'Resume Checker': 'resume-checker',
+                                  'Apply': 'apply'
+                                };
+                                
+                                if (viewMap[item.label]) {
+                                  handleFeatureAccess(viewMap[item.label]);
                                 } else if (item.href.startsWith('#')) {
                                   handleFeatureAccess('landing', item.href);
                                 }
@@ -474,14 +475,15 @@ export default function App() {
                           <button 
                             key={item.label} 
                             onClick={() => {
-                              if (item.label === 'Eligibility') {
-                                handleFeatureAccess('eligibility');
-                              } else if (item.label === 'Jobs') {
-                                handleFeatureAccess('jobs');
-                              } else if (item.label === 'Resume Checker') {
-                                handleFeatureAccess('resume-checker');
-                              } else if (item.label === 'Apply') {
-                                handleFeatureAccess('apply');
+                              const viewMap: Record<string, any> = {
+                                'Eligibility': 'eligibility',
+                                'Jobs': 'jobs',
+                                'Resume Checker': 'resume-checker',
+                                'Apply': 'apply'
+                              };
+
+                              if (viewMap[item.label]) {
+                                handleFeatureAccess(viewMap[item.label]);
                               } else if (item.href.startsWith('#')) {
                                 handleFeatureAccess('landing', item.href);
                               }
@@ -624,7 +626,7 @@ export default function App() {
       </section>
 
       {/* Navigation Map Section */}
-      <NavigationMap />
+      <NavigationMap onNavigate={handleFeatureAccess} />
 
       {/* Build Progress Section */}
       <BuildProgress />

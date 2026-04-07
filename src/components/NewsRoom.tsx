@@ -23,7 +23,13 @@ const NewsRoom: React.FC = () => {
               Celebrating success stories, positive articles, and achievements from students across India.
             </p>
           </div>
-          <button className="flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20">
+          <button 
+            onClick={() => {
+              const element = document.getElementById('newsroom');
+              if (element) element.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20"
+          >
             <Newspaper className="w-5 h-5" />
             View All Stories
           </button>

@@ -148,7 +148,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
               {[
                 { label: 'Total Applications', value: stats.total, icon: Users, color: 'text-blue-400', bg: 'bg-blue-600/10', border: 'border-blue-600/20' },
                 { label: 'Selected Talent', value: stats.selected, icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20' },
-                { label: 'Pending Review', value: stats.pending, icon: Clock, color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/20' },
+                { label: 'Pending Review', value: stats.pending, icon: Clock, color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/20' },
               ].map((stat, i) => (
                 <div key={i} className={`bg-white/5 p-6 md:p-8 rounded-[24px] md:rounded-[32px] border ${stat.border} shadow-2xl backdrop-blur-xl`}>
                   <div className={`w-12 h-12 md:w-14 md:h-14 rounded-xl md:rounded-2xl ${stat.bg} flex items-center justify-center mb-4 md:mb-6`}>
@@ -192,7 +192,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                         <td className="px-6 md:px-8 py-4 md:py-6">
                           <span className={`px-3 md:px-4 py-1 md:py-1.5 rounded-full text-[8px] md:text-[10px] font-bold uppercase tracking-widest border ${
                             app.status === 'Selected' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
-                            app.status === 'pending' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                            app.status === 'pending' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
                             'bg-slate-500/10 text-slate-400 border-slate-500/20'
                           }`}>
                             {app.status}
