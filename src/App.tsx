@@ -48,6 +48,7 @@ import MediaAnalysis from './components/MediaAnalysis';
 import LiveVoice from './components/LiveVoice';
 import AssessmentCenter from './components/AssessmentCenter';
 import NewsRoom from './components/NewsRoom';
+import FiresideChat from './components/FiresideChat';
 import EmotionalSupport from './components/EmotionalSupport';
 import MentorNetwork from './components/MentorNetwork';
 import CommunityLinks from './components/CommunityLinks';
@@ -644,6 +645,7 @@ export default function App() {
         onShowProfile={() => setView('dashboard')} 
       />
       <NewsRoom />
+      <FiresideChat />
       <EmotionalSupport 
         user={user} 
         isProfileComplete={isProfileComplete} 

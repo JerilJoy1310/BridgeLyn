@@ -212,6 +212,24 @@ service cloud.firestore {
       allow delete: if isAdmin() || isOwner(userId);
     }
 
+    // Fireside Registrations
+    match /fireside_registrations/{registrationId} {
+      function isValidRegistration(data) {
+        return data.uid is string &&
+               data.sessionId is string &&
+               data.sessionTitle is string &&
+               data.registeredAt is timestamp;
+      }
+
+      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isEditor());
+      
+      allow create: if isAuthenticated() && 
+                      isValidRegistration(request.resource.data) &&
+                      request.resource.data.uid == request.auth.uid;
+      
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid);
+    }
+
     // Default deny
     match /{path=**} {
       allow read, write: if false;

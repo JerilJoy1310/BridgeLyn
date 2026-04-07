@@ -123,6 +123,7 @@ export const NAV_STRUCTURE = {
     { label: 'Problem', href: '#problem', icon: 'XCircle', desc: 'The issues with today’s networking.' },
     { label: 'Solution', href: '#solution', icon: 'CheckCircle2', desc: 'How Bridgelyn bridges the gap.' },
     { label: 'Newsroom', href: '#newsroom', icon: 'Newspaper', desc: 'Live success stories and updates.' },
+    { label: 'Fireside Chat', href: '#fireside-chat', icon: 'Flame', desc: 'Authentic conversations with industry leaders.' },
     { label: 'Community', href: '#community', icon: 'Users', desc: 'Join our WhatsApp & Telegram groups.' },
     { label: 'Mentors', href: '#mentors', icon: 'UserCheck', desc: 'Connect with industry experts.' },
     { label: 'About', href: '#about', icon: 'Info', desc: 'Learn about the vision and creator.' },

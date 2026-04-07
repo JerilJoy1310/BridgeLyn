@@ -72,6 +72,18 @@
         "updatedAt": { "type": "string", "format": "date-time", "description": "When the showcase was last updated." }
       },
       "required": ["userId", "skills", "projects"]
+    },
+    "FiresideRegistration": {
+      "title": "Fireside Chat Registration",
+      "description": "Stores user registrations for fireside chat sessions.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique ID of the user." },
+        "sessionId": { "type": "string", "description": "The ID of the fireside chat session." },
+        "sessionTitle": { "type": "string", "description": "The title of the session." },
+        "registeredAt": { "type": "string", "format": "date-time", "description": "When the user registered." }
+      },
+      "required": ["uid", "sessionId", "registeredAt"]
     }
   },
   "firestore": {
@@ -90,6 +102,10 @@
     "/showcases/{userId}": {
       "schema": "StudentShowcase",
       "description": "Student showcase profiles."
+    },
+    "/fireside_registrations/{registrationId}": {
+      "schema": "FiresideRegistration",
+      "description": "Fireside chat registrations."
     }
   }
 }
