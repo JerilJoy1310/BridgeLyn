@@ -89,9 +89,9 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
         </div>
 
         {/* The Street Layout */}
-        <div className="relative min-h-[1500px] md:min-h-[2000px] py-20">
+        <div className="relative min-h-[2000px] md:min-h-[2500px] py-20">
           {/* The Road */}
-          <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-16 md:w-24 bg-slate-800/50 rounded-full border-x-4 border-slate-700/30 overflow-hidden">
+          <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-12 md:w-24 bg-slate-800/50 rounded-full border-x-4 border-slate-700/30 overflow-hidden">
             {/* Road Markings */}
             <div className="absolute inset-0 flex flex-col items-center justify-around py-10">
               {Array.from({ length: 20 }).map((_, i) => (
@@ -143,7 +143,7 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
                       initial={{ opacity: 0, x: isLeft ? -50 : 50 }}
                       whileInView={{ opacity: 1, x: 0 }}
                       viewport={{ once: true, margin: "-100px" }}
-                      className={`w-[40%] md:w-[45%] ${isLeft ? 'text-right pr-8 md:pr-16' : 'text-left pl-8 md:pl-16'}`}
+                      className={`w-[80%] md:w-[45%] ${isLeft ? 'text-right pr-4 md:pr-16' : 'text-left pl-4 md:pl-16'}`}
                     >
                       <button 
                         onClick={() => {
@@ -182,11 +182,11 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
                     </motion.div>
 
                     {/* Spacer for Road */}
-                    <div className="w-16 md:w-24 flex-shrink-0 flex items-center justify-center">
+                    <div className="w-12 md:w-24 flex-shrink-0 flex items-center justify-center">
                       <motion.div 
                         initial={{ scale: 0 }}
                         whileInView={{ scale: 1 }}
-                        className="w-4 h-4 rounded-full bg-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.5)]"
+                        className="w-3 h-3 md:w-4 md:h-4 rounded-full bg-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.5)]"
                       />
                     </div>
 
@@ -195,7 +195,7 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
                       initial={{ opacity: 0, scale: 0.8, rotate: isLeft ? 5 : -5 }}
                       whileInView={{ opacity: 1, scale: 1, rotate: 0 }}
                       viewport={{ once: true, margin: "-100px" }}
-                      className={`w-[40%] md:w-[45%] flex ${isLeft ? 'justify-start pl-8 md:pl-16' : 'justify-end pr-8 md:pr-16'}`}
+                      className={`hidden md:flex md:w-[45%] ${isLeft ? 'justify-start pl-16' : 'justify-end pr-16'}`}
                     >
                       <div className={`relative w-24 h-32 md:w-40 md:h-56 rounded-t-[24px] md:rounded-t-[40px] bg-gradient-to-b from-slate-800 to-slate-900 border-x-4 border-t-4 border-slate-700/50 shadow-2xl flex flex-col items-center justify-center group overflow-hidden`}>
                         {/* Windows */}
