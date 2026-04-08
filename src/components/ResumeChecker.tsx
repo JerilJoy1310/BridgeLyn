@@ -107,10 +107,10 @@ export default function ResumeChecker({ user, isProfileComplete, onShowAuth, onS
       }
     } catch (err: any) {
       const errorMessage = err?.message || "Something went wrong during analysis. Please try again.";
-      if (errorMessage.includes("API Key is missing")) {
-        setError("Gemini API Key is missing. Please set VITE_GEMINI_API_KEY in your environment variables.");
-      } else if (errorMessage.includes("429")) {
-        setError("Rate limit exceeded. Please try again in a few minutes.");
+      if (errorMessage.includes("429") || errorMessage.includes("RESOURCE_EXHAUSTED")) {
+        setError("High demand on the professional tier. Please try again in a moment.");
+      } else if (errorMessage.includes("API_KEY_INVALID")) {
+        setError("API Authentication Error. Please verify your project configuration.");
       } else {
         setError(errorMessage);
       }
@@ -250,10 +250,18 @@ export default function ResumeChecker({ user, isProfileComplete, onShowAuth, onS
                 <motion.div
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
-                  className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm font-medium flex items-center gap-3"
+                  className="p-6 rounded-3xl bg-red-500/10 border border-red-500/20 text-red-400 space-y-4"
                 >
-                  <AlertCircle className="w-5 h-5" />
-                  {error}
+                  <div className="flex items-center gap-3 font-medium">
+                    <AlertCircle className="w-5 h-5" />
+                    {error}
+                  </div>
+                  <button 
+                    onClick={handleCheck}
+                    className="text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-xl bg-red-500/20 border border-red-500/30 hover:bg-red-500/30 transition-all"
+                  >
+                    Try Again
+                  </button>
                 </motion.div>
               )}
 

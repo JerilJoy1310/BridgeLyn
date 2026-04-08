@@ -203,7 +203,7 @@ export const getGroundedResponse = async (prompt: string, useMaps: boolean = fal
   const ai = getAI();
   const tools: any[] = useMaps ? [{ googleMaps: {} }] : [{ googleSearch: {} }];
   const response = await ai.models.generateContent({
-    model: "gemini-3-pro-preview",
+    model: "gemini-3.1-pro-preview",
     contents: prompt,
     config: { tools },
   });
@@ -238,32 +238,41 @@ export const scoreApplication = async (applicationData: any) => {
     - "reasoning": (string, brief explanation of the score)
   `;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3-pro-preview",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          score: { type: Type.NUMBER, description: "The talent score from 0 to 100" },
-          reasoning: { type: Type.STRING, description: "Brief explanation of the score" }
-        },
-        required: ["score", "reasoning"]
-      }
-    },
-  });
+  const runScore = async (model: string) => {
+    const response = await ai.models.generateContent({
+      model,
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score: { type: Type.NUMBER, description: "The talent score from 0 to 100" },
+            reasoning: { type: Type.STRING, description: "Brief explanation of the score" }
+          },
+          required: ["score", "reasoning"]
+        }
+      },
+    });
 
-  try {
     const text = response.text || "{}";
     const result = JSON.parse(text);
     return {
       score: result.score || 50,
       reasoning: result.reasoning || "No reasoning provided."
     };
+  };
+
+  try {
+    return await runScore("gemini-3.1-pro-preview");
   } catch (e) {
-    console.error("Failed to parse score:", e);
-    return { score: 50, reasoning: "Evaluation failed." };
+    console.warn("Pro model failed for scoring, falling back to Flash:", e);
+    try {
+      return await runScore("gemini-3-flash-preview");
+    } catch (fallbackError) {
+      console.error("Both models failed for scoring:", fallbackError);
+      return { score: 50, reasoning: "Evaluation failed." };
+    }
   }
 };
 
@@ -337,20 +346,24 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
 
   const fetchWithRetry = async (attempt: number): Promise<any> => {
     try {
+      console.log(`Fetching jobs (Attempt ${attempt + 1})...`);
       const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
+        model: "gemini-3.1-pro-preview", // Upgraded to Pro for better grounding
         contents: prompt,
         config: {
           tools: [{ googleSearch: {} }],
-        },
+          includeServerSideToolInvocations: true, // Enable hybrid tool mode for better grounding reliability
+        } as any,
       });
 
       const text = response.text || "[]";
+      console.log("Raw job feed response:", text);
       const cleanedText = text.replace(/```json\n?|```/g, '').trim();
       return JSON.parse(cleanedText);
     } catch (err: any) {
+      console.error(`Job fetch error (Attempt ${attempt + 1}):`, err);
       if (attempt < retries && (err.message?.includes('429') || err.message?.includes('RESOURCE_EXHAUSTED'))) {
-        const delay = Math.pow(2, attempt) * 1000;
+        const delay = Math.pow(2, attempt) * 2000;
         await new Promise(resolve => setTimeout(resolve, delay));
         return fetchWithRetry(attempt + 1);
       }
@@ -368,35 +381,38 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
 
 // 11. Resume Checker (ATS Score & Corrections)
 export const checkResume = async (file: File, jobTitle: string, companyName: string) => {
-  try {
-    const ai = getAI();
-    const base64Data = await fileToBase64(file);
-    const prompt = `
-      You are an expert ATS (Applicant Tracking System) and professional resume reviewer.
-      Analyze the provided resume specifically for the position of "${jobTitle}" ${companyName ? `at "${companyName}"` : ''}.
-      
-      Provide:
-      1. An overall ATS Score (0-100) based on how well this resume matches the target role.
-      2. Specific corrections and improvements categorized by:
-         - Impact (Action verbs, metrics)
-         - Formatting (Structure, readability)
-         - Keywords (Industry-specific terms for ${jobTitle})
-         - Contact Info & Links
-      3. A brief summary of the resume's strengths and weaknesses relative to this specific role.
+  const ai = getAI();
+  const base64Data = await fileToBase64(file);
+  const mimeType = file.type || "application/pdf";
+  
+  const prompt = `
+    You are an expert ATS (Applicant Tracking System) and professional resume reviewer.
+    Analyze the provided resume specifically for the position of "${jobTitle}" ${companyName ? `at "${companyName}"` : ''}.
+    
+    Provide:
+    1. An overall ATS Score (0-100) based on how well this resume matches the target role.
+    2. Specific corrections and improvements categorized by:
+       - Impact (Action verbs, metrics)
+       - Formatting (Structure, readability)
+       - Keywords (Industry-specific terms for ${jobTitle})
+       - Contact Info & Links
+    3. A brief summary of the resume's strengths and weaknesses relative to this specific role.
 
-      Return a JSON object with:
-      - "score": (number)
-      - "corrections": [
-          { "category": "string", "issue": "string", "suggestion": "string", "impact": "High" | "Medium" | "Low" }
-        ]
-      - "summary": "string"
-    `;
+    Return a JSON object with:
+    - "score": (number)
+    - "corrections": [
+        { "category": "string", "issue": "string", "suggestion": "string", "impact": "High" | "Medium" | "Low" }
+      ]
+    - "summary": "string"
+  `;
 
+  const analyze = async (model: string) => {
+    console.log(`Analyzing resume with ${model}: ${file.name} (${mimeType})`);
     const response = await ai.models.generateContent({
-      model: "gemini-3-pro-preview",
+      model,
       contents: {
         parts: [
-          { inlineData: { data: base64Data, mimeType: file.type || "application/pdf" } },
+          { inlineData: { data: base64Data, mimeType } },
           { text: prompt }
         ]
       },
@@ -427,11 +443,21 @@ export const checkResume = async (file: File, jobTitle: string, companyName: str
     });
 
     const text = response.text || "{}";
+    console.log(`${model} response:`, text);
     const cleanedText = text.replace(/```json\n?|```/g, '').trim();
     return JSON.parse(cleanedText);
+  };
+
+  try {
+    return await analyze("gemini-3.1-pro-preview");
   } catch (e: any) {
-    console.error("Resume Check Error:", e);
-    throw e; // Re-throw to be caught by the UI
+    console.warn("Pro model failed for resume check, falling back to Flash:", e);
+    try {
+      return await analyze("gemini-3-flash-preview");
+    } catch (fallbackError: any) {
+      console.error("Both Pro and Flash models failed for resume check:", fallbackError);
+      throw fallbackError;
+    }
   }
 };
 

@@ -220,11 +220,11 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
   const handleResumeUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      if (file.type === 'application/pdf') {
+      if (file.type === 'application/pdf' || file.type.includes('image')) {
         setResumeFile(file);
         setUploadError(null);
       } else {
-        setUploadError("Please upload a PDF resume.");
+        setUploadError("Please upload a PDF or an image of your resume.");
       }
     }
   };
@@ -464,7 +464,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
                 <div className="relative group">
                   <input
                     type="file"
-                    accept=".pdf"
+                    accept=".pdf,image/*"
                     onChange={handleResumeUpload}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                   />
@@ -478,7 +478,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
                       </div>
                     ) : (
                       <div className="space-y-1">
-                        <p className="text-white font-bold">Click to upload PDF</p>
+                        <p className="text-white font-bold">Click to upload PDF or Image</p>
                         <p className="text-slate-500 text-xs">Max size 5MB</p>
                       </div>
                     )}
