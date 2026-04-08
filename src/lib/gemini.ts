@@ -203,7 +203,7 @@ export const getGroundedResponse = async (prompt: string, useMaps: boolean = fal
   const ai = getAI();
   const tools: any[] = useMaps ? [{ googleMaps: {} }] : [{ googleSearch: {} }];
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-3-pro-preview",
     contents: prompt,
     config: { tools },
   });
@@ -239,7 +239,7 @@ export const scoreApplication = async (applicationData: any) => {
   `;
 
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-3-pro-preview",
     contents: prompt,
     config: {
       responseMimeType: "application/json",
@@ -297,8 +297,8 @@ export const getProjectFeedback = async (project: { title: string; description: 
   return response.text || "No feedback generated.";
 };
 
-// 8. Live Job Feeds using Google Search Grounding
-export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: string = 'posted within the last 30 days', customQuery: string = '') => {
+// 8. Live Job Feeds using Google Search Grounding with Retry Logic
+export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: string = 'posted within the last 30 days', customQuery: string = '', retries = 2) => {
   const ai = getAI();
   const currentDate = new Date().toISOString().split('T')[0];
   
@@ -335,30 +335,33 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
   Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.
   Only return the JSON array. Do not include any other text.`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
-    contents: prompt,
-    config: {
-      tools: [{ googleSearch: {} }],
-    },
-  });
+  const fetchWithRetry = async (attempt: number): Promise<any> => {
+    try {
+      const response = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: prompt,
+        config: {
+          tools: [{ googleSearch: {} }],
+        },
+      });
+
+      const text = response.text || "[]";
+      const cleanedText = text.replace(/```json\n?|```/g, '').trim();
+      return JSON.parse(cleanedText);
+    } catch (err: any) {
+      if (attempt < retries && (err.message?.includes('429') || err.message?.includes('RESOURCE_EXHAUSTED'))) {
+        const delay = Math.pow(2, attempt) * 1000;
+        await new Promise(resolve => setTimeout(resolve, delay));
+        return fetchWithRetry(attempt + 1);
+      }
+      throw err;
+    }
+  };
 
   try {
-    const text = response.text || "[]";
-    // Clean the text in case it's wrapped in markdown code blocks
-    const cleanedText = text.replace(/```json\n?|```/g, '').trim();
-    return JSON.parse(cleanedText);
+    return await fetchWithRetry(0);
   } catch (err) {
-    console.error("Failed to parse jobs JSON:", err);
-    // If it fails to parse, try to find an array in the text
-    const match = response.text?.match(/\[[\s\S]*\]/);
-    if (match) {
-      try {
-        return JSON.parse(match[0]);
-      } catch (e) {
-        return [];
-      }
-    }
+    console.error("Failed to fetch jobs after retries:", err);
     return [];
   }
 };
@@ -390,7 +393,7 @@ export const checkResume = async (file: File, jobTitle: string, companyName: str
     `;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview", // Changed from 3.1-pro for better availability
+      model: "gemini-3-pro-preview",
       contents: {
         parts: [
           { inlineData: { data: base64Data, mimeType: file.type || "application/pdf" } },
