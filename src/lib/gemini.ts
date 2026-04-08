@@ -1,32 +1,20 @@
 import { GoogleGenAI, Type, ThinkingLevel, Modality, GenerateContentResponse } from "@google/genai";
 
-// Helper to get the correct API key (prioritizing the user-selected one for paid models)
+// Helper to get the correct API key
 const getApiKey = () => {
-  // 1. Check for Vite environment variable (Required for Vercel/Client-side)
-  const viteKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-  
-  // 2. Check for process.env (AI Studio / Node environments)
-  const processKey = typeof process !== 'undefined' ? (process.env?.GEMINI_API_KEY || (process.env as any)?.API_KEY) : undefined;
-  
-  // 3. Fallback to a non-prefixed VITE_ key if somehow available
-  const viteKeyAlt = (import.meta as any).env?.GEMINI_API_KEY;
-
-  return viteKey || processKey || viteKeyAlt || "";
+  return process.env.GEMINI_API_KEY || "";
 };
 
 // Create a fresh instance of GoogleGenAI to ensure it uses the most current key
 const getAI = () => {
   const apiKey = getApiKey();
-  if (!apiKey) {
-    throw new Error("Gemini API Key is missing. Please set GEMINI_API_KEY in your environment.");
-  }
   return new GoogleGenAI({ apiKey });
 };
 
 // 1. Gemini Chatbot with Thinking Mode and Tools
 export const getChatResponse = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3.1-flash-preview";
+  const model = "gemini-3-flash-preview";
   const config: any = {
     systemInstruction,
   };
@@ -47,7 +35,7 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
 // 1b. Streaming Chat Response
 export const getChatResponseStream = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3.1-flash-preview";
+  const model = "gemini-3-flash-preview";
   const config: any = {
     systemInstruction,
   };

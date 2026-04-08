@@ -152,7 +152,10 @@ CRITICAL: If a user asks about suicide or self-harm, you MUST respond by stating
       }
     } catch (error) {
       console.error("Chat error:", error);
-      const errorMsg: Message = { role: 'model', text: "I'm sorry, I encountered an error. Please try again or contact vuegenixtech@gmail.com." };
+      const errorMsg: Message = { 
+        role: 'model', 
+        text: `I'm sorry, I encountered an error: ${error instanceof Error ? error.message : 'Unknown error'}. Please make sure your GEMINI_API_KEY is correctly set in your environment variables or contact vuegenixtech@gmail.com.` 
+      };
       setMessages(prev => [...prev, errorMsg]);
     } finally {
       setIsLoading(false);
