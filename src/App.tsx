@@ -61,6 +61,7 @@ import ApplicationForm from './components/ApplicationForm';
 import AuthPage from './components/AuthPage';
 import Jobs from './components/Jobs';
 import ResumeChecker from './components/ResumeChecker';
+import SecurityLayer from './components/SecurityLayer';
 import { AboutCreator } from './components/AboutCreator';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -169,6 +170,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen font-sans bg-[#020617] text-slate-100 overflow-x-hidden">
+      <SecurityLayer />
       <AnimatePresence mode="wait">
         {view === 'dashboard' && user ? (
           <motion.div
