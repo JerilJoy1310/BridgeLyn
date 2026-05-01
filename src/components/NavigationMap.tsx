@@ -89,61 +89,72 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
         </div>
 
         {/* The Street Layout */}
-        <div className="relative min-h-[2000px] md:min-h-[2500px] py-20">
-          {/* The Road */}
-          <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-12 md:w-24 bg-slate-800/50 rounded-full border-x-4 border-slate-700/30 overflow-hidden">
-            {/* Road Markings */}
-            <div className="absolute inset-0 flex flex-col items-center justify-around py-10">
-              {Array.from({ length: 20 }).map((_, i) => (
-                <div key={i} className="w-1 md:w-2 h-10 md:h-16 bg-blue-500/30 rounded-full" />
+        <div className="relative py-20">
+          {/* The Road (Central Rail) */}
+          <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-2 md:w-4 z-0">
+            {/* The main road track */}
+            <div className="absolute inset-0 bg-slate-800/30 rounded-full border border-white/5" />
+            
+            {/* Dashed Center Line (The 'Dots' / Markings) */}
+            <div className="absolute inset-0 flex flex-col items-center justify-around py-4">
+              {Array.from({ length: 40 }).map((_, i) => (
+                <div key={i} className="w-0.5 md:w-1 h-8 md:h-12 bg-blue-500/20 rounded-full" />
               ))}
             </div>
+
+            {/* Glowing Active Track (Scroll Progress) */}
+            <motion.div 
+              style={{ height: studentY }}
+              className="absolute top-0 left-0 right-0 bg-gradient-to-b from-blue-600 to-indigo-600 rounded-full shadow-[0_0_15px_rgba(37,99,235,0.5)] z-10"
+            />
             
-            {/* Walking Student */}
+            {/* Walking Student (Marker) */}
             <motion.div 
               style={{ top: studentY }}
-              className="absolute left-1/2 -translate-x-1/2 z-30"
+              className="absolute left-1/2 -translate-x-1/2 z-30 -mt-6 md:-mt-8"
             >
               <div className="relative">
                 <motion.div 
                   animate={{ 
-                    y: [0, -10, 0],
-                    scale: [1, 1.1, 1]
+                    y: [0, -8, 0],
+                    scale: [1, 1.05, 1],
+                    boxShadow: [
+                      "0 0 20px rgba(37,99,235,0.4)",
+                      "0 0 40px rgba(37,99,235,0.6)",
+                      "0 0 20px rgba(37,99,235,0.4)"
+                    ]
                   }}
                   transition={{ 
-                    duration: 0.6, 
+                    duration: 0.8, 
                     repeat: Infinity,
                     ease: "easeInOut"
                   }}
-                  className="w-12 h-12 md:w-16 md:h-16 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-2xl shadow-blue-600/50 border-2 border-white/20"
+                  className="w-12 h-12 md:w-16 md:h-16 rounded-[20px] md:rounded-[24px] bg-blue-600 text-white flex items-center justify-center border-2 border-white/30 backdrop-blur-md"
                 >
                   <GraduationCap className="w-6 h-6 md:w-8 md:h-8" />
                 </motion.div>
-                {/* Walking Dust/Particles */}
-                <motion.div 
-                  animate={{ opacity: [0, 1, 0], scale: [0.5, 1.5, 0.5] }}
-                  transition={{ duration: 0.8, repeat: Infinity }}
-                  className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-1 bg-white/20 rounded-full blur-sm"
-                />
+                
+                {/* Visual Glow Trail */}
+                <div className="absolute -inset-4 bg-blue-500/20 blur-2xl -z-10 rounded-full" />
               </div>
             </motion.div>
           </div>
 
           {/* Buildings (Navigation Items) */}
-          <div className="relative z-10 space-y-32 md:space-y-48">
+          <div className="relative z-10 space-y-32 md:space-y-64 pt-20">
             {allItems.map((item, index) => {
               const Icon = (LucideIcons as any)[item.icon] || LucideIcons.Circle;
               const isLeft = index % 2 === 0;
               
               return (
                 <div key={item.label} className="flex items-center justify-center w-full">
-                  <div className={`flex items-center w-full max-w-5xl ${isLeft ? 'flex-row' : 'flex-row-reverse'}`}>
+                  <div className={`flex items-center w-full max-w-6xl ${isLeft ? 'flex-row' : 'flex-row-reverse'}`}>
                     {/* Building Side */}
                     <motion.div 
                       initial={{ opacity: 0, x: isLeft ? -50 : 50 }}
                       whileInView={{ opacity: 1, x: 0 }}
                       viewport={{ once: true, margin: "-100px" }}
-                      className={`w-[80%] md:w-[45%] ${isLeft ? 'text-right pr-4 md:pr-16' : 'text-left pl-4 md:pl-16'}`}
+                      className={`w-[80%] md:w-[45%] ${isLeft ? 'text-right pr-8 md:pr-24' : 'text-left pl-8 md:pl-24'}`}
                     >
                       <button 
                         onClick={() => {
@@ -162,32 +173,34 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
                         }}
                         className="group inline-block text-left w-full"
                       >
-                        <div className={`p-6 md:p-8 rounded-[32px] md:rounded-[40px] border transition-all duration-500 hover:scale-105 hover:shadow-2xl ${getCategoryColor(item.category)}`}>
-                          <div className={`flex items-center gap-4 mb-4 ${isLeft ? 'flex-row-reverse' : 'flex-row'}`}>
-                            <div className="p-3 md:p-4 rounded-2xl bg-white/5 border border-white/10 text-white group-hover:bg-blue-600 group-hover:text-white transition-all">
-                              <Icon className="w-5 h-5 md:w-6 md:h-6" />
+                        <div className={`p-8 md:p-10 rounded-[40px] md:rounded-[56px] border transition-all duration-500 hover:scale-105 hover:shadow-[0_20px_50px_rgba(0,0,0,0.3)] ${getCategoryColor(item.category)}`}>
+                          <div className={`flex items-center gap-5 mb-6 ${isLeft ? 'flex-row-reverse' : 'flex-row'}`}>
+                            <div className="p-4 md:p-5 rounded-2xl md:rounded-[24px] bg-white/5 border border-white/10 text-white group-hover:bg-blue-600 group-hover:text-white transition-all shadow-lg">
+                              <Icon className="w-6 h-6 md:w-8 md:h-8" />
                             </div>
-                            <h3 className="text-xl md:text-3xl font-bold text-white group-hover:text-blue-400 transition-colors">
+                            <h3 className="text-2xl md:text-4xl font-black text-white group-hover:text-blue-400 transition-colors tracking-tight">
                               {item.label}
                             </h3>
                           </div>
-                          <p className="text-sm md:text-lg text-slate-400 leading-relaxed group-hover:text-slate-300 transition-colors">
+                          <p className="text-sm md:text-xl text-slate-400 leading-relaxed group-hover:text-slate-300 transition-colors font-medium">
                             {item.desc}
                           </p>
-                          <div className={`mt-6 flex items-center gap-2 text-xs font-bold uppercase tracking-widest ${isLeft ? 'justify-end' : 'justify-start'}`}>
-                            Explore <ArrowRight className={`w-3 h-3 transition-transform group-hover:translate-x-1 ${isLeft ? 'rotate-0' : 'rotate-0'}`} />
+                          <div className={`mt-8 flex items-center gap-3 text-[10px] md:text-xs font-black uppercase tracking-[0.2em] ${isLeft ? 'justify-end' : 'justify-start'}`}>
+                            Explore Module <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                           </div>
                         </div>
                       </button>
                     </motion.div>
 
-                    {/* Spacer for Road */}
-                    <div className="w-12 md:w-24 flex-shrink-0 flex items-center justify-center">
+                    {/* Spacer for Road + Connecting Dot */}
+                    <div className="w-2 md:w-4 flex flex-col items-center justify-center relative flex-shrink-0">
+                      <div className="h-20 md:h-32 w-1 bg-white/5 absolute -top-1/2" />
                       <motion.div 
                         initial={{ scale: 0 }}
                         whileInView={{ scale: 1 }}
-                        className="w-3 h-3 md:w-4 md:h-4 rounded-full bg-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.5)]"
+                        className="w-4 h-4 md:w-6 md:h-6 rounded-full bg-[#020617] border-4 border-blue-500 z-20 shadow-[0_0_20px_rgba(59,130,246,0.8)]"
                       />
+                      <div className="h-20 md:h-32 w-1 bg-white/5 absolute -bottom-1/2" />
                     </div>
 
                     {/* Building Visual Side */}
@@ -195,25 +208,25 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
                       initial={{ opacity: 0, scale: 0.8, rotate: isLeft ? 5 : -5 }}
                       whileInView={{ opacity: 1, scale: 1, rotate: 0 }}
                       viewport={{ once: true, margin: "-100px" }}
-                      className={`hidden md:flex md:w-[45%] ${isLeft ? 'justify-start pl-16' : 'justify-end pr-16'}`}
+                      className={`hidden md:flex md:w-[45%] ${isLeft ? 'justify-start pl-24' : 'justify-end pr-24'}`}
                     >
-                      <div className={`relative w-24 h-32 md:w-40 md:h-56 rounded-t-[24px] md:rounded-t-[40px] bg-gradient-to-b from-slate-800 to-slate-900 border-x-4 border-t-4 border-slate-700/50 shadow-2xl flex flex-col items-center justify-center group overflow-hidden`}>
+                      <div className="relative w-32 h-48 md:w-48 md:h-64 rounded-t-[32px] md:rounded-t-[48px] bg-gradient-to-b from-slate-800 to-slate-900 border-x-[6px] border-t-[6px] border-slate-700/50 shadow-2xl flex flex-col items-center justify-center group overflow-hidden">
                         {/* Windows */}
-                        <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4">
+                        <div className="grid grid-cols-2 gap-3 md:gap-5 mb-6">
                           {Array.from({ length: 4 }).map((_, i) => (
                             <motion.div 
                               key={i}
-                              animate={{ opacity: [0.2, 0.5, 0.2] }}
-                              transition={{ duration: 2, delay: i * 0.5, repeat: Infinity }}
-                              className="w-4 h-4 md:w-8 md:h-8 rounded-md bg-blue-400/20" 
+                              animate={{ opacity: [0.1, 0.4, 0.1], scale: [1, 1.1, 1] }}
+                              transition={{ duration: 3, delay: i * 0.7, repeat: Infinity }}
+                              className="w-6 h-6 md:w-10 md:h-10 rounded-xl bg-blue-400/10 border border-blue-400/10" 
                             />
                           ))}
                         </div>
-                        <div className="text-slate-500 group-hover:text-blue-400 transition-colors">
+                        <div className="text-slate-600 group-hover:text-blue-400 transition-all duration-500 scale-125">
                           {getBuildingIcon(index)}
                         </div>
-                        {/* Door */}
-                        <div className="absolute bottom-0 w-8 h-10 md:w-12 md:h-16 bg-slate-950 rounded-t-lg border-t-2 border-x-2 border-slate-800" />
+                        {/* Interactive Door */}
+                        <div className="absolute bottom-0 w-10 h-14 md:w-16 md:h-20 bg-slate-950 rounded-t-xl border-t-4 border-x-4 border-slate-800 group-hover:border-blue-900 transition-colors" />
                       </div>
                     </motion.div>
                   </div>

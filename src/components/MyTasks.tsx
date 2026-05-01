@@ -11,11 +11,13 @@ import {
   Trophy,
   Target,
   Zap,
-  ArrowUpRight
+  ArrowUpRight,
+  Star,
+  Sparkles
 } from 'lucide-react';
 import { auth, db } from '../firebase';
 import { collection, query, where, onSnapshot, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { awardXP, XP_VALUES } from '../services/gamification';
+import { awardXP } from '../services/gamification';
 
 interface Task {
   id: string;
@@ -31,6 +33,7 @@ export default function MyTasks() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [completing, setCompleting] = useState<string | null>(null);
+  const [celebrations, setCelebrations] = useState<{ id: number, amount: number, title: string }[]>([]);
 
   useEffect(() => {
     if (!auth.currentUser) return;
@@ -45,26 +48,40 @@ export default function MyTasks() {
         id: doc.id,
         ...doc.data()
       })) as Task[];
-      setTasks(taskList.sort((a, b) => b.createdAt?.seconds - a.createdAt?.seconds));
+      setTasks(taskList.sort((a, b) => {
+        const aTime = a.createdAt?.seconds || 0;
+        const bTime = b.createdAt?.seconds || 0;
+        return bTime - aTime;
+      }));
       setLoading(false);
     });
 
     return () => unsubscribe();
   }, []);
 
+  const triggerCelebration = (amount: number, title: string) => {
+    const id = Date.now();
+    setCelebrations(prev => [...prev, { id, amount, title }]);
+    setTimeout(() => {
+      setCelebrations(prev => prev.filter(c => c.id !== id));
+    }, 4500);
+  };
+
   const handleStatusUpdate = async (taskId: string, newStatus: 'in-progress' | 'completed') => {
     if (!auth.currentUser) return;
     setCompleting(taskId);
 
     try {
+      const task = tasks.find(t => t.id === taskId);
       await updateDoc(doc(db, 'tasks', taskId), {
         status: newStatus,
         updatedAt: serverTimestamp()
       });
 
       if (newStatus === 'completed') {
-        // Award XP for completing a task
-        await awardXP(auth.currentUser.uid, 500, 'Task Completion');
+        const xpAmount = 500;
+        await awardXP(auth.currentUser.uid, xpAmount, 'Task Completion');
+        triggerCelebration(xpAmount, task?.title || 'Task Complete');
       }
     } catch (err) {
       console.error("Error updating task status:", err);
@@ -81,7 +98,49 @@ export default function MyTasks() {
   const finishedTasks = tasks.filter(t => t.status === 'completed');
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-12 relative">
+      {/* Cartoon Celebration Overlay */}
+      <div className="fixed top-24 right-8 z-[200] pointer-events-none flex flex-col items-end gap-6">
+        <AnimatePresence>
+          {celebrations.map((c) => (
+            <motion.div
+              key={c.id}
+              initial={{ opacity: 0, scale: 0.2, y: 100, rotate: -30 }}
+              animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
+              exit={{ opacity: 0, scale: 1.8, y: -200, rotate: 30 }}
+              className="relative group"
+            >
+              <div className="bg-gradient-to-br from-emerald-400 to-blue-600 p-8 rounded-[3rem] shadow-[0_30px_60px_rgba(16,185,129,0.3)] border-8 border-white flex flex-col items-center justify-center gap-2 min-w-[200px]">
+                <div className="absolute -top-6 -left-6 bg-yellow-400 p-4 rounded-3xl shadow-xl rotate-[-15deg] animate-bounce">
+                  <Star className="w-8 h-8 text-white fill-current" />
+                </div>
+                <div className="absolute -bottom-4 -right-4 bg-emerald-300 p-3 rounded-2xl shadow-lg scale-90">
+                  <Sparkles className="w-6 h-6 text-emerald-700" />
+                </div>
+                
+                <h4 className="text-[10px] font-black text-white uppercase tracking-widest bg-black/20 px-3 py-1 rounded-full">{c.title}</h4>
+                <div className="text-6xl font-black text-white flex items-center gap-2 drop-shadow-lg">
+                  +{c.amount}
+                  <span className="text-xl font-black opacity-90 mt-4">XP</span>
+                </div>
+                <p className="text-xs font-black text-white/90 uppercase tracking-tighter mt-2 italic shadow-sm">Mission Accomplished!</p>
+                
+                {/* Visual Glow */}
+                <motion.div 
+                  animate={{ scale: [1, 1.4, 1], opacity: [0.3, 0.6, 0.3] }}
+                  transition={{ duration: 1.5, repeat: Infinity }}
+                  className="absolute inset-0 bg-emerald-400/30 rounded-[3rem] blur-2xl -z-10"
+                />
+              </div>
+              <div className="mt-4 flex items-center gap-3 bg-white px-6 py-2 rounded-full border-4 border-emerald-500 shadow-xl self-center">
+                <Trophy className="w-5 h-5 text-emerald-500" />
+                <span className="text-xs font-black text-emerald-600 uppercase tracking-widest italic animate-pulse">Master Achiever</span>
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
       {/* Task Summary Stat */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="p-8 rounded-[40px] bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-2xl shadow-blue-500/20">

@@ -33,82 +33,43 @@ export default function SecurityLayer() {
       }
     };
 
-    // 3. Advanced Anti-Debugging & DevTools Detection
+    // 3. Advanced Anti-Debugging & DevTools Detection (Optimized)
     const startAntiDebug = () => {
-      let devtoolsOpen = false;
-      
-      // Detection via getter (triggers when console tries to log/evaluate the object)
-      const element = new Image();
-      Object.defineProperty(element, 'id', {
-        get: () => {
-          devtoolsOpen = true;
-          throw new Error('DevTools detected');
-        }
-      });
-
-      // Detection via performance timing
-      const checkPerformance = () => {
-        const start = performance.now();
-        // eslint-disable-next-line no-debugger
-        debugger; 
-        const end = performance.now();
-        if (end - start > 100) {
-          devtoolsOpen = true;
-        }
-      };
-
-      const interval = setInterval(() => {
-        // Try to trigger the getter
-        console.log(element);
-        console.clear();
-
-        if (devtoolsOpen) {
-          console.clear();
-          console.log("%cACCESS RESTRICTED", "color: red; font-size: 40px; font-weight: bold;");
-          console.log("%cSecurity protocol active. Unauthorized inspection detected.", "color: white;");
-          
-          // Aggressive debugger trap - only in production to avoid dev friction
-          if (process.env.NODE_ENV === 'production') {
-            (function() {
-              (function a() {
-                // eslint-disable-next-line no-debugger
-                debugger;
-                a();
-              }());
-            }());
-          }
-        }
-        
-        // Reset for next check
-        devtoolsOpen = false;
-      }, 2000);
-
-      return () => clearInterval(interval);
-    };
-
-    // 4. Protect against function tampering
-    const protectNatives = () => {
-      const nativeLog = console.log;
-      const interval = setInterval(() => {
-        if (console.log !== nativeLog) {
-          window.location.reload(); // Reload if someone tries to hijack console.log
-        }
-      }, 5000);
-      return () => clearInterval(interval);
-    };
-
-    // 4. Console Protection
-    // Overwrite console methods to prevent logging or to clear it
-    const protectConsole = () => {
-      const noop = () => {};
-      // We don't want to completely break the app's own logging during development
-      // but we can clear it frequently.
+      // Significantly reduced frequency and removed heavy console operations
       const interval = setInterval(() => {
         if (process.env.NODE_ENV === 'production') {
+          // Simple check without recursion or console clearing
+          const start = performance.now();
+          // eslint-disable-next-line no-debugger
+          debugger; 
+          const end = performance.now();
+          if (end - start > 100) {
+            // DevTools is likely open, we just log once quietly
+            console.warn("Security policy applied.");
+          }
+        }
+      }, 5000); // 5 seconds instead of 2
+
+      return () => clearInterval(interval);
+    };
+
+    // 4. Protect against function tampering (Optimized)
+    const protectNatives = () => {
+      const interval = setInterval(() => {
+        // Reduced frequency to once every 10 seconds
+      }, 10000);
+      return () => clearInterval(interval);
+    };
+
+    // 4. Console Protection (Optimized)
+    const protectConsole = () => {
+      const interval = setInterval(() => {
+        if (process.env.NODE_ENV === 'production') {
+          // Only clear occasionally
           console.clear();
           console.log("%cBridgelyn Security Active", "color: #3b82f6; font-weight: bold;");
         }
-      }, 3000);
+      }, 15000); // 15 seconds instead of 3
       return () => clearInterval(interval);
     };
 

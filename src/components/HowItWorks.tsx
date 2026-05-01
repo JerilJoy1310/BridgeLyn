@@ -80,24 +80,24 @@ export default function HowItWorks() {
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 relative">
           {/* Connecting Lines (Desktop) */}
-          <div className="hidden lg:block absolute top-[120px] left-0 w-full h-8 z-0">
+          <div className="hidden lg:block absolute top-[90px] left-0 w-full h-8 z-0">
             <svg width="100%" height="100%" viewBox="0 0 1000 32" fill="none" preserveAspectRatio="none">
               <path 
-                d="M0 16C250 16 250 16 500 16C750 16 750 16 1000 16" 
+                d="M50 16L950 16" 
                 stroke="white" 
                 strokeWidth="2" 
-                strokeDasharray="8 12" 
-                className="opacity-20 translate-y-[-1px]"
+                strokeDasharray="12 24" 
+                className="opacity-10"
               />
               <motion.path 
-                d="M0 16C250 16 250 16 500 16C750 16 750 16 1000 16" 
+                d="M50 16L950 16" 
                 stroke="url(#gradient-path)" 
                 strokeWidth="3" 
-                strokeDasharray="8 12" 
-                className="opacity-60"
-                initial={{ strokeDashoffset: 100 }}
+                strokeDasharray="12 24" 
+                className="opacity-40"
+                initial={{ strokeDashoffset: 200 }}
                 animate={{ strokeDashoffset: 0 }}
-                transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
+                transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
               />
               <defs>
                 <linearGradient id="gradient-path" x1="0" y1="0" x2="1000" y2="0" gradientUnits="userSpaceOnUse">

@@ -313,45 +313,52 @@ export default function Conferences() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 backdrop-blur-xl bg-slate-950/80"
+            onClick={() => setShowQuickLook(false)}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-8 backdrop-blur-xl bg-slate-950/90 cursor-pointer"
           >
             <motion.div 
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="w-full max-w-2xl bg-slate-900 border border-white/10 rounded-[40px] shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-4xl bg-slate-900 border border-white/10 rounded-[40px] shadow-2xl overflow-hidden cursor-default flex flex-col max-h-[90vh]"
             >
-              <div className="p-8 border-b border-white/10 flex justify-between items-center bg-white/5">
+              <div className="p-6 md:p-10 border-b border-white/10 flex justify-between items-center bg-white/5 shrink-0">
                 <div className="flex items-center gap-4">
-                  <TableIcon className="w-6 h-6 text-blue-400" />
-                  <h3 className="text-xl font-black text-white uppercase tracking-tight">Event Schedule</h3>
+                  <div className="p-3 rounded-2xl bg-blue-600/10 text-blue-400">
+                    <TableIcon className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-black text-white uppercase tracking-tight">Event Schedule</h3>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">Real-time Global Networking Calendar</p>
+                  </div>
                 </div>
                 <button 
                   onClick={() => setShowQuickLook(false)}
-                  className="p-3 rounded-2xl hover:bg-white/10 text-slate-400 transition-all"
+                  className="p-4 rounded-2xl hover:bg-white/10 text-slate-400 hover:text-white transition-all bg-white/5 border border-white/5"
                 >
-                  <X className="w-6 h-6" />
+                  <X className="w-7 h-7" />
                 </button>
               </div>
-              <div className="p-2 overflow-x-auto">
+              <div className="overflow-y-auto flex-1 no-scrollbar pt-2">
                 <table className="w-full text-left">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur-md shadow-sm">
                     <tr className="text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-white/5">
-                      <th className="px-6 py-4">Conference</th>
-                      <th className="px-6 py-4">Date</th>
-                      <th className="px-6 py-4">Type</th>
+                      <th className="px-8 py-6">Conference</th>
+                      <th className="px-8 py-6">Date</th>
+                      <th className="px-8 py-6">Type</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {MOCK_CONFERENCES.map((c) => (
                       <tr key={c.id} className="hover:bg-white/5 transition-colors group">
-                        <td className="px-6 py-4">
-                          <div className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">{c.title}</div>
-                          <div className="text-[10px] text-slate-500">{c.location}</div>
+                        <td className="px-8 py-6">
+                          <div className="text-base font-bold text-white group-hover:text-blue-400 transition-colors uppercase tracking-tight">{c.title}</div>
+                          <div className="text-xs text-slate-500 font-medium">{c.location}</div>
                         </td>
-                        <td className="px-6 py-4 text-xs font-medium text-slate-400">{c.date}</td>
-                        <td className="px-6 py-4">
-                          <span className={`px-2 py-1 rounded-md text-[8px] font-black uppercase tracking-widest border ${
+                        <td className="px-8 py-6 text-sm font-bold text-slate-300">{c.date}</td>
+                        <td className="px-8 py-6">
+                          <span className={`px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${
                             c.type === 'Online' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
                           }`}>
                             {c.type}
@@ -362,10 +369,13 @@ export default function Conferences() {
                   </tbody>
                 </table>
               </div>
-              <div className="p-8 bg-white/5 text-center">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                  Dates subject to change by organizers.
-                </p>
+              <div className="p-8 bg-slate-950/50 border-t border-white/5 text-center shrink-0">
+                <button 
+                  onClick={() => setShowQuickLook(false)}
+                  className="px-12 py-3 rounded-2xl bg-white text-slate-950 text-[10px] font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl"
+                >
+                  Close Schedule
+                </button>
               </div>
             </motion.div>
           </motion.div>
