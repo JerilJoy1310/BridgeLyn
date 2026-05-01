@@ -230,6 +230,27 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid);
     }
 
+    // Tasks collection
+    match /tasks/{taskId} {
+      function isValidTask(data) {
+        return data.userId is string &&
+               data.title is string && data.title.size() > 0 &&
+               data.status in ['pending', 'in-progress', 'completed'] &&
+               data.type in ['student', 'mentor'] &&
+               data.createdAt is timestamp;
+      }
+
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      allow create: if isAdmin() && isValidTask(request.resource.data);
+      
+      allow update: if (isAuthenticated() && resource.data.userId == request.auth.uid && 
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                      isAdmin();
+      
+      allow delete: if isAdmin();
+    }
+
     // Default deny
     match /{path=**} {
       allow read, write: if false;

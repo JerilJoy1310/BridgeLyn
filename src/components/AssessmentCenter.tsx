@@ -296,6 +296,15 @@ const AssessmentCenter: React.FC<AssessmentCenterProps> = ({ user, isProfileComp
 
                 {!showResult ? (
                   <div className="space-y-8">
+                    {/* Legal Disclaimer Before Start */}
+                    {currentQuestion === 0 && (
+                      <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-200/80 text-[10px] leading-relaxed mb-6">
+                        <div className="flex items-center gap-2 mb-1 font-bold text-amber-400 uppercase tracking-widest">
+                          <LucideIcons.ShieldAlert className="w-3 h-3" /> Content Originality Disclaimer
+                        </div>
+                        Questions may be inspired or adapted from publicly available or industry-standard psychometric resources. This content is curated for educational and self-assessment purposes only and does not constitute a clinical diagnosis.
+                      </div>
+                    )}
                     <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
                       <motion.div 
                         initial={{ width: 0 }}
@@ -414,6 +423,13 @@ const AssessmentCenter: React.FC<AssessmentCenterProps> = ({ user, isProfileComp
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Section Footer Disclaimer */}
+      <div className="max-w-7xl mx-auto px-4 mt-16 pt-8 border-t border-white/5 text-center">
+        <p className="text-[10px] font-bold text-slate-600 uppercase tracking-[0.2em] max-w-2xl mx-auto leading-relaxed">
+          Legal Notice: All assessment models (OCEAN, MBTI, HEXACO, Hogan) are used for educational guidance. Content is adapted from public domain research. Bridgelyn does not claim ownership of proprietary psychometric frameworks.
+        </p>
+      </div>
     </section>
   );
 };

@@ -11,11 +11,14 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  Building2
+  Building2,
+  Lock,
+  Heart
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import PrivateInsightModule from './PrivateInsightModule';
 
 interface ProfileData {
   name: string;
@@ -109,6 +112,10 @@ export default function ProfileForm({ user }: { user: any }) {
         profileComplete: true,
         updatedAt: serverTimestamp()
       }, { merge: true });
+
+      // 3. Award XP for profile completion
+      const { awardXP, XP_VALUES } = await import('../services/gamification');
+      await awardXP(user.uid, XP_VALUES.PROFILE_ADVANCED, 'Profile Completion');
 
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
@@ -354,6 +361,12 @@ export default function ProfileForm({ user }: { user: any }) {
               </div>
             </div>
           </motion.div>
+        )}
+
+        {formData.role === 'student' && user && (
+          <div className="mt-12">
+            <PrivateInsightModule targetUserId={user.uid} />
+          </div>
         )}
 
         {/* Submit Button */}

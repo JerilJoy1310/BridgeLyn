@@ -12,12 +12,23 @@ import {
   X,
   Trash2,
   LayoutDashboard,
-  User as UserIcon
+  User as UserIcon,
+  Trophy
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import ProfileForm from './ProfileForm';
+import Leaderboard from './Leaderboard';
+import { awardXP, XP_VALUES } from '../services/gamification';
+import RecruiterDashboard from './RecruiterDashboard';
+import ProjectsHub from './ProjectsHub';
+import EventParticipation from './EventParticipation';
+import EscalationMatrix from './EscalationMatrix';
+import MentorOnboarding from './MentorOnboarding';
+import AdminPortal from './AdminPortal';
+import MyTasks from './MyTasks';
+import { Rocket, ShieldAlert, Award, Search as LucideSearch, Shield, ListTodo } from 'lucide-react';
 
 export default function Dashboard({ onBack, userRole, onViewShowcase, user }: { 
   onBack: () => void, 
@@ -25,16 +36,66 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
   onViewShowcase: (uid: string) => void,
   user: any
 }) {
+  const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
+  const isSpecialAdmin = user?.email === 'vuegenixtech@gmail.com';
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState<'applications' | 'profile'>(userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor' ? 'applications' : 'profile');
+  const [authorizingId, setAuthorizingId] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    // Check for authorization URL parameter
+    const params = new URLSearchParams(window.location.search);
+    const authId = params.get('authorize');
+    if (authId && isSpecialAdmin) {
+      setAuthorizingId(authId);
+    }
+  }, [isSpecialAdmin]);
+
+  const handleAuthorizeRecruiter = async (id: string) => {
+    try {
+      await updateDoc(doc(db, 'users', id), {
+        isAuthorized: true
+      });
+      alert("Recruiter access granted successfully.");
+      setAuthorizingId(null);
+      // Remove param from URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } catch (err) {
+      console.error("Authorization failed:", err);
+    }
+  };
+
+  const [activeTab, setActiveTab] = useState<string>(
+    isSpecialAdmin ? 'admin_portal' :
+    userRole === 'recruiter' ? 'recruiter_explorer' :
+    userRole === 'mentor' ? 'tasks' :
+    isAdmin ? 'applications' : 'tasks'
+  );
+  const [userXP, setUserXP] = useState<any>(null);
+
+  React.useEffect(() => {
+    if (!user) return;
+    const unsub = onSnapshot(doc(db, 'gamification', user.uid), (snap) => {
+      if (snap.exists()) {
+        setUserXP(snap.data());
+      }
+    });
+
+    // Award daily usage XP
+    const lastSession = localStorage.getItem('last_session_xp');
+    const today = new Date().toDateString();
+    if (lastSession !== today) {
+      awardXP(user.uid, XP_VALUES.DAILY_USAGE, 'Daily Reward');
+      localStorage.setItem('last_session_xp', today);
+    }
+
+    return () => unsub();
+  }, [user]);
 
   const [applicationsValue, loading, error] = useCollection(
     query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50))
   );
 
   const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null);
-
-  const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
 
   const applications = applicationsValue?.docs.map(doc => ({
     id: doc.id,
@@ -99,26 +160,74 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
           </div>
 
           <div className="flex items-center gap-4">
-            {isAdmin && (
-              <div className="flex bg-white/5 p-1 rounded-xl border border-white/10">
+            <div className="flex flex-wrap bg-white/5 p-1 rounded-xl border border-white/10 gap-1">
+              {isSpecialAdmin && (
+                <button 
+                  onClick={() => setActiveTab('admin_portal')}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'admin_portal' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  <Shield className="w-3 h-3 inline mr-1" /> Portal
+                </button>
+              )}
+              {(userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor' || userRole === 'mentor') && (
                 <button 
                   onClick={() => setActiveTab('applications')}
                   className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'applications' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
-                  <div className="flex items-center gap-2">
-                    <LayoutDashboard className="w-3 h-3" /> Applications
-                  </div>
+                  Applications
                 </button>
+              )}
+              {(userRole === 'student' || userRole === 'mentor') && (
                 <button 
-                  onClick={() => setActiveTab('profile')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'profile' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  onClick={() => setActiveTab('tasks')}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'tasks' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
-                  <div className="flex items-center gap-2">
-                    <UserIcon className="w-3 h-3" /> My Profile
-                  </div>
+                  <ListTodo className="w-3 h-3 inline mr-1" /> My Tasks
                 </button>
-              </div>
-            )}
+              )}
+              {userRole === 'recruiter' && (
+                <button 
+                  onClick={() => setActiveTab('recruiter_explorer')}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'recruiter_explorer' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  Explorer
+                </button>
+              )}
+              <button 
+                onClick={() => setActiveTab('profile')}
+                className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'profile' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+              >
+                Profile
+              </button>
+              <button 
+                onClick={() => setActiveTab('leaderboard')}
+                className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'leaderboard' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+              >
+                Rankings
+              </button>
+              {userRole === 'student' && (
+                <>
+                  <button 
+                    onClick={() => setActiveTab('projects')}
+                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'projects' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Projects
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab('events')}
+                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'events' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Verify
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab('escalate')}
+                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'escalate' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Support
+                  </button>
+                </>
+              )}
+            </div>
 
             <div className="relative hidden sm:block">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 md:w-5 md:h-5 text-zinc-500" />
@@ -135,8 +244,82 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
+        {userXP && (
+          <div className="mb-12 p-6 md:p-8 rounded-[32px] bg-gradient-to-br from-blue-600/10 to-indigo-600/5 border border-blue-500/20 backdrop-blur-xl flex flex-col md:flex-row items-center justify-between gap-8">
+            <div className="flex items-center gap-6">
+              <div className="w-20 h-20 rounded-2xl bg-blue-600 flex items-center justify-center shadow-2xl shadow-blue-600/20">
+                <div className="text-3xl font-black text-white">L{userXP.level}</div>
+              </div>
+              <div>
+                <h3 className="text-2xl font-bold text-white mb-1">XP Progression</h3>
+                <p className="text-slate-400 text-sm font-medium">You are in the top 15% of active users this month!</p>
+              </div>
+            </div>
+            
+            <div className="flex-1 w-full max-w-xl space-y-4">
+              <div className="flex justify-between items-end">
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Level {userXP.level} Mastery</span>
+                <span className="text-lg font-bold text-blue-400">{userXP.xp} <span className="text-[10px] text-slate-500 uppercase">Points</span></span>
+              </div>
+              <div className="h-3 w-full bg-slate-800 rounded-full overflow-hidden border border-white/5">
+                <motion.div 
+                  initial={{ width: 0 }}
+                  animate={{ width: `${(userXP.xp % 100)}%` }}
+                  className="h-full bg-blue-600 shadow-[0_0_20px_rgba(37,99,235,0.4)]"
+                />
+              </div>
+              <div className="flex justify-between text-[10px] font-bold text-slate-600 uppercase tracking-widest">
+                <span>Current Level</span>
+                <span>Next Milestone: {Math.ceil(userXP.xp / 100) * 100} XP</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {authorizingId && isSpecialAdmin && (
+          <div className="mb-12 p-8 rounded-[40px] bg-indigo-600/10 border border-indigo-500/30 backdrop-blur-2xl flex flex-col md:flex-row items-center justify-between gap-8 animate-in fade-in zoom-in duration-500">
+            <div className="flex items-center gap-6">
+              <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center">
+                <Shield className="w-8 h-8 text-white" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-white">Pending Recruiter Authorization</h3>
+                <p className="text-slate-400 text-sm">Action required for UID: <span className="font-mono text-indigo-400">{authorizingId}</span></p>
+              </div>
+            </div>
+            <div className="flex gap-4">
+              <button 
+                onClick={() => setAuthorizingId(null)}
+                className="px-6 py-3 rounded-xl bg-white/5 text-slate-400 font-bold hover:bg-white/10"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={() => handleAuthorizeRecruiter(authorizingId)}
+                className="px-8 py-3 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-500 shadow-xl shadow-indigo-600/20"
+              >
+                Approve Access
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeTab === 'profile' ? (
           <ProfileForm user={user} />
+        ) : activeTab === 'leaderboard' ? (
+          <Leaderboard />
+        ) : activeTab === 'recruiter_explorer' ? (
+          <RecruiterDashboard />
+        ) : activeTab === 'projects' ? (
+          <ProjectsHub />
+        ) : activeTab === 'events' ? (
+          <EventParticipation />
+        ) : activeTab === 'escalate' ? (
+          <EscalationMatrix />
+        ) : activeTab === 'admin_portal' ? (
+          <AdminPortal />
+        ) : activeTab === 'tasks' ? (
+          <MyTasks />
         ) : loading ? (
           <div className="flex flex-col items-center justify-center py-20 md:py-32">
             <Loader2 className="w-12 h-12 md:w-16 md:h-16 animate-spin text-blue-500 mb-4 md:mb-6" />

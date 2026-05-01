@@ -1,0 +1,459 @@
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  Globe, 
+  MapPin, 
+  Calendar, 
+  ArrowRight, 
+  ChevronRight, 
+  ChevronLeft,
+  Cpu,
+  Zap,
+  Wifi,
+  WifiOff,
+  CheckCircle2,
+  Table as TableIcon,
+  X,
+  Loader2
+} from 'lucide-react';
+import { auth } from '../firebase';
+
+interface Conference {
+  id: string;
+  title: string;
+  date: string;
+  location: string;
+  type: 'Online' | 'Offline';
+  category: 'Technical' | 'Non-Technical';
+  region: 'India' | 'International';
+  banner: string;
+  link: string;
+}
+
+const MOCK_CONFERENCES: Conference[] = [
+  {
+    id: '1',
+    title: 'Google I/O 2024',
+    date: 'May 14, 2024',
+    location: 'Mountain View, CA',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://io.google/2024/'
+  },
+  {
+    id: '2',
+    title: 'Microsoft Build',
+    date: 'May 21-23, 2024',
+    location: 'Seattle, WA',
+    type: 'Online',
+    category: 'Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://build.microsoft.com/'
+  },
+  {
+    id: '3',
+    title: 'TechCrunch Disrupt',
+    date: 'Oct 28-30, 2024',
+    location: 'San Francisco, CA',
+    type: 'Offline',
+    category: 'Non-Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80&w=2069',
+    link: 'https://techcrunch.com/events/disrupt-2024/'
+  },
+  {
+    id: '4',
+    title: 'PyCon India 2024',
+    date: 'Sep 20-23, 2024',
+    location: 'Bangalore, India',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'India',
+    banner: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://in.pycon.org/2024/'
+  },
+  {
+    id: '5',
+    title: 'AWS re:Invent 2024',
+    date: 'Dec 2-6, 2024',
+    location: 'Las Vegas, NV',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=2072',
+    link: 'https://reinvent.awsevents.com/'
+  },
+  {
+    id: '6',
+    title: 'KubeCon Europe',
+    date: 'Mar 19-22, 2025',
+    location: 'Paris, France',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/'
+  },
+  {
+    id: '7',
+    title: 'Figma Config 2024',
+    date: 'June 26-27, 2024',
+    location: 'San Francisco, CA',
+    type: 'Online',
+    category: 'Non-Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&q=80&w=2000',
+    link: 'https://config.figma.com/'
+  },
+  {
+    id: '8',
+    title: 'JSConf India',
+    date: 'June 1-2, 2024',
+    location: 'Bangalore, India',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'India',
+    banner: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://jsconf.in/'
+  },
+  {
+    id: '9',
+    title: 'Apple WWDC 24',
+    date: 'June 10-14, 2024',
+    location: 'Cupertino, CA',
+    type: 'Online',
+    category: 'Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1491933382434-500287f9b54b?auto=format&fit=crop&q=80&w=1964',
+    link: 'https://developer.apple.com/wwdc24/'
+  },
+  {
+    id: '10',
+    title: 'React India',
+    date: 'Oct 18-19, 2024',
+    location: 'Goa, India',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'India',
+    banner: 'https://images.unsplash.com/photo-1633356122544-f134324a6cee?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://www.reactindia.io/'
+  }
+];
+
+export default function Conferences() {
+  const [filter, setFilter] = useState<'all' | 'Online' | 'Offline'>('all');
+  const [showQuickLook, setShowQuickLook] = useState(false);
+  const [registering, setRegistering] = useState<string | null>(null);
+  const [successId, setSuccessId] = useState<string | null>(null);
+  
+  const filtered = filter === 'all' ? MOCK_CONFERENCES : MOCK_CONFERENCES.filter(c => c.type === filter);
+
+  const handleRegister = async (conf: Conference) => {
+    if (!auth.currentUser) {
+      alert("Please login to register for conferences.");
+      return;
+    }
+
+    setRegistering(conf.id);
+    try {
+      const response = await fetch('/api/notify-conference', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: auth.currentUser.email,
+          userName: auth.currentUser.displayName || auth.currentUser.email?.split('@')[0],
+          conferenceName: conf.title,
+          date: conf.date
+        })
+      });
+
+      if (response.ok) {
+        setSuccessId(conf.id);
+        setTimeout(() => setSuccessId(null), 3000);
+      }
+    } catch (err) {
+      console.error("Email notification failed:", err);
+    } finally {
+      setRegistering(null);
+    }
+  };
+
+  const renderSlider = (title: string, data: Conference[]) => {
+    if (data.length === 0) return null;
+    
+    return (
+      <motion.div 
+        initial={{ opacity: 0, y: 40 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true }}
+        className="space-y-8"
+      >
+        <div className="flex justify-between items-end px-4">
+          <div className="space-y-1">
+            <h3 className="text-3xl font-black text-white font-display tracking-tight flex items-center gap-4">
+              {title} 
+              <span className="text-[10px] bg-blue-600/20 border border-blue-500/30 px-3 py-1 rounded-full text-blue-400 uppercase tracking-widest font-black">
+                {data.length} Events
+              </span>
+            </h3>
+            <p className="text-slate-500 text-sm font-medium">Curated high-impact professional gatherings.</p>
+          </div>
+          <div className="flex gap-3">
+            <button className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all">
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all">
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+        
+        <div className="flex gap-8 overflow-x-auto pb-12 px-4 scrollbar-hide no-scrollbar snap-x snap-mandatory">
+          {data.map((conf, i) => (
+            <motion.div 
+              key={conf.id}
+              initial={{ opacity: 0, scale: 0.9 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              transition={{ delay: i * 0.1 }}
+              viewport={{ once: true }}
+              className="min-w-[320px] md:min-w-[440px] snap-start group relative"
+            >
+              <div className="relative bg-white/5 border border-white/10 rounded-[48px] overflow-hidden backdrop-blur-3xl shadow-2xl transition-all duration-500 group-hover:border-blue-500/50 group-hover:shadow-blue-500/20">
+                <div className="h-64 relative overflow-hidden">
+                  <img 
+                    src={conf.banner} 
+                    alt={conf.title} 
+                    className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110 group-hover:rotate-1" 
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent opacity-80" />
+                  
+                  <div className="absolute top-6 left-6 flex gap-2">
+                    <span className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border backdrop-blur-md shadow-lg ${
+                      conf.type === 'Online' 
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' 
+                        : 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                    }`}>
+                      {conf.type === 'Online' ? <Wifi className="w-3 h-3 inline mr-2" /> : <WifiOff className="w-3 h-3 inline mr-2" />}
+                      {conf.type}
+                    </span>
+                  </div>
+
+                  <div className="absolute bottom-6 left-6 right-6">
+                    <span className="inline-block px-3 py-1 rounded-lg bg-white/10 border border-white/10 text-[9px] font-black text-white uppercase tracking-widest mb-3 backdrop-blur-md">
+                      {conf.category}
+                    </span>
+                    <h4 className="text-2xl md:text-3xl font-black text-white line-clamp-1 leading-tight">{conf.title}</h4>
+                  </div>
+                </div>
+
+                <div className="p-8 space-y-6">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3 text-xs text-slate-400 font-bold">
+                        <div className="w-8 h-8 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
+                          <Calendar className="w-4 h-4" />
+                        </div>
+                        {conf.date}
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-slate-400 font-bold">
+                        <div className="w-8 h-8 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400">
+                          <MapPin className="w-4 h-4" />
+                        </div>
+                        {conf.location}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-3">
+                    <button 
+                      onClick={() => handleRegister(conf)}
+                      disabled={!!registering || successId === conf.id}
+                      className={`relative w-full h-14 rounded-2xl text-sm font-black uppercase tracking-widest flex items-center justify-center gap-3 overflow-hidden shadow-xl transition-all ${
+                        successId === conf.id ? 'bg-emerald-500 text-white' : 'bg-blue-600 text-white hover:bg-blue-500 hover:scale-[1.02] active:scale-95'
+                      }`}
+                    >
+                      {registering === conf.id ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : successId === conf.id ? (
+                        <><CheckCircle2 className="w-5 h-5" /> Registered</>
+                      ) : (
+                        <>Register Now</>
+                      )}
+                    </button>
+                    
+                    <a 
+                      href={conf.link} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="group/btn relative w-full h-14 rounded-2xl bg-white/5 border border-white/10 text-white text-sm font-black uppercase tracking-widest flex items-center justify-center gap-3 overflow-hidden hover:bg-white/10 transition-all"
+                    >
+                      <span className="relative z-10 flex items-center gap-2">
+                         Official Portal <ExternalLink className="w-4 h-4" />
+                      </span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </motion.div>
+    );
+  };
+
+  return (
+    <section id="conferences" className="py-24 space-y-24 bg-slate-950 overflow-hidden">
+      {/* Quick Look Modal */}
+      <AnimatePresence>
+        {showQuickLook && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 backdrop-blur-xl bg-slate-950/80"
+          >
+            <motion.div 
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              className="w-full max-w-2xl bg-slate-900 border border-white/10 rounded-[40px] shadow-2xl overflow-hidden"
+            >
+              <div className="p-8 border-b border-white/10 flex justify-between items-center bg-white/5">
+                <div className="flex items-center gap-4">
+                  <TableIcon className="w-6 h-6 text-blue-400" />
+                  <h3 className="text-xl font-black text-white uppercase tracking-tight">Event Schedule</h3>
+                </div>
+                <button 
+                  onClick={() => setShowQuickLook(false)}
+                  className="p-3 rounded-2xl hover:bg-white/10 text-slate-400 transition-all"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+              <div className="p-2 overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-white/5">
+                      <th className="px-6 py-4">Conference</th>
+                      <th className="px-6 py-4">Date</th>
+                      <th className="px-6 py-4">Type</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {MOCK_CONFERENCES.map((c) => (
+                      <tr key={c.id} className="hover:bg-white/5 transition-colors group">
+                        <td className="px-6 py-4">
+                          <div className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">{c.title}</div>
+                          <div className="text-[10px] text-slate-500">{c.location}</div>
+                        </td>
+                        <td className="px-6 py-4 text-xs font-medium text-slate-400">{c.date}</td>
+                        <td className="px-6 py-4">
+                          <span className={`px-2 py-1 rounded-md text-[8px] font-black uppercase tracking-widest border ${
+                            c.type === 'Online' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                          }`}>
+                            {c.type}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="p-8 bg-white/5 text-center">
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                  Dates subject to change by organizers.
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Dynamic Background Elements */}
+      <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-blue-600/10 rounded-full blur-[150px] -z-10 animate-pulse" />
+      <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-purple-600/10 rounded-full blur-[120px] -z-10" />
+
+      <div className="max-w-7xl mx-auto px-4 space-y-8">
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-center space-y-6"
+        >
+          <div className="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-blue-600/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-[0.3em] mb-4">
+            <Globe className="w-4 h-4 animate-spin-slow" /> Global Events Network
+          </div>
+          <h2 className="text-6xl md:text-8xl font-black text-white tracking-tighter font-display leading-[0.9]">
+            The World <br /> <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 underline decoration-blue-600/30">Connects Here</span>
+          </h2>
+          <p className="text-xl text-slate-400 max-w-2xl mx-auto font-medium leading-relaxed">
+            Direct access to the most influential technical summits, innovation hubs, and career accelerators across the globe.
+          </p>
+          
+          <div className="flex flex-wrap justify-center gap-4 pt-8">
+            <button
+              onClick={() => setShowQuickLook(true)}
+              className="px-8 py-3 rounded-2xl text-xs font-black uppercase tracking-widest bg-white/5 text-blue-400 border border-blue-500/20 hover:bg-blue-500/10 transition-all flex items-center gap-2"
+            >
+              <TableIcon className="w-4 h-4" /> Event Quick Look
+            </button>
+            {(['all', 'Online', 'Offline'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setFilter(t)}
+                className={`px-8 py-3 rounded-2xl text-xs font-black uppercase tracking-widest transition-all ${
+                  filter === t 
+                    ? 'bg-blue-600 text-white shadow-2xl shadow-blue-600/30 scale-110' 
+                    : 'bg-white/5 text-slate-400 border border-white/10 hover:text-white'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </motion.div>
+      </div>
+
+      <div className="max-w-[1600px] mx-auto space-y-32">
+        {renderSlider("Indian Circuit", filtered.filter(c => c.region === 'India'))}
+        {renderSlider("International Summits", filtered.filter(c => c.region === 'International'))}
+      </div>
+
+      {/* Trust Quote / Banner */}
+      <div className="max-w-5xl mx-auto px-4">
+        <div className="relative p-12 rounded-[60px] bg-white/5 border border-white/10 backdrop-blur-xl text-center space-y-6 overflow-hidden transition-all hover:border-blue-500/30">
+          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-blue-500 to-transparent" />
+          <Zap className="w-12 h-12 text-yellow-400 mx-auto animate-pulse" />
+          <h3 className="text-3xl font-black text-white font-display">Expand Your Horizon</h3>
+          <p className="text-slate-400 text-lg max-w-2xl mx-auto italic">
+            "Professional growth happens outside your comfort zone. These events are the catalysts for your next career breakthrough."
+          </p>
+          <div className="pt-4 text-xs font-black text-blue-400 uppercase tracking-[0.2em]">Bridgelyn Network Consensus</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ExternalLink({ className }: { className?: string }) {
+  return (
+    <svg 
+      xmlns="http://www.w3.org/2000/svg" 
+      width="24" 
+      height="24" 
+      viewBox="0 0 24 24" 
+      fill="none" 
+      stroke="currentColor" 
+      strokeWidth="2" 
+      strokeLinecap="round" 
+      strokeLinejoin="round" 
+      className={className}
+    >
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      <polyline points="15 3 21 3 21 9" />
+      <line x1="10" x2="21" y1="14" y2="3" />
+    </svg>
+  );
+}

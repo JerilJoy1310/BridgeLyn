@@ -84,6 +84,157 @@
         "registeredAt": { "type": "string", "format": "date-time", "description": "When the user registered." }
       },
       "required": ["uid", "sessionId", "registeredAt"]
+    },
+    "Gamification": {
+      "title": "User Gamification Data",
+      "description": "Stores user XP, levels, and badges.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "badges": { "type": "array", "items": { "type": "string" } },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": { "type": "string" },
+              "xp": { "type": "number" },
+              "timestamp": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "xp"]
+    },
+    "Conference": {
+      "title": "Conference / Event",
+      "description": "Stores global conferences and events data.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "date": { "type": "string" },
+        "location": { "type": "string" },
+        "region": { "type": "string", "enum": ["APAC", "EMEA", "Global"] },
+        "type": { "type": "string", "enum": ["Online", "Offline"] },
+        "category": { "type": "string", "enum": ["Technical", "Non-Technical"] },
+        "isInternational": { "type": "boolean" },
+        "bannerUrl": { "type": "string", "format": "uri" },
+        "officialLink": { "type": "string", "format": "uri" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "date", "officialLink"]
+    },
+    "EventParticipation": {
+      "title": "User Event Participation",
+      "description": "Stores proof and feedback for attended events.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventId": { "type": "string" },
+        "eventTitle": { "type": "string" },
+        "proofUrl": { "type": "string", "format": "uri" },
+        "feedback": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "xpAwarded": { "type": "number" },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventTitle", "proofUrl"]
+    },
+    "PrivateInsight": {
+      "title": "Private User Background",
+      "description": "Stores sensitive family and personal background info.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "fatherProfession": { "type": "string" },
+        "motherName": { "type": "string" },
+        "motherProfession": { "type": "string" },
+        "personalInsights": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId"]
+    },
+    "AccessRequest": {
+      "title": "Data Access Request",
+      "description": "Stores requests from recruiters/mentors to view private insights.",
+      "type": "object",
+      "properties": {
+        "requesterUid": { "type": "string" },
+        "requesterEmail": { "type": "string", "format": "email" },
+        "targetUserId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "denied"] },
+        "requestedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requesterUid", "targetUserId", "status"]
+    },
+    "CollaborativeProject": {
+      "title": "Collaborative Project",
+      "description": "Stores team-based projects and initiatives.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "title": { "type": "string" },
+        "domain": { "type": "string" },
+        "abstract": { "type": "string" },
+        "requiredSkills": { "type": "array", "items": { "type": "string" } },
+        "totalSlots": { "type": "number" },
+        "filledSlots": { "type": "number" },
+        "members": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "title", "domain", "totalSlots"]
+    },
+    "MentorApplication": {
+      "title": "Mentor Application",
+      "description": "Stores applications for becoming a mentor.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "category": { "type": "string", "enum": ["Industry Professional", "Other"] },
+        "proactiveness": { "type": "number" },
+        "technicalExpertise": { "type": "number" },
+        "leadershipSkills": { "type": "number" },
+        "communication": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "reviewing", "approved", "rejected"] },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "category", "status"]
+    },
+    "EscalationTicket": {
+      "title": "Escalation Ticket",
+      "description": "Stores user complaints and issue tracker.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mentorId": { "type": "string" },
+        "issue": { "type": "string" },
+        "level": { "type": "string", "enum": ["Assigned Mentor", "Head Mentor", "Admin Team"] },
+        "status": { "type": "string", "enum": ["open", "in-progress", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "issue", "level", "status"]
+    },
+    "Task": {
+      "title": "User Task",
+      "description": "Stores tasks assigned by admins to students or mentors.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "adminId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "in-progress", "completed"] },
+        "type": { "type": "string", "enum": ["student", "mentor"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "status", "type"]
     }
   },
   "firestore": {
@@ -106,6 +257,42 @@
     "/fireside_registrations/{registrationId}": {
       "schema": "FiresideRegistration",
       "description": "Fireside chat registrations."
+    },
+    "/gamification/{userId}": {
+      "schema": "Gamification",
+      "description": "User gamification data."
+    },
+    "/conferences/{conferenceId}": {
+      "schema": "Conference",
+      "description": "List of available conferences."
+    },
+    "/participations/{participationId}": {
+      "schema": "EventParticipation",
+      "description": "User participation submissions."
+    },
+    "/private_insights/{userId}": {
+      "schema": "PrivateInsight",
+      "description": "Private student background details."
+    },
+    "/access_requests/{requestId}": {
+      "schema": "AccessRequest",
+      "description": "Data access requests from recruiters."
+    },
+    "/collaborative_projects/{projectId}": {
+      "schema": "CollaborativeProject",
+      "description": "Team project listings."
+    },
+    "/mentor_applications/{applicationId}": {
+      "schema": "MentorApplication",
+      "description": "Applications to become a mentor."
+    },
+    "/escalations/{ticketId}": {
+      "schema": "EscalationTicket",
+      "description": "Issue tracking tickets."
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Assignments and tasks for users."
     }
   }
 }

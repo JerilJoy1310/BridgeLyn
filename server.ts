@@ -3,9 +3,7 @@ import { createServer as createViteServer } from "vite";
 import path from "path";
 import { fileURLToPath } from "url";
 import { Resend } from "resend";
-import dotenv from "dotenv";
-
-dotenv.config();
+import cors from "cors";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,40 +11,86 @@ const __dirname = path.dirname(__filename);
 async function startServer() {
   const app = express();
   const PORT = 3000;
-
+  
   app.use(express.json());
+  app.use(cors());
 
-  // API Route for Resend Email
-  app.post("/api/send-email", async (req, res) => {
-    const { to, subject, body, html } = req.body;
-    const apiKey = process.env.RESEND_API_KEY;
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const APP_URL = process.env.VITE_APP_URL || "http://localhost:3000";
 
-    if (!apiKey) {
-      console.error("RESEND_API_KEY is missing in environment variables");
-      return res.status(500).json({ error: "RESEND_API_KEY is not configured. Please add it to your environment variables." });
+  // API: Send Conference Registration Email
+  app.post("/api/notify-conference", async (req, res) => {
+    const { email, userName, conferenceName, date } = req.body;
+    
+    if (!process.env.RESEND_API_KEY) {
+      console.warn("RESEND_API_KEY not found. Skipping email.");
+      return res.status(200).json({ status: "skipped", reason: "no_api_key" });
     }
 
     try {
-      const resend = new Resend(apiKey);
-      console.log(`Attempting to send email to: ${to || "default recipients"}`);
       const { data, error } = await resend.emails.send({
-        from: "Bridgelyn <onboarding@resend.dev>", // Default Resend test domain
-        to: to || ["jeriljoyjoseph2000@gmail.com", "vuegenixtech@gmail.com"],
-        subject: subject || "New Application Notification",
-        text: body,
-        html: html || `<p>${body}</p>`,
+        from: "Bridgelyn <notifications@resend.dev>",
+        to: [email],
+        subject: `Registration Confirmed: ${conferenceName}`,
+        html: `
+          <div style="font-family: sans-serif; padding: 20px; color: #1e293b;">
+            <h1 style="color: #4f46e5;">Registration Confirmed!</h1>
+            <p>Hi ${userName},</p>
+            <p>You have successfully registered for <strong>${conferenceName}</strong>.</p>
+            <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 20px 0;">
+              <p style="margin: 0;"><strong>Event Date:</strong> ${date}</p>
+            </div>
+            <p>We look forward to seeing you there!</p>
+            <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+            <p style="font-size: 12px; color: #64748b;">This is an automated notification from Bridgelyn Platform.</p>
+          </div>
+        `,
       });
 
-      if (error) {
-        console.error("Resend API Error:", error);
-        return res.status(400).json({ error });
-      }
-
-      console.log("Email sent successfully:", data);
-      res.status(200).json({ data });
+      if (error) return res.status(400).json({ error });
+      res.json({ data });
     } catch (err) {
-      console.error("Unexpected error sending email:", err);
-      res.status(500).json({ error: (err as Error).message });
+      res.status(500).json({ error: String(err) });
+    }
+  });
+
+  // API: Request Recruiter Authorization
+  app.post("/api/request-authorization", async (req, res) => {
+    const { recruiterEmail, recruiterId, recruiterName } = req.body;
+    const adminEmail = "vuegenixtech@gmail.com";
+
+    if (!process.env.RESEND_API_KEY) {
+      console.warn("RESEND_API_KEY not found. Sending to console.");
+      return res.json({ status: "simulated", authUrl: `${APP_URL}/dashboard?authorize=${recruiterId}` });
+    }
+
+    try {
+      const { data, error } = await resend.emails.send({
+        from: "Bridgelyn Admin <notifications@resend.dev>",
+        to: [adminEmail],
+        subject: `Authorization Request: ${recruiterName}`,
+        html: `
+          <div style="font-family: sans-serif; padding: 20px; color: #1e293b;">
+            <h1 style="color: #4f46e5;">New Recruiter Authorization Request</h1>
+            <p>A new recruiter is requesting access to download user data.</p>
+            <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 20px 0;">
+              <p><strong>Name:</strong> ${recruiterName}</p>
+              <p><strong>Email:</strong> ${recruiterEmail}</p>
+              <p><strong>ID:</strong> ${recruiterId}</p>
+            </div>
+            <a href="${APP_URL}/dashboard?authorize=${recruiterId}" 
+               style="display: inline-block; background: #4f46e5; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">
+              Authorize Link Here
+            </a>
+            <p style="margin-top: 20px; font-size: 12px; color: #64748b;">Bridgelyn Supreme Authority Portal</p>
+          </div>
+        `,
+      });
+
+      if (error) return res.status(400).json({ error });
+      res.json({ data });
+    } catch (err) {
+      res.status(500).json({ error: String(err) });
     }
   });
 

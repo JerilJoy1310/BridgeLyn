@@ -61,6 +61,7 @@ import ApplicationForm from './components/ApplicationForm';
 import AuthPage from './components/AuthPage';
 import Jobs from './components/Jobs';
 import ResumeChecker from './components/ResumeChecker';
+import Conferences from './components/Conferences';
 import SecurityLayer from './components/SecurityLayer';
 import { AboutCreator } from './components/AboutCreator';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
@@ -633,6 +634,9 @@ export default function App() {
 
       {/* Build Progress Section */}
       <BuildProgress />
+
+      {/* Conferences Section */}
+      <Conferences />
 
       {/* AI Features Section */}
       <AIGenerator />
