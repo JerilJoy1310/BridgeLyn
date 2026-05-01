@@ -96,9 +96,12 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
             <div className="absolute inset-0 bg-slate-800/30 rounded-full border border-white/5" />
             
             {/* Dashed Center Line (The 'Dots' / Markings) */}
-            <div className="absolute inset-0 flex flex-col items-center justify-around py-4">
-              {Array.from({ length: 40 }).map((_, i) => (
-                <div key={i} className="w-0.5 md:w-1 h-8 md:h-12 bg-blue-500/20 rounded-full" />
+            <div className="absolute inset-0 flex flex-col items-center justify-between py-10">
+              {Array.from({ length: 150 }).map((_, i) => (
+                <div 
+                  key={i} 
+                  className="w-0.5 md:w-1 h-12 md:h-16 bg-white/10 rounded-full shadow-[0_0_5px_rgba(255,255,255,0.05)]" 
+                />
               ))}
             </div>
 

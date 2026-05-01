@@ -23,7 +23,9 @@ export default function EventParticipation() {
     eventName: '',
     eventDate: '',
     feedback: '',
-    participationType: 'Attendee'
+    participationType: 'Attendee',
+    category: 'Conference',
+    rating: 5
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -82,8 +84,63 @@ export default function EventParticipation() {
         <p className="text-slate-400">Earn +{XP_VALUES.EVENT_PARTICIPATION} XP for attending conferences, webinars, or workshops.</p>
       </div>
 
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xl font-bold text-white flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-blue-500" />
+            Upcoming Community Events
+          </h3>
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Live Schedule</span>
+        </div>
+        <div className="overflow-hidden rounded-[32px] border border-white/5 bg-white/5 backdrop-blur-xl">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-white/5">
+                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Event</th>
+                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Date</th>
+                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">XP Reward</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {[
+                { name: 'BridgeLyn Tech Summit', date: 'Oct 15, 2024', xp: 200 },
+                { name: 'Future AI Webinar', date: 'Oct 22, 2024', xp: 50 },
+                { name: 'Global Hackathon 2024', date: 'Nov 05, 2024', xp: 500 },
+                { name: 'Career Roadmap Workshop', date: 'Nov 12, 2024', xp: 100 }
+              ].map((ev, i) => (
+                <tr key={i} className="hover:bg-white/5 transition-colors group">
+                  <td className="px-6 py-4">
+                    <div className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors">{ev.name}</div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="text-xs text-slate-400 font-medium">{ev.date}</div>
+                  </td>
+                  <td className="px-6 py-4 text-right">
+                    <span className="text-xs font-black text-emerald-400">+{ev.xp} XP</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <form onSubmit={handleSubmit} className="p-8 md:p-12 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl shadow-2xl space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="space-y-3">
+            <label className="text-xs font-bold text-slate-500 uppercase tracking-widest px-1">Event Category</label>
+            <select 
+              className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 transition-all text-sm appearance-none cursor-pointer"
+              value={formData.category}
+              onChange={(e) => setFormData(p => ({ ...p, category: e.target.value }))}
+            >
+              <option value="Conference">Conference</option>
+              <option value="Webinar">Webinar</option>
+              <option value="Workshop">Workshop</option>
+              <option value="Hackathon">Hackathon</option>
+              <option value="Seminar">Seminar</option>
+            </select>
+          </div>
           <div className="space-y-3">
             <label className="text-xs font-bold text-slate-500 uppercase tracking-widest px-1">Event Name</label>
             <input 
@@ -104,6 +161,28 @@ export default function EventParticipation() {
               value={formData.eventDate}
               onChange={(e) => setFormData(p => ({ ...p, eventDate: e.target.value }))}
             />
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <label className="text-xs font-bold text-slate-500 uppercase tracking-widest px-1">Feedback Quality / Self-Rating</label>
+          <div className="flex items-center gap-4">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                onClick={() => setFormData(p => ({ ...p, rating: star }))}
+                className={`p-3 rounded-xl transition-all ${formData.rating >= star ? 'bg-amber-500/10 text-amber-500 shadow-lg shadow-amber-500/10' : 'bg-white/5 text-slate-600'}`}
+              >
+                <Star className={`w-6 h-6 ${formData.rating >= star ? 'fill-amber-500' : ''}`} />
+              </button>
+            ))}
+            <span className="ml-4 text-sm font-bold text-slate-400">
+              {formData.rating === 5 ? 'Excellent Learning' : 
+               formData.rating === 4 ? 'Good Insights' :
+               formData.rating === 3 ? 'Average Session' :
+               formData.rating === 2 ? 'Low Impact' : 'Very Poor'}
+            </span>
           </div>
         </div>
 

@@ -16,7 +16,9 @@ import {
   Heart,
   Star,
   Sparkles,
-  Trophy
+  Trophy,
+  ShieldCheck,
+  X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -42,7 +44,7 @@ interface ProfileData {
 const XP_PER_FIELD = 5;
 const XP_BONUS_PHOTO = 25;
 
-export default function ProfileForm({ user }: { user: any }) {
+export default function ProfileForm({ user, onClose }: { user: any, onClose?: () => void }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -85,41 +87,31 @@ export default function ProfileForm({ user }: { user: any }) {
     fetchProfile();
   }, [user]);
 
-  const triggerCelebration = (amount: number) => {
+  const triggerCelebration = (amount: number, type: string = 'Field Focus') => {
     const id = Date.now();
-    setCelebrations(prev => [...prev, { id, amount }]);
+    setCelebrations(prev => [...prev, { id, amount, type }]);
     setTimeout(() => {
       setCelebrations(prev => prev.filter(c => c.id !== id));
-    }, 4000);
+    }, 3000);
   };
 
-  const calculateXPGain = () => {
-    let gain = 0;
-    const fields: (keyof ProfileData)[] = [
-      'name', 'designation', 'collegeName', 'personalEmail', 
-      'collegeEmail', 'phoneNumber', 'stream', 'tenthMarks', 
-      'twelfthMarks', 'currentSem', 'cgpa'
-    ];
-
-    fields.forEach(field => {
-      const wasFilled = !!initialData?.[field];
-      const isFilled = !!formData[field];
-      if (!wasFilled && isFilled) {
-        gain += XP_PER_FIELD;
-      }
-    });
-
-    if (!initialData?.photoURL && formData.photoURL) {
-      gain += XP_BONUS_PHOTO;
+  const handleFieldBlur = async (field: keyof ProfileData) => {
+    const wasFilled = !!initialData?.[field];
+    const isFilled = !!formData[field];
+    
+    if (!wasFilled && isFilled) {
+      const { awardXP } = await import('../services/gamification');
+      await awardXP(user.uid, XP_PER_FIELD, `Profile: ${field}`);
+      
+      // Update local initialData so we don't award twice for the same field
+      setInitialData(prev => prev ? { ...prev, [field]: formData[field] } : { [field]: formData[field] } as any);
+      triggerCelebration(XP_PER_FIELD, field);
     }
-
-    return gain;
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
-    const val = type === 'checkbox' ? (e.target as HTMLInputElement).checked : value;
-    setFormData(prev => ({ ...prev, [name]: val }));
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -138,8 +130,6 @@ export default function ProfileForm({ user }: { user: any }) {
     setSaving(true);
     setError(null);
     try {
-      const xpGain = calculateXPGain();
-
       // 1. Update Profile
       await setDoc(doc(db, 'profiles', user.uid), {
         ...formData,
@@ -156,14 +146,6 @@ export default function ProfileForm({ user }: { user: any }) {
         updatedAt: serverTimestamp()
       }, { merge: true });
 
-      // 3. Award XP progressively
-      if (xpGain > 0) {
-        const { awardXP } = await import('../services/gamification');
-        await awardXP(user.uid, xpGain, 'Profile Progression');
-        triggerCelebration(xpGain);
-      }
-
-      setInitialData(formData); // Update initial state to prevent double XP on resave
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
@@ -191,47 +173,72 @@ export default function ProfileForm({ user }: { user: any }) {
           {celebrations.map((c) => (
             <motion.div
               key={c.id}
-              initial={{ opacity: 0, scale: 0.5, y: 50, rotate: -20 }}
+              initial={{ opacity: 0, scale: 0.2, y: 100, rotate: -45 }}
               animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
-              exit={{ opacity: 0, scale: 1.5, y: -100, rotate: 20 }}
-              className="relative group"
+              exit={{ opacity: 0, scale: 2, y: -200, rotate: 45 }}
+              className="relative"
             >
-              <div className="bg-gradient-to-br from-yellow-300 to-orange-500 p-6 rounded-[2rem] shadow-[0_20px_50px_rgba(245,158,11,0.3)] border-4 border-white flex flex-col items-center justify-center gap-1 min-w-[140px]">
-                <div className="absolute -top-4 -right-4 bg-white p-2 rounded-full shadow-lg scale-125">
-                  <Star className="w-6 h-6 text-yellow-500 fill-current" />
-                </div>
-                <div className="absolute -bottom-4 -left-4 bg-white p-2 rounded-full shadow-lg scale-75">
-                  <Sparkles className="w-6 h-6 text-orange-500" />
-                </div>
-                
-                <h4 className="text-xs font-black text-orange-950 uppercase tracking-widest">Level Progression</h4>
-                <div className="text-4xl font-black text-white flex items-center gap-1">
-                  +{c.amount}
-                  <span className="text-sm font-black opacity-80 mt-2">XP</span>
-                </div>
-                <p className="text-[10px] font-black text-white/80 uppercase tracking-tighter">Profile Sync Success</p>
-                
-                {/* Visual "Particles" */}
+              <div className="bg-gradient-to-br from-yellow-400 via-orange-500 to-red-500 p-8 rounded-[3rem] shadow-[0_30px_60px_rgba(249,115,22,0.4)] border-[6px] border-white flex flex-col items-center justify-center gap-1 min-w-[200px] relative overflow-hidden">
                 <motion.div 
-                  animate={{ scale: [1, 1.2, 1], opacity: [0.5, 1, 0.5] }}
-                  transition={{ duration: 1, repeat: Infinity }}
-                  className="absolute inset-0 bg-white/20 rounded-[2rem] blur-xl -z-10"
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
+                  className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10"
+                />
+                
+                <div className="absolute -top-6 -left-6 bg-white p-3 rounded-full shadow-2xl scale-125 border-4 border-yellow-100">
+                  <Star className="w-8 h-8 text-yellow-500 fill-current" />
+                </div>
+                <div className="absolute -bottom-6 -right-6 bg-white p-3 rounded-full shadow-2xl scale-110 border-4 border-orange-100">
+                  <Sparkles className="w-8 h-8 text-orange-500" />
+                </div>
+                
+                <h4 className="text-sm font-black text-white uppercase tracking-[0.2em] mb-1 drop-shadow-md">Gained Points!</h4>
+                <div className="text-7xl font-black text-white flex items-center gap-2 drop-shadow-[0_5px_15px_rgba(0,0,0,0.3)]">
+                  <motion.span
+                    animate={{ scale: [1, 1.2, 1] }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    +{c.amount}
+                  </motion.span>
+                  <span className="text-xl font-black bg-white text-orange-600 px-3 py-1 rounded-2xl">XP</span>
+                </div>
+                <p className="text-xs font-black text-white/90 uppercase tracking-widest mt-2 bg-black/20 px-4 py-1 rounded-full backdrop-blur-md">
+                  🚀 {c.type} Updated!
+                </p>
+                
+                {/* Visual "Blast" effects */}
+                <motion.div 
+                  initial={{ scale: 0 }}
+                  animate={{ scale: [0, 1.5], opacity: [1, 0] }}
+                  transition={{ duration: 1 }}
+                  className="absolute inset-0 bg-white rounded-full -z-10"
                 />
               </div>
-              <div className="mt-3 flex items-center gap-2 bg-blue-600/90 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20 self-end mr-4">
-                <Trophy className="w-3.5 h-3.5 text-white" />
-                <span className="text-[9px] font-black text-white uppercase tracking-widest italic animate-pulse">Power Up!</span>
+              <div className="mt-4 flex items-center gap-3 bg-white px-6 py-2.5 rounded-[20px] shadow-xl border-2 border-orange-500 self-end mr-6">
+                <span className="text-2xl">🎉</span>
+                <span className="text-xs font-black text-orange-600 uppercase tracking-widest italic">Great Progress!</span>
               </div>
             </motion.div>
           ))}
         </AnimatePresence>
       </div>
 
-      <div className="mb-10 text-center md:text-left">
-        <h2 className="text-4xl md:text-5xl font-black text-white mb-3 font-display tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400">
-          Professional <span className="text-blue-500">Identity</span>
-        </h2>
-        <p className="text-slate-400 font-medium max-w-xl">Every field you fill powers your ranking. Complete your profile to reach <span className="text-blue-400 font-bold">Elite Status</span>.</p>
+      <div className="mb-10 flex items-start justify-between">
+        <div className="text-center md:text-left">
+          <h2 className="text-4xl md:text-5xl font-black text-white mb-3 font-display tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400">
+            Professional <span className="text-blue-500">Identity</span>
+          </h2>
+          <p className="text-slate-400 font-medium max-w-xl">Every field you fill powers your ranking. Complete your profile to reach <span className="text-blue-400 font-bold">Elite Status</span>.</p>
+        </div>
+
+        {onClose && (
+          <button 
+            onClick={onClose}
+            className="p-4 rounded-3xl bg-white/5 border border-white/10 text-slate-500 hover:text-white hover:bg-white/10 transition-all group"
+          >
+            <X className="w-6 h-6 group-hover:rotate-90 transition-transform duration-300" />
+          </button>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">
@@ -300,6 +307,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   name="name"
                   value={formData.name}
                   onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('name')}
                   className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all group-hover:bg-white/10"
                   placeholder="Enter your system name"
                   required
@@ -317,6 +325,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   name="designation"
                   value={formData.designation}
                   onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('designation')}
                   className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all group-hover:bg-white/10"
                   placeholder="e.g. Senior Strategist"
                   required
@@ -334,6 +343,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   name="personalEmail"
                   value={formData.personalEmail}
                   onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('personalEmail')}
                   className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all group-hover:bg-white/10"
                   placeholder="email@domain.com"
                   required
@@ -351,6 +361,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   name="phoneNumber"
                   value={formData.phoneNumber}
                   onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('phoneNumber')}
                   className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all group-hover:bg-white/10"
                   placeholder="+X XXX-XXX-XXXX"
                   required
@@ -421,6 +432,7 @@ export default function ProfileForm({ user }: { user: any }) {
                     name="collegeName"
                     value={formData.collegeName}
                     onChange={handleInputChange}
+                    onBlur={() => handleFieldBlur('collegeName')}
                     className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
                     placeholder="Institute Name"
                     required={formData.role === 'student'}
@@ -436,6 +448,7 @@ export default function ProfileForm({ user }: { user: any }) {
                     name="collegeEmail"
                     value={formData.collegeEmail}
                     onChange={handleInputChange}
+                    onBlur={() => handleFieldBlur('collegeEmail')}
                     className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
                     placeholder="id@college.edu"
                   />
@@ -450,6 +463,7 @@ export default function ProfileForm({ user }: { user: any }) {
                     name="stream"
                     value={formData.stream}
                     onChange={handleInputChange}
+                    onBlur={() => handleFieldBlur('stream')}
                     className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
                     placeholder="Department or Field"
                     required={formData.role === 'student'}
@@ -465,6 +479,7 @@ export default function ProfileForm({ user }: { user: any }) {
                     name="currentSem"
                     value={formData.currentSem}
                     onChange={handleInputChange}
+                    onBlur={() => handleFieldBlur('currentSem')}
                     className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
                     placeholder="e.g. Phase 5 / Sem 6"
                     required={formData.role === 'student'}
@@ -481,6 +496,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   name="tenthMarks"
                   value={formData.tenthMarks}
                   onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('tenthMarks')}
                   className="w-full px-5 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                   placeholder="Score"
                   required={formData.role === 'student'}
@@ -493,6 +509,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   name="twelfthMarks"
                   value={formData.twelfthMarks}
                   onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('twelfthMarks')}
                   className="w-full px-5 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                   placeholder="Score"
                   required={formData.role === 'student'}
@@ -505,6 +522,7 @@ export default function ProfileForm({ user }: { user: any }) {
                   name="cgpa"
                   value={formData.cgpa}
                   onChange={handleInputChange}
+                  onBlur={() => handleFieldBlur('cgpa')}
                   className="w-full px-5 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                   placeholder="Performance"
                   required={formData.role === 'student'}

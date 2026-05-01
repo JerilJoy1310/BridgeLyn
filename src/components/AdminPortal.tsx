@@ -49,9 +49,12 @@ interface Task {
   createdAt: any;
 }
 
+import { sendEmail } from '../services/emailService';
+
 export default function AdminPortal() {
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [pendingRecruiters, setPendingRecruiters] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -75,6 +78,10 @@ export default function AdminPortal() {
         ...doc.data()
       })) as User[];
       setUsers(userList);
+      
+      // Also find recruiters who are not authorized but might have requested it
+      // In a real app, you'd query where isAuthorized === false and role === 'recruiter'
+      setPendingRecruiters(userList.filter(u => u.role === 'recruiter' && !u.isAuthorized));
     };
 
     // Real-time tasks listener
@@ -92,6 +99,35 @@ export default function AdminPortal() {
     return () => unsubscribe();
   }, []);
 
+  const handleAuthorizeRecruiter = async (recruiterId: string, recruiterEmail: string) => {
+    try {
+      await updateDoc(doc(db, 'users', recruiterId), {
+        isAuthorized: true,
+        authorizedAt: serverTimestamp()
+      });
+      
+      // Notify Recruiter
+      await sendEmail(
+        recruiterEmail,
+        'DATA ACCESS GRANTED: BridgeLyn Talent Pool',
+        `
+          <div style="font-family: sans-serif; padding: 20px; color: #020617;">
+            <h1 style="color: #10b981;">Access Granted!</h1>
+            <p>Your request for BridgeLyn data access has been approved by the supreme authority.</p>
+            <p>You can now download student records and project portfolios from your Recruiter Dashboard.</p>
+            <a href="${window.location.origin}/dashboard" style="display: inline-block; background-color: #10b981; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">Go to Dashboard</a>
+            <p style="margin-top: 30px; font-size: 12px; color: #64748b;">Best regards,<br>BridgeLyn Admin Depot</p>
+          </div>
+        `
+      );
+
+      setPendingRecruiters(prev => prev.filter(r => r.id !== recruiterId));
+      alert("Recruiter Authorized Successfully!");
+    } catch (err) {
+      console.error("Error authorizing recruiter:", err);
+    }
+  };
+
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTask.userId || !newTask.title) return;
@@ -102,18 +138,37 @@ export default function AdminPortal() {
     try {
       await addDoc(collection(db, 'tasks'), {
         ...newTask,
-        userName: selectedUser?.displayName || selectedUser?.email || 'Unknown User',
+        userName: selectedUser?.displayName || selectedUser?.title || selectedUser?.email || 'Unknown User',
         adminId: auth.currentUser?.uid,
         status: 'pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        // Simulate email notification log
         notificationSent: true
       });
       
+      // Notify User via Email
+      if (selectedUser?.email) {
+        await sendEmail(
+          selectedUser.email,
+          `NEW TASK ASSIGNED: ${newTask.title}`,
+          `
+            <div style="font-family: sans-serif; padding: 20px; color: #020617;">
+              <h2 style="color: #6366f1;">New Assignment Received</h2>
+              <p>Hi ${selectedUser.displayName || 'Member'},</p>
+              <p>An administrator has assigned a new task to your portfolio.</p>
+              <div style="margin: 20px 0; padding: 20px; background-color: #f8fafc; border-radius: 12px; border-left: 4px solid #6366f1;">
+                <h3 style="margin-top: 0;">${newTask.title}</h3>
+                <p>${newTask.description}</p>
+                <p><strong>Due Date:</strong> ${newTask.dueDate}</p>
+              </div>
+              <p>Please log in to your dashboard to track your progress and earn XP.</p>
+              <a href="${window.location.origin}/dashboard" style="display: inline-block; background-color: #6366f1; color: white; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: bold;">Check Tasks</a>
+            </div>
+          `
+        );
+      }
+
       setNewTask({ title: '', description: '', userId: '', dueDate: '', type: 'student' });
-      // In a real app, you would trigger a Cloud Function here to send the actual email
-      console.log(`Email notification triggered for ${selectedUser?.email}`);
     } catch (err) {
       console.error("Error creating task:", err);
     } finally {
@@ -137,6 +192,42 @@ export default function AdminPortal() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-12">
+      {/* Recruiter Authorizations */}
+      {pendingRecruiters.length > 0 && (
+        <div className="p-12 rounded-[50px] bg-amber-500/10 border border-amber-500/20 backdrop-blur-xl space-y-8 shadow-2xl">
+          <div className="flex items-center justify-between">
+            <h3 className="text-2xl font-bold text-white flex items-center gap-3">
+              <Shield className="w-6 h-6 text-amber-500" />
+              Pending Recruiter Authorizations
+            </h3>
+            <span className="text-[10px] font-black text-amber-500 bg-amber-500/10 px-4 py-2 rounded-full uppercase tracking-widest border border-amber-500/20">
+              {pendingRecruiters.length} Requests
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {pendingRecruiters.map((recruiter) => (
+              <div key={recruiter.id} className="p-6 rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all space-y-4">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-400">
+                    <Users className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-white">{recruiter.displayName || recruiter.email.split('@')[0]}</h4>
+                    <p className="text-[10px] text-slate-500 font-medium">{recruiter.email}</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => handleAuthorizeRecruiter(recruiter.id, recruiter.email)}
+                  className="w-full py-3 rounded-xl bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-amber-500 transition-all flex items-center justify-center gap-2"
+                >
+                  <UserCheck className="w-4 h-4" /> Authorize Access
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Admin Header */}
       <div className="relative p-12 rounded-[50px] bg-gradient-to-br from-indigo-600 to-violet-900 overflow-hidden shadow-2xl shadow-indigo-500/20">
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20" />

@@ -14,7 +14,7 @@ const getAI = () => {
 // 1. Gemini Chatbot with Thinking Mode and Tools
 export const getChatResponse = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3-flash-preview";
+  const model = "gemini-2.0-flash";
   const config: any = {
     systemInstruction,
   };
@@ -35,7 +35,7 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
 // 1b. Streaming Chat Response
 export const getChatResponseStream = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3-flash-preview";
+  const model = "gemini-2.0-flash";
   const config: any = {
     systemInstruction,
   };
@@ -56,7 +56,7 @@ export const analyzeMedia = async (file: File, prompt: string, mimeType: string)
   const ai = getAI();
   const base64Data = await fileToBase64(file);
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-2.0-flash",
     contents: {
       parts: [
         { inlineData: { data: base64Data, mimeType } },
@@ -72,7 +72,7 @@ export const transcribeAudio = async (audioBlob: Blob) => {
   const ai = getAI();
   const base64Data = await blobToBase64(audioBlob);
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-2.0-flash",
     contents: {
       parts: [
         { inlineData: { data: base64Data, mimeType: "audio/wav" } },
@@ -87,7 +87,7 @@ export const transcribeAudio = async (audioBlob: Blob) => {
 export const generateTTS = async (text: string, voiceName: string = "Kore") => {
   const ai = getAI();
   const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash-preview-tts",
+    model: "gemini-1.5-flash",
     contents: [{ parts: [{ text }] }],
     config: {
       responseModalities: [Modality.AUDIO],
@@ -117,7 +117,7 @@ export const generateTTS = async (text: string, voiceName: string = "Kore") => {
 export const generateImage = async (prompt: string, aspectRatio: string = "1:1") => {
   const ai = getAI();
   const response = await ai.models.generateContent({
-    model: "gemini-3.1-flash-image-preview",
+    model: "gemini-2.0-flash",
     contents: { parts: [{ text: prompt }] },
     config: {
       imageConfig: {
@@ -203,7 +203,7 @@ export const getGroundedResponse = async (prompt: string, useMaps: boolean = fal
   const ai = getAI();
   const tools: any[] = useMaps ? [{ googleMaps: {} }] : [{ googleSearch: {} }];
   const response = await ai.models.generateContent({
-    model: "gemini-3.1-pro-preview",
+    model: "gemini-2.0-flash",
     contents: prompt,
     config: { tools },
   });
@@ -264,11 +264,11 @@ export const scoreApplication = async (applicationData: any) => {
   };
 
   try {
-    return await runScore("gemini-3.1-pro-preview");
+    return await runScore("gemini-1.5-pro");
   } catch (e) {
     console.warn("Pro model failed for scoring, falling back to Flash:", e);
     try {
-      return await runScore("gemini-3-flash-preview");
+      return await runScore("gemini-1.5-flash");
     } catch (fallbackError) {
       console.error("Both models failed for scoring:", fallbackError);
       return { score: 50, reasoning: "Evaluation failed." };
@@ -299,7 +299,7 @@ export const getProjectFeedback = async (project: { title: string; description: 
   `;
 
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-2.0-flash",
     contents: prompt,
   });
 
@@ -348,7 +348,7 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
     try {
       console.log(`Fetching jobs (Attempt ${attempt + 1})...`);
       const response = await ai.models.generateContent({
-        model: "gemini-3.1-pro-preview", // Upgraded to Pro for better grounding
+        model: "gemini-2.0-flash", // Upgraded to 2.0 Flash for speed + search
         contents: prompt,
         config: {
           tools: [{ googleSearch: {} }],
@@ -449,11 +449,11 @@ export const checkResume = async (file: File, jobTitle: string, companyName: str
   };
 
   try {
-    return await analyze("gemini-3.1-pro-preview");
+    return await analyze("gemini-1.5-pro");
   } catch (e: any) {
     console.warn("Pro model failed for resume check, falling back to Flash:", e);
     try {
-      return await analyze("gemini-3-flash-preview");
+      return await analyze("gemini-2.0-flash");
     } catch (fallbackError: any) {
       console.error("Both Pro and Flash models failed for resume check:", fallbackError);
       throw fallbackError;

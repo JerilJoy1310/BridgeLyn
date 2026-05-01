@@ -28,6 +28,8 @@ const MOCK_TALENT = [
   { id: '4', name: 'Priya Sharma', domain: 'Cloud Security', xp: 4100, level: 8, location: 'Bangalore, India', highlights: ['Azure', 'Cybersecurity'], college: 'BITS Pilani' }
 ];
 
+import { sendEmail, ADMIN_EMAIL } from '../services/emailService';
+
 export default function RecruiterDashboard() {
   const [searchTerm, setSearchTerm] = useState('');
   const [domainFilter, setDomainFilter] = useState('All Domains');
@@ -51,15 +53,27 @@ export default function RecruiterDashboard() {
     if (!auth.currentUser) return;
     setRequesting(true);
     try {
-      await fetch('/api/request-authorization', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          recruiterEmail: auth.currentUser.email,
-          recruiterId: auth.currentUser.uid,
-          recruiterName: auth.currentUser.displayName || auth.currentUser.email?.split('@')[0]
-        })
-      });
+      const recruiterEmail = auth.currentUser.email;
+      const recruiterName = auth.currentUser.displayName || recruiterEmail?.split('@')[0];
+      
+      // Notify Admin
+      await sendEmail(
+        ADMIN_EMAIL,
+        `DATA AUTH REQUEST: ${recruiterName}`,
+        `
+          <div style="font-family: sans-serif; padding: 20px; color: #020617;">
+            <h2 style="color: #2563eb;">New Recruiter Authorization Request</h2>
+            <p><strong>Recruiter Name:</strong> ${recruiterName}</p>
+            <p><strong>Recruiter Email:</strong> ${recruiterEmail}</p>
+            <p><strong>Request Date:</strong> ${new Date().toLocaleString()}</p>
+            <div style="margin-top: 30px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #f8fafc;">
+              <p>To authorize this recruiter, please navigate to your Admin Portal and click "Authorize Recruiter".</p>
+              <a href="${window.location.origin}/dashboard?tab=admin_portal" style="display: inline-block; background-color: #2563eb; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">Authorize Click Here</a>
+            </div>
+          </div>
+        `
+      );
+
       setShowPopup(true);
     } catch (err) {
       console.error("Auth request failed:", err);
@@ -73,20 +87,37 @@ export default function RecruiterDashboard() {
     (t.name.toLowerCase().includes(searchTerm.toLowerCase()) || t.college.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
-  const exportData = () => {
+  const exportData = async () => {
     if (!isAuthorized) {
       alert("Access Denied. Please reach out to admin department for data authorization.");
       return;
     }
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + "Name,Domain,XP,Level,Location,College\n"
-      + filteredTalent.map(t => `${t.name},${t.domain},${t.xp},${t.level},${t.location},${t.college}`).join("\n");
+    const csvHeader = "Name,Domain,XP,Level,Location,College\n";
+    const csvRows = filteredTalent.map(t => `${t.name},${t.domain},${t.xp},${t.level},${t.location},${t.college}`).join("\n");
+    const csvContent = "data:text/csv;charset=utf-8," + csvHeader + csvRows;
+    
+    // Notify Supreme Authority with the data
+    await sendEmail(
+      ADMIN_EMAIL,
+      `DATA EXPORT ALERT: Recruiter ${auth.currentUser?.email}`,
+      `
+        <div style="font-family: sans-serif; padding: 20px; color: #020617;">
+          <h2 style="color: #ef4444;">Restricted Data Exported</h2>
+          <p><strong>Recruiter:</strong> ${auth.currentUser?.email}</p>
+          <p><strong>Timestamp:</strong> ${new Date().toLocaleString()}</p>
+          <h3 style="margin-top: 20px;">Exported Payload:</h3>
+          <pre style="background: #f1f5f9; padding: 15px; border-radius: 8px; font-size: 11px;">${csvHeader}${csvRows}</pre>
+        </div>
+      `
+    );
+
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     link.setAttribute("download", "bridgelyn_talent_export.csv");
     document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
   };
 
   return (

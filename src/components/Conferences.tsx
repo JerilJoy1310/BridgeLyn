@@ -14,7 +14,10 @@ import {
   CheckCircle2,
   Table as TableIcon,
   X,
-  Loader2
+  Loader2,
+  Trophy,
+  Star,
+  Camera
 } from 'lucide-react';
 import { auth } from '../firebase';
 
@@ -72,7 +75,7 @@ const MOCK_CONFERENCES: Conference[] = [
     type: 'Offline',
     category: 'Technical',
     region: 'India',
-    banner: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&q=80&w=2070',
+    banner: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=2070',
     link: 'https://in.pycon.org/2024/'
   },
   {
@@ -105,7 +108,7 @@ const MOCK_CONFERENCES: Conference[] = [
     type: 'Online',
     category: 'Non-Technical',
     region: 'International',
-    banner: 'https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&q=80&w=2000',
+    banner: 'https://images.unsplash.com/photo-1586717791821-3f44a563cc4c?auto=format&fit=crop&q=80&w=2070',
     link: 'https://config.figma.com/'
   },
   {
@@ -143,13 +146,78 @@ const MOCK_CONFERENCES: Conference[] = [
   }
 ];
 
+import { sendEmail } from '../services/emailService';
+
 export default function Conferences() {
   const [filter, setFilter] = useState<'all' | 'Online' | 'Offline'>('all');
   const [showQuickLook, setShowQuickLook] = useState(false);
   const [registering, setRegistering] = useState<string | null>(null);
   const [successId, setSuccessId] = useState<string | null>(null);
-  
+  const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [submitData, setSubmitData] = useState({
+    conferenceId: '',
+    conferenceTitle: '',
+    proofType: 'certificate' as 'certificate' | 'screenshot',
+    proofUrl: '',
+    feedback: '',
+    rating: 5
+  });
+  const [submittingProof, setSubmittingProof] = useState(false);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
+
   const filtered = filter === 'all' ? MOCK_CONFERENCES : MOCK_CONFERENCES.filter(c => c.type === filter);
+
+  const handleProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setSubmitData(prev => ({ ...prev, proofUrl: reader.result as string }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSubmitProof = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!auth.currentUser) return;
+    setSubmittingProof(true);
+    try {
+      const { awardXP } = await import('../services/gamification');
+      const { db } = await import('../firebase');
+      const { collection, addDoc, serverTimestamp } = await import('firebase/firestore');
+
+      // 1. Save submission
+      await addDoc(collection(db, 'conference_submissions'), {
+        userId: auth.currentUser.uid,
+        userName: auth.currentUser.displayName,
+        ...submitData,
+        status: 'pending',
+        createdAt: serverTimestamp()
+      });
+
+      // 2. Award XP (Base XP for submission)
+      await awardXP(auth.currentUser.uid, 50, `Conference Proof: ${submitData.conferenceTitle}`);
+
+      setSubmitSuccess(true);
+      setTimeout(() => {
+        setSubmitSuccess(false);
+        setShowSubmitModal(false);
+        setSubmitData({
+          conferenceId: '',
+          conferenceTitle: '',
+          proofType: 'certificate',
+          proofUrl: '',
+          feedback: '',
+          rating: 5
+        });
+      }, 3000);
+    } catch (err) {
+      console.error("Submission failed:", err);
+    } finally {
+      setSubmittingProof(false);
+    }
+  };
 
   const handleRegister = async (conf: Conference) => {
     if (!auth.currentUser) {
@@ -159,21 +227,33 @@ export default function Conferences() {
 
     setRegistering(conf.id);
     try {
-      const response = await fetch('/api/notify-conference', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: auth.currentUser.email,
-          userName: auth.currentUser.displayName || auth.currentUser.email?.split('@')[0],
-          conferenceName: conf.title,
-          date: conf.date
-        })
-      });
+      const userEmail = auth.currentUser.email;
+      const userName = auth.currentUser.displayName || userEmail?.split('@')[0];
 
-      if (response.ok) {
-        setSuccessId(conf.id);
-        setTimeout(() => setSuccessId(null), 3000);
+      // Send confirmation email
+      if (userEmail) {
+        await sendEmail(
+          userEmail,
+          `CONFIRMATION: Your Spot is Reserved for ${conf.title}`,
+          `
+            <div style="font-family: sans-serif; padding: 20px; color: #020617;">
+              <h1 style="color: #2563eb;">Registration Confirmed!</h1>
+              <p>Hi ${userName},</p>
+              <p>We're excited to confirm your registration for <strong>${conf.title}</strong>.</p>
+              <div style="margin: 20px 0; padding: 20px; background-color: #f8fafc; border-radius: 12px; border-left: 4px solid #2563eb;">
+                <p style="margin: 5px 0;"><strong>Date:</strong> ${conf.date}</p>
+                <p style="margin: 5px 0;"><strong>Location:</strong> ${conf.location}</p>
+                <p style="margin: 5px 0;"><strong>Type:</strong> ${conf.type}</p>
+              </div>
+              <p>Prepare your questions and get ready for an amazing experience!</p>
+              <p style="margin-top: 30px; font-size: 12px; color: #64748b;">Best regards,<br>The BridgeLyn Team</p>
+            </div>
+          `
+        );
       }
+
+      setSuccessId(conf.id);
+      setTimeout(() => setSuccessId(null), 3000);
     } catch (err) {
       console.error("Email notification failed:", err);
     } finally {
@@ -306,6 +386,114 @@ export default function Conferences() {
 
   return (
     <section id="conferences" className="py-24 space-y-24 bg-slate-950 overflow-hidden">
+      {/* Submission Modal */}
+      <AnimatePresence>
+        {showSubmitModal && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[110] flex items-center justify-center p-4 backdrop-blur-2xl bg-slate-950/80"
+          >
+            <motion.div 
+              initial={{ scale: 0.9, y: 30 }}
+              animate={{ scale: 1, y: 0 }}
+              className="w-full max-w-2xl bg-slate-900 border border-white/10 rounded-[40px] shadow-2xl overflow-hidden"
+            >
+              <div className="p-8 border-b border-white/10 flex justify-between items-center bg-white/5">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 rounded-2xl bg-emerald-600/10 text-emerald-400">
+                    <Trophy className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-black text-white uppercase tracking-tight">Submit Proof</h3>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">Claim your XP rewards</p>
+                  </div>
+                </div>
+                <button onClick={() => setShowSubmitModal(false)} className="p-2 text-slate-400 hover:text-white transition-colors">
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmitProof} className="p-8 space-y-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Conference Title</label>
+                  <input 
+                    type="text" 
+                    required
+                    className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-emerald-500 transition-all"
+                    placeholder="Which event did you attend?"
+                    value={submitData.conferenceTitle}
+                    onChange={(e) => setSubmitData(p => ({ ...p, conferenceTitle: e.target.value }))}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Proof Type</label>
+                    <select 
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-emerald-500 transition-all font-bold"
+                      value={submitData.proofType}
+                      onChange={(e) => setSubmitData(p => ({ ...p, proofType: e.target.value as any }))}
+                    >
+                      <option value="certificate">Certificate</option>
+                      <option value="screenshot">Screenshot</option>
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Rating</label>
+                    <div className="flex items-center gap-2 h-[60px] px-4 font-bold text-white bg-white/5 border border-white/10 rounded-2xl">
+                       <Star className="w-4 h-4 text-yellow-500 fill-current" />
+                       <input 
+                         type="number" min="1" max="5" 
+                         className="bg-transparent border-none outline-none w-12"
+                         value={submitData.rating}
+                         onChange={(e) => setSubmitData(p => ({ ...p, rating: parseInt(e.target.value) }))}
+                       />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Feedback & Key Learnings</label>
+                  <textarea 
+                    required
+                    className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-emerald-500 transition-all h-24 resize-none"
+                    placeholder="Tell us what you learned..."
+                    value={submitData.feedback}
+                    onChange={(e) => setSubmitData(p => ({ ...p, feedback: e.target.value }))}
+                  />
+                </div>
+
+                <div className="space-y-2 text-center">
+                  <label className="block p-8 border-2 border-dashed border-white/10 rounded-3xl cursor-pointer hover:bg-white/5 transition-all group">
+                    <Camera className="w-10 h-10 text-slate-600 mx-auto mb-3 group-hover:scale-110 transition-transform" />
+                    <p className="text-xs font-bold text-slate-400">Upload {submitData.proofType} proof</p>
+                    <p className="text-[9px] text-slate-600 mt-1 uppercase tracking-widest">+50 XP Reward</p>
+                    <input type="file" className="hidden" accept="image/*" onChange={handleProofUpload} required />
+                  </label>
+                  {submitData.proofUrl && (
+                    <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest mt-2 flex items-center justify-center gap-2">
+                      <CheckCircle2 className="w-3 h-3" /> Proof Uploaded
+                    </p>
+                  )}
+                </div>
+
+                <button 
+                  type="submit"
+                  disabled={submittingProof || submitSuccess}
+                  className={`w-full py-5 rounded-2xl text-sm font-black uppercase tracking-[0.2em] flex items-center justify-center gap-3 transition-all ${
+                    submitSuccess ? 'bg-emerald-500 text-white' : 'bg-white text-slate-950 hover:bg-emerald-400 active:scale-95 shadow-xl shadow-white/5'
+                  }`}
+                >
+                  {submittingProof ? <Loader2 className="w-6 h-6 animate-spin" /> : submitSuccess ? <><CheckCircle2 className="w-6 h-6" /> Submission Successful!</> : 'Finalize Submission'}
+                </button>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Quick Look Modal */}
       <AnimatePresence>
         {showQuickLook && (
@@ -403,6 +591,12 @@ export default function Conferences() {
           </p>
           
           <div className="flex flex-wrap justify-center gap-4 pt-8">
+            <button
+               onClick={() => setShowSubmitModal(true)}
+               className="px-8 py-3 rounded-2xl text-xs font-black uppercase tracking-widest bg-emerald-600 text-white shadow-xl shadow-emerald-600/20 hover:bg-emerald-500 transition-all flex items-center gap-2"
+            >
+              <Trophy className="w-4 h-4" /> Submit Proof & Get XP
+            </button>
             <button
               onClick={() => setShowQuickLook(true)}
               className="px-8 py-3 rounded-2xl text-xs font-black uppercase tracking-widest bg-white/5 text-blue-400 border border-blue-500/20 hover:bg-blue-500/10 transition-all flex items-center gap-2"

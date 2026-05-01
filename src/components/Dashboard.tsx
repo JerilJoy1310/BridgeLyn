@@ -97,16 +97,16 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
 
   const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null);
 
-  const applications = applicationsValue?.docs.map(doc => ({
+  const applications = React.useMemo(() => applicationsValue?.docs.map(doc => ({
     id: doc.id,
     ...doc.data()
-  })) || [];
+  })) || [], [applicationsValue]);
 
-  const filteredApplications = applications.filter(app => 
+  const filteredApplications = React.useMemo(() => applications.filter(app => 
     (app as any).name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (app as any).college?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (app as any).organization?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  ), [applications, searchTerm]);
 
   const handleStatusUpdate = async (id: string, newStatus: string) => {
     try {
@@ -132,11 +132,11 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     }
   };
 
-  const stats = {
+  const stats = React.useMemo(() => ({
     total: applications.length,
     selected: applications.filter(a => (a as any).status === 'Selected').length,
     pending: applications.filter(a => (a as any).status === 'pending').length
-  };
+  }), [applications]);
 
   const canDelete = userRole === 'admin' || userRole === 'super_admin';
 
@@ -217,7 +217,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                     onClick={() => setActiveTab('events')}
                     className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'events' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
-                    Verify
+                    Conference Portal
                   </button>
                   <button 
                     onClick={() => setActiveTab('escalate')}
@@ -305,7 +305,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
         )}
 
         {activeTab === 'profile' ? (
-          <ProfileForm user={user} />
+          <ProfileForm user={user} onClose={() => setActiveTab('tasks')} />
         ) : activeTab === 'leaderboard' ? (
           <Leaderboard />
         ) : activeTab === 'recruiter_explorer' ? (

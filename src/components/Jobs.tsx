@@ -133,21 +133,18 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
         setUsingFallback(true);
         return;
       }
-      // Add random match scores for simulation
       const jobsWithScores = data.map((job: any) => ({
         ...job,
-        matchScore: Math.floor(Math.random() * (98 - 85 + 1)) + 85 // High match scores for curated feed
+        matchScore: Math.floor(Math.random() * (98 - 85 + 1)) + 85
       }));
       setJobs(jobsWithScores);
       localStorage.setItem(cacheKey, JSON.stringify({ data: jobsWithScores, timestamp: now }));
       
       if (force) {
-        setRefreshCooldown(30); // 30 seconds cooldown
+        setRefreshCooldown(30);
       }
     } catch (err: any) {
       console.error("Error fetching jobs:", err);
-      
-      // Use fallback data if quota is exceeded (less likely on paid tier but good for UX)
       if (err.message?.includes('429') || err.message?.includes('RESOURCE_EXHAUSTED')) {
         setJobs(FALLBACK_JOBS);
         setUsingFallback(true);
@@ -202,15 +199,10 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
 
     setApplyingId(jobTitle);
     setApplyStep('matching');
-    
-    // Simulate matching profile
     await new Promise(resolve => setTimeout(resolve, 1500));
     setApplyStep('applying');
-    
-    // Simulate applying
     await new Promise(resolve => setTimeout(resolve, 1500));
     setApplyStep('success');
-    
     await new Promise(resolve => setTimeout(resolve, 1000));
     setAppliedJobs(prev => new Set(prev).add(jobTitle));
     setApplyingId(null);
@@ -234,7 +226,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
     fetchJobs(true);
   };
 
-  const filteredJobs = jobs; // We now fetch based on search query directly
+  const filteredJobs = jobs;
 
   const getPlatformIcon = (link: string) => {
     const l = link.toLowerCase();
@@ -257,7 +249,6 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
   return (
     <div className="min-h-screen bg-[#020617] pt-24 pb-20 px-6">
       <div className="max-w-7xl mx-auto">
-        {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-12">
           <div className="space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-bold uppercase tracking-widest">
@@ -277,73 +268,72 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
             </p>
           </div>
 
-            <div className="flex flex-col gap-4 w-full md:w-auto">
-              <form onSubmit={handleSearch} className="relative flex gap-2">
-                <div className="relative flex-grow">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input 
-                    type="text" 
-                    placeholder="Search roles (e.g. React Dev, Analyst)..." 
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full md:w-80 pl-12 pr-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50 transition-all"
-                  />
-                </div>
-                <button 
-                  type="submit"
-                  disabled={loading || !searchQuery.trim()}
-                  className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-bold text-sm hover:bg-blue-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+          <div className="flex flex-col gap-4 w-full md:w-auto">
+            <form onSubmit={handleSearch} className="relative flex gap-2">
+              <div className="relative flex-grow">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                <input 
+                  type="text" 
+                  placeholder="Search roles (e.g. React Dev, Analyst)..." 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full md:w-80 pl-12 pr-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-500/50 transition-all"
+                />
+              </div>
+              <button 
+                type="submit"
+                disabled={loading || !searchQuery.trim()}
+                className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-bold text-sm hover:bg-blue-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                Search
+              </button>
+            </form>
+            
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => fetchJobs(true)}
+                  disabled={loading || refreshCooldown > 0}
+                  className="px-3 py-1.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10 transition-all flex items-center gap-2 disabled:opacity-50"
                 >
-                  Search
+                  {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                  {refreshCooldown > 0 ? `Cooldown (${refreshCooldown}s)` : 'Refresh Feed'}
                 </button>
-              </form>
-              
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
+                {EXPERIENCE_LEVELS.map((level) => (
                   <button
-                    onClick={() => fetchJobs(true)}
-                    disabled={loading || refreshCooldown > 0}
-                    className="px-3 py-1.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-slate-400 hover:bg-white/10 transition-all flex items-center gap-2 disabled:opacity-50"
+                    key={level.id}
+                    onClick={() => setSelectedLevel(level)}
+                    className={`px-3 py-1.5 rounded-full text-[10px] font-bold transition-all border ${
+                      selectedLevel.id === level.id 
+                        ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
+                        : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+                    }`}
                   >
-                    {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                    {refreshCooldown > 0 ? `Cooldown (${refreshCooldown}s)` : 'Refresh Feed'}
+                    {level.label}
                   </button>
-                  {EXPERIENCE_LEVELS.map((level) => (
-                    <button
-                      key={level.id}
-                      onClick={() => setSelectedLevel(level)}
-                      className={`px-3 py-1.5 rounded-full text-[10px] font-bold transition-all border ${
-                        selectedLevel.id === level.id 
-                          ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
-                          : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
-                      }`}
-                    >
-                      {level.label}
-                    </button>
-                  ))}
-                </div>
+                ))}
+              </div>
 
-                <div className="flex flex-wrap gap-2 items-center">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-2">Posted:</span>
-                  {TIME_FILTERS.map((time) => (
-                    <button
-                      key={time.id}
-                      onClick={() => setSelectedTime(time)}
-                      className={`px-3 py-1.5 rounded-full text-[10px] font-bold transition-all border ${
-                        selectedTime.id === time.id 
-                          ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-600/20' 
-                          : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
-                      }`}
-                    >
-                      {time.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap gap-2 items-center">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-2">Posted:</span>
+                {TIME_FILTERS.map((time) => (
+                  <button
+                    key={time.id}
+                    onClick={() => setSelectedTime(time)}
+                    className={`px-3 py-1.5 rounded-full text-[10px] font-bold transition-all border ${
+                      selectedTime.id === time.id 
+                        ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-600/20' 
+                        : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+                    }`}
+                  >
+                    {time.label}
+                  </button>
+                ))}
               </div>
             </div>
+          </div>
         </div>
 
-        {/* Error Message */}
         {error && (
           <div className="mb-8 p-6 rounded-3xl bg-red-500/5 border border-red-500/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 backdrop-blur-xl">
             <div className="flex items-start gap-4">
@@ -371,7 +361,6 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
           </div>
         )}
 
-        {/* Jobs Grid */}
         <AnimatePresence>
           {applyStep === 'auth_check' && (
             <motion.div
@@ -422,7 +411,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
                 </div>
                 <div className="space-y-2">
                   <h3 className="text-2xl font-bold text-white">Profile Incomplete</h3>
-                  <p className="text-slate-400">Please complete your profile details (Name, Email, Phone, Role) to use the Auto-Apply feature.</p>
+                  <p className="text-slate-400">Please complete your profile details to use the Auto-Apply feature.</p>
                 </div>
                 <div className="flex flex-col gap-3">
                   <button
@@ -460,7 +449,6 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
                   <h3 className="text-2xl font-bold text-white">Upload Your Resume</h3>
                   <p className="text-slate-400 text-sm">To auto-apply for <strong>{applyingId}</strong>, we need your latest resume in PDF format.</p>
                 </div>
-                
                 <div className="relative group">
                   <input
                     type="file"
@@ -484,11 +472,6 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
                     )}
                   </div>
                 </div>
-
-                {uploadError && (
-                  <p className="text-red-400 text-xs font-bold">{uploadError}</p>
-                )}
-
                 <div className="flex flex-col gap-3">
                   <button
                     onClick={() => applyingId && handleAutoApply(applyingId)}
@@ -523,108 +506,102 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
               <Search className="w-8 h-8 text-slate-500" />
             </div>
             <h3 className="text-xl font-bold text-white">No jobs found</h3>
-            <p className="text-slate-400 max-w-xs">Try adjusting your search, selecting a different experience level, or clicking <strong>Refresh Feed</strong>.</p>
+            <p className="text-slate-400 max-w-xs">Try adjusting your search or selecting a different experience level.</p>
           </div>
         ) : (
           <div className="grid lg:grid-cols-2 gap-6">
-            <AnimatePresence mode="popLayout">
-              {filteredJobs.map((job, index) => (
-                <motion.div
-                  key={job.title + index}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.1 }}
-                  className="group p-6 rounded-[32px] bg-white/5 border border-white/10 hover:border-blue-500/50 hover:bg-white/10 transition-all relative overflow-hidden"
-                >
-                  <div className="absolute top-0 right-0 p-6">
-                    <div className="flex flex-col items-end gap-2">
-                      {usingFallback ? (
-                        <span className="px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 text-[10px] font-bold uppercase border border-amber-500/20">
-                          Featured
-                        </span>
-                      ) : (
-                        <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-bold uppercase border border-emerald-500/20">
-                          Live
-                        </span>
-                      )}
-                      <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20">
-                        <ShieldCheck className="w-3 h-3 text-blue-400" />
-                        <span className="text-[10px] font-bold text-blue-400">{job.matchScore}% Match</span>
-                      </div>
+            {filteredJobs.map((job, index) => (
+              <div
+                key={job.title + index}
+                className="group p-6 rounded-[32px] bg-white/5 border border-white/10 hover:border-blue-500/50 hover:bg-white/10 transition-all relative overflow-hidden"
+              >
+                <div className="absolute top-0 right-0 p-6">
+                  <div className="flex flex-col items-end gap-2">
+                    {usingFallback ? (
+                      <span className="px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 text-[10px] font-bold uppercase border border-amber-500/20">
+                        Featured
+                      </span>
+                    ) : (
+                      <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-bold uppercase border border-emerald-500/20">
+                        Live
+                      </span>
+                    )}
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20">
+                      <ShieldCheck className="w-3 h-3 text-blue-400" />
+                      <span className="text-[10px] font-bold text-blue-400">{job.matchScore}% Match</span>
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex items-start gap-6">
-                    <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                      <Building2 className="w-6 h-6 text-blue-400" />
+                <div className="flex items-start gap-6">
+                  <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                    <Building2 className="w-6 h-6 text-blue-400" />
+                  </div>
+                  <div className="space-y-4 flex-grow">
+                    <div>
+                      <h3 className="text-xl font-bold text-white mb-1 group-hover:text-blue-400 transition-colors">{job.title}</h3>
+                      <p className="text-slate-400 font-bold text-sm flex items-center gap-2">
+                        {job.company}
+                      </p>
                     </div>
-                    <div className="space-y-4 flex-grow">
-                      <div>
-                        <h3 className="text-xl font-bold text-white mb-1 group-hover:text-blue-400 transition-colors">{job.title}</h3>
-                        <p className="text-slate-400 font-bold text-sm flex items-center gap-2">
-                          {job.company}
-                        </p>
-                      </div>
 
-                      <div className="flex flex-wrap gap-4 text-sm text-slate-500">
-                        <div className="flex items-center gap-1.5">
-                          <MapPin className="w-4 h-4" /> {job.location}
+                    <div className="flex flex-wrap gap-4 text-sm text-slate-500">
+                      <div className="flex items-center gap-1.5">
+                        <MapPin className="w-4 h-4" /> {job.location}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="w-4 h-4" /> {job.experience}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Job Description</p>
+                      <p className="text-slate-400 leading-relaxed text-sm">
+                        {job.description}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-center gap-4 pt-4">
+                      <button
+                        onClick={() => handleAutoApply(job.title)}
+                        disabled={applyingId === job.title || appliedJobs.has(job.title)}
+                        className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
+                          appliedJobs.has(job.title)
+                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-blue-600 text-white hover:bg-blue-500 shadow-lg shadow-blue-600/20'
+                        }`}
+                      >
+                        {applyingId === job.title ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : appliedJobs.has(job.title) ? (
+                          <CheckCircle2 className="w-4 h-4" />
+                        ) : (
+                          <Activity className="w-4 h-4" />
+                        )}
+                        {applyingId === job.title 
+                          ? applyStep === 'matching' ? 'Matching Profile...' : 'Applying...' 
+                          : appliedJobs.has(job.title) ? 'Applied' : 'Auto Apply'}
+                      </button>
+
+                      <a
+                        href={job.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white font-bold text-sm hover:bg-white/10 transition-all flex items-center justify-center gap-2"
+                      >
+                        <div className="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center">
+                          {getPlatformIcon(job.link)}
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <Clock className="w-4 h-4" /> {job.experience}
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Job Description</p>
-                        <p className="text-slate-400 leading-relaxed text-sm">
-                          {job.description}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-col sm:flex-row items-center gap-4 pt-4">
-                        <button
-                          onClick={() => handleAutoApply(job.title)}
-                          disabled={applyingId === job.title || appliedJobs.has(job.title)}
-                          className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-                            appliedJobs.has(job.title)
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                              : 'bg-blue-600 text-white hover:bg-blue-500 shadow-lg shadow-blue-600/20'
-                          }`}
-                        >
-                          {applyingId === job.title ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : appliedJobs.has(job.title) ? (
-                            <CheckCircle2 className="w-4 h-4" />
-                          ) : (
-                            <Activity className="w-4 h-4" />
-                          )}
-                          {applyingId === job.title 
-                            ? applyStep === 'matching' ? 'Matching Profile...' : 'Applying...' 
-                            : appliedJobs.has(job.title) ? 'Applied' : 'Auto Apply'}
-                        </button>
-
-                        <a
-                          href={job.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white font-bold text-sm hover:bg-white/10 transition-all flex items-center justify-center gap-2"
-                        >
-                          <div className="w-6 h-6 rounded-lg bg-white/10 flex items-center justify-center">
-                            {getPlatformIcon(job.link)}
-                          </div>
-                          View on {getPlatformName(job.link)} <ExternalLink className="w-4 h-4" />
-                        </a>
-                      </div>
+                        View on {getPlatformName(job.link)} <ExternalLink className="w-4 h-4" />
+                      </a>
                     </div>
                   </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
-        {/* Info Section */}
         <div className="mt-20 grid md:grid-cols-3 gap-8">
           {[
             { 
