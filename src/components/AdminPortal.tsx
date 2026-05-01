@@ -24,7 +24,8 @@ import {
   Lock,
   ChevronRight,
   XCircle,
-  Award
+  Award,
+  User as UserIcon
 } from 'lucide-react';
 import { auth, db } from '../firebase';
 import { 
@@ -66,16 +67,16 @@ interface Task {
 }
 
 export default function AdminPortal() {
-  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations'>('tasks');
+  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals'>('tasks');
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accessRequests, setAccessRequests] = useState<any[]>([]);
   const [mentorApps, setMentorApps] = useState<any[]>([]);
   const [escalations, setEscalations] = useState<any[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  
   const [newTask, setNewTask] = useState({
     title: '',
     description: '',
@@ -85,16 +86,15 @@ export default function AdminPortal() {
   });
 
   useEffect(() => {
-    // 1. Fetch Users
-    const fetchUsers = async () => {
-      const q = query(collection(db, 'users'));
-      const snapshot = await getDocs(q);
-      const userList = snapshot.docs.map(doc => ({
+    // 1. Fetch Users & Approvals
+    const unsubUsers = onSnapshot(query(collection(db, 'users')), (snap) => {
+      const userList = snap.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
       })) as User[];
       setUsers(userList);
-    };
+      setPendingApprovals(userList.filter(u => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
+    });
 
     // 2. Real-time Listeners
     const unsubTasks = onSnapshot(query(collection(db, 'tasks'), orderBy('createdAt', 'desc')), (snap) => {
@@ -114,8 +114,8 @@ export default function AdminPortal() {
       setLoading(false);
     });
 
-    fetchUsers();
     return () => {
+      unsubUsers();
       unsubTasks();
       unsubAccess();
       unsubMentors();
@@ -184,10 +184,10 @@ export default function AdminPortal() {
       {/* Metrics Header */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         {[
-          { label: 'Access Requests', count: accessRequests.length, icon: Lock, color: 'amber', view: 'access' },
-          { label: 'Mentor Apps', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
-          { label: 'Active Escalations', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' },
-          { label: 'Pending Tasks', count: tasks.filter(t => t.status === 'pending').length, icon: Clock, color: 'indigo', view: 'tasks' }
+          { label: 'Inductions', count: pendingApprovals.length, icon: UserIcon, color: 'emerald', view: 'approvals' },
+          { label: 'Security', count: accessRequests.length, icon: Lock, color: 'amber', view: 'access' },
+          { label: 'Mentors', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
+          { label: 'Shield', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' }
         ].map(stat => (
           <button 
             key={stat.view}
@@ -206,6 +206,55 @@ export default function AdminPortal() {
       </div>
 
       <AnimatePresence mode="wait">
+        {activeView === 'approvals' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Professional Onboarding Queue</h3>
+            {pendingApprovals.length === 0 ? <p className="text-slate-500 text-center py-20">No pending inductions at this time.</p> : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {pendingApprovals.map(u => (
+                  <div key={u.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 space-y-6 group">
+                     <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${u.role === 'recruiter' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-blue-500/10 text-blue-500'}`}>
+                            {u.role === 'recruiter' ? <Briefcase className="w-6 h-6" /> : <UserCheck className="w-6 h-6" />}
+                          </div>
+                          <div>
+                            <div className={`text-[8px] font-black uppercase tracking-widest ${u.role === 'recruiter' ? 'text-emerald-500' : 'text-blue-500'}`}>
+                              New {u.role} Application
+                            </div>
+                            <h4 className="font-bold text-white text-sm leading-none mt-1">{u.displayName || u.email}</h4>
+                            <p className="text-[10px] text-slate-500 mt-1">{u.email}</p>
+                          </div>
+                        </div>
+                     </div>
+                     <div className="flex gap-3">
+                        <button 
+                          onClick={async () => {
+                            if (window.confirm(`Decline access for ${u.email}?`)) {
+                              await deleteDoc(doc(db, 'users', u.id));
+                            }
+                          }}
+                          className="flex-1 py-3 rounded-xl bg-white/5 text-slate-400 font-bold uppercase text-[9px] hover:bg-red-500/10 hover:text-red-500 border border-white/5 transition-all"
+                        >
+                          Reject
+                        </button>
+                        <button 
+                          onClick={async () => {
+                            await updateDoc(doc(db, 'users', u.id), { isAuthorized: true });
+                            alert(`${u.role} authorized successfully.`);
+                          }}
+                          className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-black uppercase text-[9px] shadow-xl hover:scale-105 transition-all"
+                        >
+                          Approve Induction
+                        </button>
+                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+
         {activeView === 'tasks' && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="grid grid-cols-1 lg:grid-cols-3 gap-12">
             <div className="lg:col-span-1 space-y-8">

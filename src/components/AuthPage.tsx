@@ -7,7 +7,10 @@ import {
   Users,
   ArrowLeft,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  GraduationCap,
+  UserCheck,
+  Briefcase
 } from 'lucide-react';
 import { signInWithGoogle, auth } from '../firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -22,17 +25,23 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
   const [user, loading] = useAuthState(auth);
   const [error, setError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<'student' | 'mentor' | 'recruiter' | null>(null);
 
   useEffect(() => {
-    if (user) {
+    if (user && !isSigningIn) {
       onSuccess();
     }
-  }, [user, onSuccess]);
+  }, [user, onSuccess, isSigningIn]);
 
   const handleGoogleSignIn = async () => {
+    if (!selectedRole) {
+      setError("Please select your role first to personalize your experience.");
+      return;
+    }
     setError(null);
     setIsSigningIn(true);
     try {
+      localStorage.setItem('pending_role', selectedRole);
       await signInWithGoogle();
     } catch (err: any) {
       console.error("Sign in error:", err);
@@ -41,6 +50,12 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
       setIsSigningIn(false);
     }
   };
+
+  const roles = [
+    { id: 'student', title: 'Student', icon: GraduationCap, desc: 'Seeking mentorship & growth' },
+    { id: 'mentor', title: 'Mentor', icon: UserCheck, desc: 'Industry expert & guide' },
+    { id: 'recruiter', title: 'Recruiter', icon: Briefcase, desc: 'Finding high-potential talent' }
+  ];
 
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center p-6 relative overflow-hidden">
@@ -51,7 +66,7 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-md w-full space-y-8 relative z-10"
+        className="max-w-2xl w-full space-y-8 relative z-10"
       >
         <div className="text-center space-y-4">
           <button 
@@ -64,70 +79,80 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
           <div className="flex items-center justify-center gap-3 text-3xl font-bold text-white font-display mb-2">
             <Globe className="w-10 h-10 text-blue-500" /> Bridgelyn
           </div>
-          <h1 className="text-4xl font-bold text-white tracking-tight">Create your account</h1>
-          <p className="text-zinc-400">Join the curated network of high-potential talent and industry experts.</p>
+          <h1 className="text-4xl font-bold text-white tracking-tight">Identity Verification</h1>
+          <p className="text-zinc-400">Select your persona within the Bridgelyn ecosystem.</p>
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-8 rounded-[40px] backdrop-blur-xl space-y-8 shadow-2xl">
-          <div className="space-y-6">
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-blue-600/10 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-5 h-5 text-blue-400" />
-              </div>
-              <div>
-                <h3 className="text-white font-bold">Verified Network</h3>
-                <p className="text-zinc-500 text-sm">Every profile is curated to maintain high standards.</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-blue-600/10 flex items-center justify-center shrink-0">
-                <Activity className="w-5 h-5 text-blue-400" />
-              </div>
-              <div>
-                <h3 className="text-white font-bold">Direct Access</h3>
-                <p className="text-zinc-500 text-sm">Connect with mentors and talent without the noise.</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-blue-600/10 flex items-center justify-center shrink-0">
-                <Users className="w-5 h-5 text-blue-400" />
-              </div>
-              <div>
-                <h3 className="text-white font-bold">Collaborative Ecosystem</h3>
-                <p className="text-zinc-500 text-sm">Build projects together and grow your career.</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-4 pt-4">
-            {error && (
-              <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold flex items-center gap-3 animate-shake">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <p>{error}</p>
-              </div>
-            )}
-            <button 
-              onClick={handleGoogleSignIn}
-              disabled={loading || isSigningIn}
-              className="w-full py-4 rounded-2xl bg-blue-600 text-white font-bold text-lg hover:bg-blue-500 transition-all flex items-center justify-center gap-3 shadow-xl shadow-blue-600/20 disabled:opacity-50"
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+          {roles.map((role) => (
+            <button
+              key={role.id}
+              onClick={() => setSelectedRole(role.id as any)}
+              className={`p-6 rounded-[32px] border-2 transition-all text-left space-y-4 ${
+                selectedRole === role.id 
+                  ? 'bg-blue-600/10 border-blue-500 shadow-2xl shadow-blue-500/20' 
+                  : 'bg-white/5 border-white/10 hover:border-white/20'
+              }`}
             >
-              {loading || isSigningIn ? (
-                <Loader2 className="w-6 h-6 animate-spin" />
-              ) : (
-                <>
-                  <img src="https://www.google.com/favicon.ico" className="w-5 h-5" alt="Google" />
-                  Continue with Google
-                </>
-              )}
+              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                selectedRole === role.id ? 'bg-blue-500 text-white' : 'bg-slate-800 text-slate-400'
+              }`}>
+                <role.icon className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-white font-bold">{role.title}</h3>
+                <p className="text-zinc-500 text-xs leading-relaxed">{role.desc}</p>
+              </div>
             </button>
-            <p className="text-center text-[10px] text-zinc-500 uppercase tracking-widest font-bold">
-              Secure authentication via Google
-            </p>
+          ))}
+        </div>
+
+        <div className="bg-white/5 border border-white/10 p-8 rounded-[40px] backdrop-blur-xl relative overflow-hidden shadow-2xl">
+          <div className="relative z-10 space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 border-b border-white/5 pb-8">
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="w-5 h-5 text-blue-400" />
+                <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Verified</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <Activity className="w-5 h-5 text-indigo-400" />
+                <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Direct Access</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <Users className="w-5 h-5 text-emerald-400" />
+                <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Collaborative</span>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {error && (
+                <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold flex items-center gap-3 animate-shake">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <p>{error}</p>
+                </div>
+              )}
+              
+              <button 
+                onClick={handleGoogleSignIn}
+                disabled={loading || isSigningIn}
+                className="w-full py-5 rounded-2xl bg-white text-slate-900 font-black text-sm uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center justify-center gap-3 shadow-xl disabled:opacity-50"
+              >
+                {loading || isSigningIn ? (
+                  <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+                ) : (
+                  <>
+                    <img src="https://www.google.com/favicon.ico" className="w-5 h-5" alt="Google" />
+                    Continue to {selectedRole || 'Dashboard'}
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
 
-        <p className="text-center text-zinc-500 text-xs px-8 leading-relaxed">
-          By continuing, you agree to Bridgelyn's <span className="text-zinc-400 font-bold">Terms of Service</span> and <span className="text-zinc-400 font-bold">Privacy Policy</span>.
+        <p className="text-center text-zinc-500 text-xs px-8 leading-relaxed max-w-md mx-auto">
+          Secure identity federation powered by Google Cloud Platform. 
+          Bridgelyn adheres to strict PII isolation standards.
         </p>
       </motion.div>
     </div>

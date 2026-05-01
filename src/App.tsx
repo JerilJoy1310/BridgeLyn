@@ -91,29 +91,24 @@ export default function App() {
       const userRef = doc(db, 'users', user.uid);
       const unsubUser = onSnapshot(userRef, async (snap) => {
         if (!snap.exists()) {
-          const role = user.email === 'veugenixtech@gmail.com' ? 'admin' : 'student';
+          const pendingRole = localStorage.getItem('pending_role') || 'student';
+          const role = user.email === 'veugenixtech@gmail.com' ? 'admin' : pendingRole;
+          
+          localStorage.removeItem('pending_role');
+
           const newUser = {
             uid: user.uid,
             displayName: user.displayName,
             email: user.email,
             photoURL: user.photoURL,
-            role, // Set admin role for specific email
-            createdAt: serverTimestamp()
+            role, 
+            createdAt: serverTimestamp(),
+            isAuthorized: role === 'student' ? true : false // Recruiters and Mentors need manual auth
           };
           await setDoc(userRef, newUser);
-          setUserRole('student');
+          setUserRole(role);
           
-          // Sync new user login to Sheets
-          await syncToSheets({
-            type: 'New User Login',
-            name: user.displayName,
-            email: user.email,
-            college: 'N/A',
-            degree: 'N/A',
-            year: 'N/A',
-            portfolio: 'N/A',
-            whyBridgelyn: 'First time login'
-          });
+          // If recruiter or mentor, show access pending if useful, otherwise just dashboard
         } else {
           setUserRole(snap.data().role);
         }

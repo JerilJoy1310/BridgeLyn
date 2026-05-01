@@ -45,6 +45,7 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDomain, setSelectedDomain] = useState('All');
   const [selectedSkill, setSelectedSkill] = useState('All');
+  const [selectedLevel, setSelectedLevel] = useState('All');
   const [minXP, setMinXP] = useState(0);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
@@ -84,10 +85,11 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
                           s.stream?.toLowerCase().includes(searchTerm.toLowerCase());
       const matchDomain = selectedDomain === 'All' || s.stream === selectedDomain;
       const matchSkill = selectedSkill === 'All' || s.skills?.includes(selectedSkill);
+      const matchLevel = selectedLevel === 'All' || s.designation === selectedLevel;
       const matchXP = (s.xp || 0) >= minXP;
-      return matchSearch && matchDomain && matchXP && matchSkill;
+      return matchSearch && matchDomain && matchXP && matchSkill && matchLevel;
     });
-  }, [students, searchTerm, selectedDomain, selectedSkill, minXP]);
+  }, [students, searchTerm, selectedDomain, selectedSkill, selectedLevel, minXP]);
 
   const handleExportCSV = () => {
     if (filteredStudents.length === 0) return;
@@ -185,13 +187,13 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
       </div>
 
       {/* Control Bar */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        <div className="lg:col-span-1 relative group">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6">
+        <div className="lg:col-span-2 relative group">
           <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
           <input 
             type="text" 
             placeholder="Identity scan..."
-            className="w-full pl-14 pr-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none focus:ring-4 focus:ring-blue-500/20 transition-all"
+            className="w-full pl-14 pr-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none focus:ring-4 focus:ring-blue-500/20 transition-all font-medium"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -217,8 +219,23 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
             value={selectedSkill}
             onChange={(e) => setSelectedSkill(e.target.value)}
           >
-            <option value="All">All Technical Skills</option>
+            <option value="All">Technical Skills</option>
             {allSkills.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <ChevronDown className="absolute right-6 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
+        </div>
+
+        <div className="relative group">
+          <select 
+            className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none appearance-none cursor-pointer font-medium"
+            value={selectedLevel}
+            onChange={(e) => setSelectedLevel(e.target.value)}
+          >
+            <option value="All">Experience</option>
+            <option value="Intern">Intern</option>
+            <option value="Junior">Junior</option>
+            <option value="Senior">Senior</option>
+            <option value="Lead">Lead</option>
           </select>
           <ChevronDown className="absolute right-6 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
         </div>

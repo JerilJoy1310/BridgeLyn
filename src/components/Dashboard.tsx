@@ -13,7 +13,8 @@ import {
   Trash2,
   LayoutDashboard,
   User as UserIcon,
-  Trophy
+  Trophy,
+  Lock as LockIcon
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where } from 'firebase/firestore';
@@ -71,10 +72,17 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     isAdmin ? 'applications' : 'tasks'
   );
   const [userXP, setUserXP] = useState<any>(null);
+  const [userData, setUserData] = useState<any>(null);
 
   React.useEffect(() => {
     if (!user) return;
-    const unsub = onSnapshot(doc(db, 'gamification', user.uid), (snap) => {
+    const unsubUser = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+      if (snap.exists()) {
+        setUserData(snap.data());
+      }
+    });
+
+    const unsubXP = onSnapshot(doc(db, 'gamification', user.uid), (snap) => {
       if (snap.exists()) {
         setUserXP(snap.data());
       }
@@ -88,7 +96,10 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
       localStorage.setItem('last_session_xp', today);
     }
 
-    return () => unsub();
+    return () => {
+      unsubUser();
+      unsubXP();
+    };
   }, [user]);
 
   const applicationsQuery = React.useMemo(() => {
@@ -267,6 +278,36 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
+        {userData && (userData.role === 'recruiter' || userData.role === 'mentor') && !userData.isAuthorized && activeTab !== 'profile' && (
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-12 p-8 rounded-[40px] bg-amber-500/10 border border-amber-500/30 backdrop-blur-2xl text-center space-y-6"
+          >
+            <div className="w-20 h-20 rounded-full bg-amber-500/20 flex items-center justify-center mx-auto shadow-2xl">
+              <LockIcon className="w-10 h-10 text-amber-400" />
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-3xl font-bold text-white tracking-tight">Access Pending Approval</h3>
+              <p className="text-zinc-400 max-w-lg mx-auto">
+                Your account is currently being reviewed by the Bridgelyn admin team. 
+                Recruiter and Mentor access is granted to verified professionals only.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+              <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] font-black uppercase tracking-widest">
+                Status: Under Review
+              </div>
+              <button 
+                onClick={() => setActiveTab('profile')}
+                className="px-6 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-xs font-bold hover:bg-white/10 transition-all"
+              >
+                Complete Profile
+              </button>
+            </div>
+          </motion.div>
+        )}
+
         {userXP && (
           <div className="mb-12 p-6 md:p-8 rounded-[32px] bg-gradient-to-br from-blue-600/10 to-indigo-600/5 border border-blue-500/20 backdrop-blur-xl flex flex-col md:flex-row items-center justify-between gap-8">
             <div className="flex items-center gap-6">
