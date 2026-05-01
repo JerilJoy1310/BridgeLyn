@@ -67,13 +67,14 @@ interface Task {
 }
 
 export default function AdminPortal() {
-  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals'>('tasks');
+  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests'>('tasks');
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accessRequests, setAccessRequests] = useState<any[]>([]);
   const [mentorApps, setMentorApps] = useState<any[]>([]);
   const [escalations, setEscalations] = useState<any[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState<User[]>([]);
+  const [dataRequests, setDataRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -111,6 +112,10 @@ export default function AdminPortal() {
 
     const unsubEscalations = onSnapshot(query(collection(db, 'escalations'), where('status', '==', 'open')), (snap) => {
       setEscalations(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+
+    const unsubDataRequests = onSnapshot(query(collection(db, 'bulk_data_requests'), where('status', '==', 'pending')), (snap) => {
+      setDataRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLoading(false);
     });
 
@@ -120,6 +125,7 @@ export default function AdminPortal() {
       unsubAccess();
       unsubMentors();
       unsubEscalations();
+      unsubDataRequests();
     };
   }, []);
 
@@ -182,10 +188,11 @@ export default function AdminPortal() {
   return (
     <div className="space-y-12 pb-20">
       {/* Metrics Header */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
         {[
           { label: 'Inductions', count: pendingApprovals.length, icon: UserIcon, color: 'emerald', view: 'approvals' },
           { label: 'Security', count: accessRequests.length, icon: Lock, color: 'amber', view: 'access' },
+          { label: 'Data Requests', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' },
           { label: 'Mentors', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
           { label: 'Shield', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' }
         ].map(stat => (
@@ -206,6 +213,58 @@ export default function AdminPortal() {
       </div>
 
       <AnimatePresence mode="wait">
+        {activeView === 'data_requests' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+             <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Bulk Talent Data Requests</h3>
+             {dataRequests.length === 0 ? <p className="text-slate-500 text-center py-20">No pending bulk data exports.</p> : (
+               <div className="grid grid-cols-1 gap-6">
+                 {dataRequests.map(req => (
+                   <div key={req.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 flex flex-col md:flex-row gap-8 items-center group relative overflow-hidden">
+                      <div className="absolute top-0 right-0 p-8">
+                         <span className="px-4 py-2 rounded-full bg-blue-600/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-widest">
+                           {req.requesterRole || 'Recruiter'}
+                         </span>
+                      </div>
+                      <div className="flex items-center gap-6 flex-1">
+                         <div className="w-16 h-16 rounded-2xl bg-indigo-500/10 flex items-center justify-center text-indigo-400 border border-indigo-500/20">
+                            <Zap className="w-8 h-8" />
+                         </div>
+                         <div>
+                            <div className="text-[8px] font-black text-indigo-500 uppercase tracking-widest">Intelligence Required</div>
+                            <h4 className="text-2xl font-bold text-white leading-tight mt-1">{req.requesterEmail}</h4>
+                            <div className="flex flex-wrap gap-3 mt-3">
+                               <div className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
+                                  <Users className="w-3.5 h-3.5" /> XP Threshold: {req.xpThreshold || 500}+
+                               </div>
+                               <div className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
+                                  <Target className="w-3.5 h-3.5" /> Domain: {req.specialization || req.segment}
+                               </div>
+                            </div>
+                         </div>
+                      </div>
+                      <div className="w-full md:w-1/3 p-6 rounded-3xl bg-black/40 border border-white/5">
+                         <p className="text-xs text-slate-500 italic mb-2">Rationale:</p>
+                         <p className="text-sm text-slate-300">"{req.rationale}"</p>
+                      </div>
+                      <div className="flex flex-col gap-3">
+                         <button 
+                          onClick={async () => {
+                            await updateDoc(doc(db, 'bulk_data_requests', req.id), { status: 'processed', updatedAt: serverTimestamp() });
+                            alert("Request marked as processed. Ensure sheets are shared with the user.");
+                          }}
+                          className="px-8 py-3 rounded-2xl bg-white text-slate-900 font-bold uppercase text-[10px] tracking-widest hover:bg-emerald-500 hover:text-white transition-all shadow-xl"
+                         >
+                           Fulfill & Process
+                         </button>
+                         <button className="px-8 py-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 font-bold uppercase text-[10px] tracking-widest">Reject Path</button>
+                      </div>
+                   </div>
+                 ))}
+               </div>
+             )}
+          </motion.div>
+        )}
+
         {activeView === 'approvals' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
             <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Professional Onboarding Queue</h3>

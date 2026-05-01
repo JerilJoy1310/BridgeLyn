@@ -23,6 +23,7 @@ import ProfileForm from './ProfileForm';
 import Leaderboard from './Leaderboard';
 import { awardXP, XP_VALUES } from '../services/gamification';
 import RecruiterDashboard from './RecruiterDashboard';
+import MentorDashboard from './MentorDashboard';
 import InitiativesHub from './InitiativesHub';
 import EventParticipation from './EventParticipation';
 import EscalationSystem from './EscalationSystem';
@@ -68,7 +69,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
   const [activeTab, setActiveTab] = useState<string>(
     isSpecialAdmin ? 'admin_portal' :
     userRole === 'recruiter' ? 'recruiter_explorer' :
-    userRole === 'mentor' ? 'tasks' :
+    userRole === 'mentor' ? 'mentor_dashboard' :
     isAdmin ? 'applications' : 'tasks'
   );
   const [userXP, setUserXP] = useState<any>(null);
@@ -232,12 +233,20 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                 Rankings
               </button>
               {userRole === 'mentor' && (
-                <button 
-                  onClick={() => setActiveTab('mentor_apply')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_apply' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                >
-                  Onboarding
-                </button>
+                <>
+                  <button 
+                    onClick={() => setActiveTab('mentor_dashboard')}
+                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_dashboard' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Console
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab('mentor_apply')}
+                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_apply' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Onboarding
+                  </button>
+                </>
               )}
               {userRole === 'student' && (
                 <>
@@ -374,6 +383,8 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
           <Leaderboard />
         ) : activeTab === 'recruiter_explorer' ? (
           <RecruiterDashboard user={user} onViewShowcase={onViewShowcase} />
+        ) : activeTab === 'mentor_dashboard' ? (
+          <MentorDashboard user={user} />
         ) : activeTab === 'projects' ? (
           <InitiativesHub />
         ) : activeTab === 'events' ? (

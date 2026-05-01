@@ -100,6 +100,10 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
     });
   }, [students, searchTerm, selectedDomain, selectedSkill, selectedLevel, minXP]);
 
+  const toggleBookmark = (id: string) => {
+    setBookmarkedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+  };
+
   const handleExportCSV = () => {
     if (filteredStudents.length === 0) return;
     
