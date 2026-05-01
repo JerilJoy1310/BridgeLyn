@@ -10,13 +10,15 @@ import {
   FileText,
   Send,
   Calendar,
-  ShieldAlert
+  ShieldAlert,
+  ArrowLeft,
+  X
 } from 'lucide-react';
 import { auth, db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { awardXP, XP_VALUES } from '../services/gamification';
 
-export default function EventParticipation() {
+export default function EventParticipation({ onBack }: { onBack?: () => void }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [formData, setFormData] = useState({
@@ -46,7 +48,14 @@ export default function EventParticipation() {
       await awardXP(auth.currentUser.uid, XP_VALUES.EVENT_PARTICIPATION, `Participation in ${formData.eventName}`);
 
       setSuccess(true);
-      setFormData({ eventName: '', eventDate: '', feedback: '', participationType: 'Attendee' });
+      setFormData({ 
+        eventName: '', 
+        eventDate: '', 
+        feedback: '', 
+        participationType: 'Attendee',
+        category: 'Conference',
+        rating: 5
+      });
     } catch (error) {
       console.error("Error submitting participation:", error);
     } finally {
@@ -75,7 +84,17 @@ export default function EventParticipation() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-12">
+    <div className="max-w-3xl mx-auto space-y-12 relative px-4">
+      {onBack && (
+        <button 
+          onClick={onBack}
+          className="fixed top-8 left-8 p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-red-500/20 hover:border-red-500/50 transition-all z-[100] group"
+          title="Close Events"
+        >
+          <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
+        </button>
+      )}
+
       <div className="text-center space-y-4">
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-[0.2em]">
           <Award className="w-4 h-4" /> Earn Achievement Points

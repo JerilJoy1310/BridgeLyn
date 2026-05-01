@@ -16,15 +16,15 @@ import {
   Trophy
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import ProfileForm from './ProfileForm';
 import Leaderboard from './Leaderboard';
 import { awardXP, XP_VALUES } from '../services/gamification';
 import RecruiterDashboard from './RecruiterDashboard';
-import ProjectsHub from './ProjectsHub';
+import InitiativesHub from './InitiativesHub';
 import EventParticipation from './EventParticipation';
-import EscalationMatrix from './EscalationMatrix';
+import EscalationSystem from './EscalationSystem';
 import MentorOnboarding from './MentorOnboarding';
 import AdminPortal from './AdminPortal';
 import MyTasks from './MyTasks';
@@ -37,7 +37,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
   user: any
 }) {
   const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
-  const isSpecialAdmin = user?.email === 'vuegenixtech@gmail.com';
+  const isSpecialAdmin = user?.email === 'veugenixtech@gmail.com';
   const [searchTerm, setSearchTerm] = useState('');
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
 
@@ -91,16 +91,31 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     return () => unsub();
   }, [user]);
 
-  const [applicationsValue, loading, error] = useCollection(
-    query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50))
-  );
+  const applicationsQuery = React.useMemo(() => {
+    if (!user) return null;
+    if (isAdmin) {
+      return query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50));
+    } else {
+      return query(collection(db, 'applications'), where('userId', '==', user.uid));
+    }
+  }, [user, isAdmin]);
+
+  const [applicationsValue, loading, error] = useCollection(applicationsQuery);
 
   const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null);
 
-  const applications = React.useMemo(() => applicationsValue?.docs.map(doc => ({
-    id: doc.id,
-    ...doc.data()
-  })) || [], [applicationsValue]);
+  const applications = React.useMemo(() => {
+    const apps = applicationsValue?.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    })) || [];
+    // Sort clientside to be safe and consistent
+    return apps.sort((a, b) => {
+      const timeA = (a as any).createdAt?.seconds || 0;
+      const timeB = (b as any).createdAt?.seconds || 0;
+      return timeB - timeA;
+    });
+  }, [applicationsValue]);
 
   const filteredApplications = React.useMemo(() => applications.filter(app => 
     (app as any).name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -205,19 +220,27 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
               >
                 Rankings
               </button>
+              {userRole === 'mentor' && (
+                <button 
+                  onClick={() => setActiveTab('mentor_apply')}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_apply' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  Onboarding
+                </button>
+              )}
               {userRole === 'student' && (
                 <>
                   <button 
                     onClick={() => setActiveTab('projects')}
                     className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'projects' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
-                    Projects
+                    Initiatives
                   </button>
                   <button 
                     onClick={() => setActiveTab('events')}
                     className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'events' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
-                    Conference Portal
+                    Conference
                   </button>
                   <button 
                     onClick={() => setActiveTab('escalate')}
@@ -309,13 +332,15 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
         ) : activeTab === 'leaderboard' ? (
           <Leaderboard />
         ) : activeTab === 'recruiter_explorer' ? (
-          <RecruiterDashboard />
+          <RecruiterDashboard user={user} onViewShowcase={onViewShowcase} />
         ) : activeTab === 'projects' ? (
-          <ProjectsHub />
+          <InitiativesHub />
         ) : activeTab === 'events' ? (
           <EventParticipation />
         ) : activeTab === 'escalate' ? (
-          <EscalationMatrix />
+          <EscalationSystem />
+        ) : activeTab === 'mentor_apply' ? (
+          <MentorOnboarding />
         ) : activeTab === 'admin_portal' ? (
           <AdminPortal />
         ) : activeTab === 'tasks' ? (
@@ -474,6 +499,12 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
               className="relative w-full max-w-md p-8 rounded-[32px] bg-[#0f172a] border border-white/10 shadow-2xl space-y-6"
             >
+              <button 
+                onClick={() => setShowDeleteModal(null)}
+                className="absolute top-4 left-4 p-2 rounded-xl bg-white/5 border border-white/10 text-slate-500 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
               <div className="w-16 h-16 rounded-2xl bg-rose-500/20 flex items-center justify-center mx-auto">
                 <Trash2 className="w-8 h-8 text-rose-400" />
               </div>

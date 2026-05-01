@@ -56,7 +56,7 @@ import NavigationMap from './components/NavigationMap';
 import StudentShowcase from './components/StudentShowcase';
 import PlatformDisclaimer from './components/PlatformDisclaimer';
 import EligibilityCriteria from './components/EligibilityCriteria';
-import HowItWorks from './components/HowItWorks';
+import BridgelynStreet from './components/BridgelynStreet';
 import ApplicationForm from './components/ApplicationForm';
 import AuthPage from './components/AuthPage';
 import Jobs from './components/Jobs';
@@ -91,12 +91,13 @@ export default function App() {
       const userRef = doc(db, 'users', user.uid);
       const unsubUser = onSnapshot(userRef, async (snap) => {
         if (!snap.exists()) {
+          const role = user.email === 'veugenixtech@gmail.com' ? 'admin' : 'student';
           const newUser = {
             uid: user.uid,
             displayName: user.displayName,
             email: user.email,
             photoURL: user.photoURL,
-            role: 'student', // Default role
+            role, // Set admin role for specific email
             createdAt: serverTimestamp()
           };
           await setDoc(userRef, newUser);
@@ -575,7 +576,7 @@ export default function App() {
                 onClick={() => handleFeatureAccess('apply')}
                 className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-blue-600 text-white font-bold text-lg md:text-xl hover:bg-blue-500 transition-all flex items-center justify-center gap-2 group shadow-2xl shadow-blue-500/20"
               >
-                <Activity className="w-6 h-6" /> Apply for Access
+                <LucideIcons.Activity className="w-6 h-6" /> Apply for Access
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </button>
               <button 
@@ -760,8 +761,8 @@ export default function App() {
         </div>
       </section>
 
-      {/* How it Works Section */}
-      <HowItWorks />
+      {/* Bridgelyn Street Experience */}
+      <BridgelynStreet />
 
       {/* Audience Section */}
       <section id="audience" className="py-16 px-6 bg-blue-600 rounded-[40px] md:rounded-[60px] mx-4 md:mx-6 my-12 overflow-hidden relative">

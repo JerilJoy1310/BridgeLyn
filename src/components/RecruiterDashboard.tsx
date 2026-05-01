@@ -1,272 +1,380 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
+  Users, 
   Search, 
   Filter, 
   Download, 
-  User, 
-  Zap, 
-  Award, 
-  ExternalLink,
-  Bookmark,
-  ChevronRight,
-  ShieldCheck,
-  TrendingUp,
-  Mail,
-  MoreVertical,
+  Bookmark, 
+  ExternalLink, 
+  Star, 
+  Award,
+  Briefcase,
+  GraduationCap,
+  ChevronDown,
+  X,
+  CheckCircle2,
   Lock,
-  Loader2,
-  AlertCircle
+  Globe,
+  Cpu,
+  Brain,
+  Shield
 } from 'lucide-react';
-import { auth, db } from '../firebase';
-import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { db } from '../firebase';
+import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useCollection } from 'react-firebase-hooks/firestore';
+import { sendEmail } from '../services/emailService';
 
-const MOCK_TALENT = [
-  { id: '1', name: 'Alex Rivers', domain: 'Full Stack', xp: 4500, level: 8, location: 'San Francisco, CA', highlights: ['React Expert', 'AWS Architect'], college: 'Stanford University' },
-  { id: '2', name: 'Sarah Chen', domain: 'AI / ML', xp: 5200, level: 9, location: 'Remote, India', highlights: ['TensorFlow', 'Python'], college: 'IIT Delhi' },
-  { id: '3', name: 'James Wilson', domain: 'UI/UX Design', xp: 3800, level: 7, location: 'London, UK', highlights: ['Figma', 'Prototyping'], college: 'Royal College of Art' },
-  { id: '4', name: 'Priya Sharma', domain: 'Cloud Security', xp: 4100, level: 8, location: 'Bangalore, India', highlights: ['Azure', 'Cybersecurity'], college: 'BITS Pilani' }
-];
+interface StudentProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  designation: string;
+  collegeName: string;
+  stream: string;
+  cgpa: string;
+  xp?: number;
+  skills?: string[];
+  photoURL?: string;
+  verified?: boolean;
+  projects?: any[];
+}
 
-import { sendEmail, ADMIN_EMAIL } from '../services/emailService';
-
-export default function RecruiterDashboard() {
+export default function RecruiterDashboard({ user, onViewShowcase }: { user: any, onViewShowcase?: (uid: string) => void }) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [domainFilter, setDomainFilter] = useState('All Domains');
-  const [isAuthorized, setIsAuthorized] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [requesting, setRequesting] = useState(false);
-  const [showPopup, setShowPopup] = useState(false);
+  const [selectedDomain, setSelectedDomain] = useState('All');
+  const [selectedSkill, setSelectedSkill] = useState('All');
+  const [minXP, setMinXP] = useState(0);
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
+  const [requestingAccessId, setRequestingAccessId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!auth.currentUser) return;
-    const unsub = onSnapshot(doc(db, 'users', auth.currentUser.uid), (doc) => {
-      if (doc.exists()) {
-        setIsAuthorized(doc.data().isAuthorized === true);
-      }
-      setLoading(false);
-    });
-    return () => unsub();
-  }, []);
-
-  const handleRequestAccess = async () => {
-    if (!auth.currentUser) return;
-    setRequesting(true);
-    try {
-      const recruiterEmail = auth.currentUser.email;
-      const recruiterName = auth.currentUser.displayName || recruiterEmail?.split('@')[0];
-      
-      // Notify Admin
-      await sendEmail(
-        ADMIN_EMAIL,
-        `DATA AUTH REQUEST: ${recruiterName}`,
-        `
-          <div style="font-family: sans-serif; padding: 20px; color: #020617;">
-            <h2 style="color: #2563eb;">New Recruiter Authorization Request</h2>
-            <p><strong>Recruiter Name:</strong> ${recruiterName}</p>
-            <p><strong>Recruiter Email:</strong> ${recruiterEmail}</p>
-            <p><strong>Request Date:</strong> ${new Date().toLocaleString()}</p>
-            <div style="margin-top: 30px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #f8fafc;">
-              <p>To authorize this recruiter, please navigate to your Admin Portal and click "Authorize Recruiter".</p>
-              <a href="${window.location.origin}/dashboard?tab=admin_portal" style="display: inline-block; background-color: #2563eb; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">Authorize Click Here</a>
-            </div>
-          </div>
-        `
-      );
-
-      setShowPopup(true);
-    } catch (err) {
-      console.error("Auth request failed:", err);
-    } finally {
-      setRequesting(false);
-    }
-  };
-
-  const filteredTalent = MOCK_TALENT.filter(t => 
-    (domainFilter === 'All Domains' || t.domain === domainFilter) &&
-    (t.name.toLowerCase().includes(searchTerm.toLowerCase()) || t.college.toLowerCase().includes(searchTerm.toLowerCase()))
+  // Fetch approved access for this recruiter
+  const [accessValue] = useCollection(
+    query(collection(db, 'access_requests'), where('requesterId', '==', user?.uid), where('status', '==', 'approved'))
   );
 
-  const exportData = async () => {
-    if (!isAuthorized) {
-      alert("Access Denied. Please reach out to admin department for data authorization.");
-      return;
-    }
-    const csvHeader = "Name,Domain,XP,Level,Location,College\n";
-    const csvRows = filteredTalent.map(t => `${t.name},${t.domain},${t.xp},${t.level},${t.location},${t.college}`).join("\n");
-    const csvContent = "data:text/csv;charset=utf-8," + csvHeader + csvRows;
-    
-    // Notify Supreme Authority with the data
-    await sendEmail(
-      ADMIN_EMAIL,
-      `DATA EXPORT ALERT: Recruiter ${auth.currentUser?.email}`,
-      `
-        <div style="font-family: sans-serif; padding: 20px; color: #020617;">
-          <h2 style="color: #ef4444;">Restricted Data Exported</h2>
-          <p><strong>Recruiter:</strong> ${auth.currentUser?.email}</p>
-          <p><strong>Timestamp:</strong> ${new Date().toLocaleString()}</p>
-          <h3 style="margin-top: 20px;">Exported Payload:</h3>
-          <pre style="background: #f1f5f9; padding: 15px; border-radius: 8px; font-size: 11px;">${csvHeader}${csvRows}</pre>
-        </div>
-      `
-    );
+  const approvedAccessIds = useMemo(() => {
+    return accessValue?.docs.map(doc => doc.data().targetUserId) || [];
+  }, [accessValue]);
 
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "bridgelyn_talent_export.csv");
+  const [profilesValue, loading] = useCollection(
+    query(collection(db, 'profiles'), where('role', '==', 'student'))
+  );
+
+  const students = useMemo(() => {
+    return profilesValue?.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    })) as StudentProfile[] || [];
+  }, [profilesValue]);
+
+  // Aggregate all unique skills for filter
+  const allSkills = useMemo(() => {
+    const skills = new Set<string>();
+    students.forEach(s => s.skills?.forEach(sk => skills.add(sk)));
+    return Array.from(skills).sort();
+  }, [students]);
+
+  const filteredStudents = useMemo(() => {
+    return students.filter(s => {
+      const matchSearch = s.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          s.collegeName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          s.stream?.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchDomain = selectedDomain === 'All' || s.stream === selectedDomain;
+      const matchSkill = selectedSkill === 'All' || s.skills?.includes(selectedSkill);
+      const matchXP = (s.xp || 0) >= minXP;
+      return matchSearch && matchDomain && matchXP && matchSkill;
+    });
+  }, [students, searchTerm, selectedDomain, selectedSkill, minXP]);
+
+  const handleExportCSV = () => {
+    if (filteredStudents.length === 0) return;
+    
+    const headers = ['Identity (Redacted if No Access)', 'Email', 'College', 'Stream', 'CGPA', 'XP Score'];
+    const rows = filteredStudents.map(s => {
+      const hasAccess = approvedAccessIds.includes(s.id);
+      return [
+        hasAccess ? s.name : `STUDENT_${s.id.slice(0, 6)}`,
+        hasAccess ? s.email : 'HIDDEN',
+        hasAccess ? s.collegeName : 'REDACTED_INSTITUTE',
+        s.stream,
+        s.cgpa,
+        s.xp || 0
+      ];
+    });
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `bridgelyn_talent_intelligence_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  return (
-    <div className="space-y-12">
-      <div className="flex flex-col md:flex-row items-center justify-between gap-8">
-        <div className="space-y-2 text-center md:text-left">
-          <h2 className="text-4xl md:text-5xl font-bold text-white font-display tracking-tight uppercase">Talent <span className="text-blue-500">Explorer</span></h2>
-          <p className="text-slate-400 font-medium italic">Discover verified elite candidates with verified XP scores.</p>
+  const handleRequestAccess = async (studentId: string) => {
+    setRequestingAccessId(studentId);
+    try {
+      const student = students.find(s => s.id === studentId);
+      await addDoc(collection(db, 'access_requests'), {
+        requesterId: user.uid,
+        requesterEmail: user.email,
+        targetUserId: studentId,
+        targetUserName: student?.name || 'Unknown Student',
+        status: 'pending',
+        timestamp: serverTimestamp(),
+        type: 'recruiter_insight'
+      });
+      
+      // Notify Admin
+      await sendEmail(
+        'vuegenixtech@gmail.com',
+        `URGENT: Recruiter Insight Access Request [${user.email}]`,
+        `
+        <div style="font-family: sans-serif; max-width: 600px; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; background: #ffffff;">
+          <div style="background: #4f46e5; color: white; padding: 12px 24px; border-radius: 99px; display: inline-block; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 24px;">Security Governance</div>
+          <h2 style="color: #0f172a; margin-top: 0; font-size: 24px;">New Access Request</h2>
+          <p style="color: #475569; line-height: 1.6;">Recruiter <strong>${user.email}</strong> is requesting identity decryption access for student <strong>${student?.name || studentId}</strong>.</p>
+          <div style="margin-top: 32px;">
+            <a href="${window.location.origin}/admin" style="background: #4f46e5; color: white; padding: 14px 28px; border-radius: 12px; text-decoration: none; font-weight: bold; font-size: 14px; display: inline-block;">Approve Access in Dashboard</a>
+          </div>
         </div>
-        {!isAuthorized ? (
-          <button 
-            onClick={handleRequestAccess}
-            disabled={requesting}
-            className="flex items-center gap-2 px-8 py-4 rounded-2xl bg-amber-600 text-white text-xs font-black uppercase tracking-widest hover:bg-amber-500 transition-all shadow-xl shadow-amber-600/20"
-          >
-            {requesting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
-            Request Data Access
-          </button>
-        ) : (
-          <button 
-            onClick={exportData}
-            className="flex items-center gap-2 px-8 py-4 rounded-2xl bg-emerald-600 text-white text-xs font-black uppercase tracking-widest hover:bg-emerald-500 transition-all shadow-xl shadow-emerald-500/20"
-          >
-            <Download className="w-4 h-4" /> Download Records
-          </button>
-        )}
+        `
+      );
+      
+      alert('Access request dispatched to Security Governance.');
+    } catch (err) { console.error(err); }
+    finally { setRequestingAccessId(null); }
+  };
+
+  const toggleBookmark = (id: string) => {
+    setBookmarkedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+  };
+
+  return (
+    <div className="space-y-10">
+      {/* Recruiter Header */}
+      <div className="relative p-12 rounded-[50px] bg-gradient-to-br from-slate-900 to-indigo-900 overflow-hidden shadow-2xl border border-white/5">
+        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20" />
+        <div className="relative z-10 space-y-6">
+          <div className="flex items-center justify-between">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 text-white text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
+              <Shield className="w-4 h-4 text-blue-300" /> High-Resolution Talent Feed
+            </div>
+            <div className="flex gap-4">
+               <button 
+                onClick={handleExportCSV}
+                className="px-6 py-2.5 rounded-2xl bg-white text-slate-900 text-[10px] font-black uppercase tracking-widest hover:scale-105 transition-all flex items-center gap-2 shadow-xl"
+               >
+                 <Download className="w-4 h-4" /> Export Intelligence
+               </button>
+            </div>
+          </div>
+          <h2 className="text-5xl font-bold text-white font-display tracking-tight">Talent <span className="text-blue-400">Intelligence</span> Matrix</h2>
+          <p className="text-slate-400 max-w-2xl font-medium">Student identities are masked by default. Request access to decrypt PII and view full verification logs.</p>
+        </div>
       </div>
 
-      <AnimatePresence>
-        {showPopup && (
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            className="p-8 rounded-[32px] bg-white/10 border border-white/20 backdrop-blur-2xl text-center space-y-4"
-          >
-            <div className="w-16 h-16 rounded-2xl bg-blue-600/10 flex items-center justify-center text-blue-400 mx-auto">
-              <Mail className="w-8 h-8" />
-            </div>
-            <h3 className="text-xl font-bold text-white">Access Pending</h3>
-            <p className="text-sm text-slate-400 max-w-md mx-auto">
-              Authorization request sent to <strong>vuegenixtech@gmail.com</strong>. Access granted notifications will appear here once approved. Please reach out to the admin department for immediate data needs.
-            </p>
-            <button onClick={() => setShowPopup(false)} className="px-6 py-2 rounded-xl bg-white/5 text-white text-[10px] font-black uppercase tracking-widest hover:bg-white/10">Dismiss</button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="flex flex-col md:flex-row gap-6">
-        <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+      {/* Control Bar */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div className="lg:col-span-1 relative group">
+          <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
           <input 
             type="text" 
-            placeholder="Search by candidate name, college, or keywords..."
-            className="w-full pl-12 pr-6 py-4 rounded-2xl bg-white/5 border border-white/10 text-white outline-none focus:ring-2 focus:ring-blue-600 transition-all text-sm"
+            placeholder="Identity scan..."
+            className="w-full pl-14 pr-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none focus:ring-4 focus:ring-blue-500/20 transition-all"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <div className="relative">
-          <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+        
+        <div className="relative group">
           <select 
-            className="appearance-none w-full md:w-64 pl-12 pr-10 py-4 rounded-2xl bg-white/5 border border-white/10 text-white outline-none focus:ring-2 focus:ring-blue-600 transition-all text-sm cursor-pointer"
-            value={domainFilter}
-            onChange={(e) => setDomainFilter(e.target.value)}
+            className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none appearance-none cursor-pointer font-medium"
+            value={selectedDomain}
+            onChange={(e) => setSelectedDomain(e.target.value)}
           >
-            <option>All Domains</option>
-            <option>Full Stack</option>
-            <option>AI / ML</option>
-            <option>Cloud Security</option>
-            <option>UI/UX Design</option>
+            <option value="All">All Domains</option>
+            {Array.from(new Set(students.map(s => s.stream))).filter(Boolean).map(d => (
+              <option key={d} value={d}>{d}</option>
+            ))}
           </select>
+          <ChevronDown className="absolute right-6 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
+        </div>
+
+        <div className="relative group">
+          <select 
+            className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none appearance-none cursor-pointer font-medium"
+            value={selectedSkill}
+            onChange={(e) => setSelectedSkill(e.target.value)}
+          >
+            <option value="All">All Technical Skills</option>
+            {allSkills.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <ChevronDown className="absolute right-6 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
+        </div>
+
+        <div className="flex items-center gap-4 px-8 py-5 bg-white/5 border border-white/10 rounded-[32px]">
+          <Star className="w-5 h-5 text-amber-500" />
+          <div className="flex-1">
+            <div className="flex justify-between text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">
+              <span>Threshold XP</span>
+              <span className="text-white">{minXP}+</span>
+            </div>
+            <input 
+              type="range" min="0" max="2000" step="100"
+              className="w-full accent-blue-500 h-1 bg-white/10 rounded-full"
+              value={minXP}
+              onChange={(e) => setMinXP(parseInt(e.target.value))}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {filteredTalent.map((candidate) => (
-          <motion.div 
-            key={candidate.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl group hover:bg-white/10 transition-all"
-          >
-            <div className="flex justify-between items-start mb-6">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-3xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
-                  <User className="w-8 h-8" />
+      {/* Results Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        {loading ? (
+          <div className="col-span-full py-20 text-center">
+            <Cpu className="w-12 h-12 text-blue-500 animate-spin mx-auto mb-4" />
+            <p className="text-slate-400 font-medium">Decrypting Talent Nodes...</p>
+          </div>
+        ) : filteredStudents.length === 0 ? (
+          <div className="col-span-full py-20 text-center border-2 border-dashed border-white/5 rounded-[40px]">
+            <Search className="w-12 h-12 text-slate-600 mx-auto mb-4" />
+            <p className="text-slate-500 font-medium italic">Calibration failed. Change your search parameters.</p>
+          </div>
+        ) : (
+          filteredStudents.map((student) => {
+            const hasAccess = approvedAccessIds.includes(student.id);
+            
+            return (
+              <motion.div 
+                key={student.id}
+                layout
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className={`group relative p-8 rounded-[40px] border transition-all ${
+                  hasAccess 
+                    ? 'bg-blue-600/5 border-blue-500/20' 
+                    : 'bg-white/5 border-white/10'
+                }`}
+              >
+                {!hasAccess && (
+                  <div className="absolute top-6 left-6 z-10">
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur-md border border-white/10 text-[8px] font-black text-slate-400 uppercase tracking-widest">
+                      <Lock className="w-3 h-3" /> Redacted identity
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-between items-start mb-6">
+                  <div className={`w-20 h-20 rounded-[28px] overflow-hidden border-2 transition-colors ${
+                    hasAccess ? 'border-blue-500Shadow shadow-blue-500/20' : 'border-white/5'
+                  }`}>
+                    {hasAccess && student.photoURL ? (
+                      <img src={student.photoURL} alt="Scholar" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-slate-800 flex items-center justify-center text-slate-600">
+                        <Users className="w-8 h-8 opacity-40" />
+                      </div>
+                    )}
+                  </div>
+                  <button 
+                    onClick={() => toggleBookmark(student.id)}
+                    className={`p-3 rounded-2xl transition-all ${bookmarkedIds.includes(student.id) ? 'bg-amber-500 text-white' : 'bg-white/5 text-slate-500 hover:text-white'}`}
+                  >
+                    <Bookmark className={`w-5 h-5 ${bookmarkedIds.includes(student.id) ? 'fill-current' : ''}`} />
+                  </button>
                 </div>
-                <div>
-                  <h3 className="text-xl font-bold text-white group-hover:text-blue-400 transition-colors uppercase tracking-tight">{candidate.name}</h3>
-                  <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Verified Talent Pool
+
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <h4 className={`text-xl font-bold transition-all ${
+                        hasAccess ? 'text-white' : 'text-slate-400 blur-[4px]'
+                      }`}>
+                        {hasAccess ? student.name : 'HIDDEN IDENTITY'}
+                      </h4>
+                      {student.verified && <CheckCircle2 className="w-4 h-4 text-blue-500" />}
+                    </div>
+                    <p className="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em]">{student.designation || 'Scholar'}</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="p-4 rounded-3xl bg-black/40 border border-white/5 space-y-1">
+                      <div className="text-[8px] font-black text-slate-600 uppercase tracking-widest">Verified XP</div>
+                      <div className="text-sm font-bold text-blue-400">{student.xp || 0}</div>
+                    </div>
+                    <div className="p-4 rounded-3xl bg-black/40 border border-white/5 space-y-1">
+                      <div className="text-[8px] font-black text-slate-600 uppercase tracking-widest">Domain Fit</div>
+                      <div className="text-sm font-bold text-emerald-400 truncate">{student.stream}</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-3 text-xs text-slate-400">
+                      <GraduationCap className="w-4 h-4 text-indigo-500" />
+                      <span className={`truncate ${!hasAccess && 'blur-[3px]'}`}>
+                        {hasAccess ? student.collegeName : 'University Redacted'}
+                      </span>
+                    </div>
+                    
+                    <div className="flex flex-wrap gap-1.5 pt-2">
+                      {student.skills?.slice(0, 3).map(skill => (
+                        <span key={skill} className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-[8px] font-bold text-slate-500 uppercase tracking-wider">
+                          {skill}
+                        </span>
+                      ))}
+                      {student.skills && student.skills.length > 3 && (
+                        <span className="text-[8px] text-slate-600 font-bold">+{student.skills.length - 3}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-4 flex gap-3">
+                    {hasAccess ? (
+                      <>
+                        <button 
+                          onClick={() => onViewShowcase?.(student.id)}
+                          className="flex-1 py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center justify-center gap-2"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" /> Dossier
+                        </button>
+                        <button className="flex-1 py-3.5 rounded-2xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20">
+                          Shortlist
+                        </button>
+                      </>
+                    ) : (
+                      <button 
+                        onClick={() => handleRequestAccess(student.id)}
+                        disabled={requestingAccessId === student.id}
+                        className="w-full py-4 rounded-2xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 transition-all flex items-center justify-center gap-2 shadow-xl shadow-indigo-600/20 disabled:opacity-50"
+                      >
+                        {requestingAccessId === student.id ? (
+                          <Cpu className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <>
+                            <Lock className="w-3.5 h-3.5" /> Request Decryption Access
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </div>
-              </div>
-              <button className="p-3 rounded-2xl bg-white/5 text-slate-400 hover:text-white transition-colors">
-                <Bookmark className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 mb-6">
-              <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                <div className="text-[10px] font-black uppercase text-slate-500 mb-1">XP Score</div>
-                <div className="text-xl font-bold text-white flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-emerald-500" /> {candidate.xp}
-                </div>
-              </div>
-              <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                <div className="text-[10px] font-black uppercase text-slate-500 mb-1">Domain</div>
-                <div className="text-sm font-bold text-white">{candidate.domain}</div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                {candidate.highlights.map((tag, i) => (
-                  <span key={i} className="px-3 py-1 rounded-lg bg-blue-600/10 text-blue-400 text-[10px] font-bold uppercase tracking-widest border border-blue-500/10">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-              <div className="text-xs text-slate-500 font-medium flex items-center gap-2">
-                <Zap className="w-3.5 h-3.5 text-yellow-500" /> {candidate.college}
-              </div>
-            </div>
-
-            <div className="mt-8 flex gap-3 pt-6 border-t border-white/5">
-              <button className="flex-1 py-3.5 rounded-2xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2">
-                Portfolio <ExternalLink className="w-3.5 h-3.5" />
-              </button>
-              <button className="px-6 py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-xs font-bold hover:bg-white/10 transition-all flex items-center justify-center">
-                <Mail className="w-4 h-4" />
-              </button>
-            </div>
-          </motion.div>
-        ))}
+              </motion.div>
+            );
+          })
+        )}
       </div>
-      
-      {filteredTalent.length === 0 && (
-        <div className="py-20 text-center space-y-6">
-          <div className="w-20 h-20 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mx-auto text-slate-600">
-            <Search className="w-10 h-10" />
-          </div>
-          <div>
-            <h3 className="text-2xl font-bold text-white mb-2">No Candidates Found</h3>
-            <p className="text-slate-500">Try adjusting your filters or search terms.</p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

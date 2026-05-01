@@ -240,7 +240,8 @@ service cloud.firestore {
                data.createdAt is timestamp;
       }
 
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
       
       allow create: if isAdmin() && isValidTask(request.resource.data);
       
@@ -249,6 +250,63 @@ service cloud.firestore {
                       isAdmin();
       
       allow delete: if isAdmin();
+    }
+
+    // Gamification collection
+    match /gamification/{userId} {
+      allow read: if isAuthenticated(); // Needed for leaderboard and personal progress
+      allow write: if isAdmin(); // Only admins can directly write (though services might use it)
+      // Note: Components like awardXP use it, but since it's client-side in this app, 
+      // we might need to allow authenticated users to update their own XP if there's no backend.
+      // BUT for security, it should be restricted. 
+      // The app uses a 'awardXP' function in services/gamification.ts which runs on client.
+      allow update: if isAuthenticated() && isOwner(userId);
+    }
+
+    // Conference Submissions
+    match /conference_submissions/{submissionId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isEditor());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Event Participation
+    match /event_participation/{participationId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isEditor());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Access Requests
+    match /access_requests/{requestId} {
+      allow read: if isAuthenticated() && (resource.data.requesterId == request.auth.uid || resource.data.targetUserId == request.auth.uid || isEditor());
+      allow create: if isAuthenticated() && request.resource.data.requesterId == request.auth.uid;
+      allow update: if isAuthenticated() && (resource.data.targetUserId == request.auth.uid || isEditor());
+      allow delete: if isAdmin();
+    }
+
+    // Mentor Applications
+    match /mentor_applications/{userId} {
+      allow read: if isAuthenticated() && (userId == request.auth.uid || isEditor());
+      allow create, update: if isAuthenticated() && userId == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // Escalation Tickets
+    match /escalation_tickets/{ticketId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isEditor());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isEditor();
+    }
+
+    // Private Insights
+    match /private_insights/{userId} {
+      allow read: if isOwner(userId) || 
+                    (isAuthenticated() && exists(/databases/$(database)/documents/access_requests/$(request.auth.uid + "_" + userId)) && 
+                     get(/databases/$(database)/documents/access_requests/$(request.auth.uid + "_" + userId)).data.status == 'approved') ||
+                    isAdmin();
+      // Simple path-based access for now or check in component
+      allow create, update: if isOwner(userId);
     }
 
     // Default deny

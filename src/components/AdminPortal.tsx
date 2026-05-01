@@ -14,7 +14,17 @@ import {
   Loader2,
   Trash2,
   UserCheck,
-  Briefcase
+  Briefcase,
+  ExternalLink,
+  ShieldAlert,
+  Mail,
+  Zap,
+  Target,
+  FileSearch,
+  Lock,
+  ChevronRight,
+  XCircle,
+  Award
 } from 'lucide-react';
 import { auth, db } from '../firebase';
 import { 
@@ -27,14 +37,20 @@ import {
   onSnapshot,
   deleteDoc,
   doc,
-  updateDoc
+  updateDoc,
+  limit,
+  orderBy
 } from 'firebase/firestore';
+import { sendEmail } from '../services/emailService';
 
 interface User {
   id: string;
-  displayName: string;
+  displayName?: string;
   email: string;
   role: string;
+  isAuthorized?: boolean;
+  title?: string;
+  isAdmin?: boolean;
 }
 
 interface Task {
@@ -49,17 +65,17 @@ interface Task {
   createdAt: any;
 }
 
-import { sendEmail } from '../services/emailService';
-
 export default function AdminPortal() {
+  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations'>('tasks');
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [pendingRecruiters, setPendingRecruiters] = useState<any[]>([]);
+  const [accessRequests, setAccessRequests] = useState<any[]>([]);
+  const [mentorApps, setMentorApps] = useState<any[]>([]);
+  const [escalations, setEscalations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [submitting, setSubmitting] = useState(false);
   
-  // New Task Form
   const [newTask, setNewTask] = useState({
     title: '',
     description: '',
@@ -69,7 +85,7 @@ export default function AdminPortal() {
   });
 
   useEffect(() => {
-    // Fetch all users to assign tasks
+    // 1. Fetch Users
     const fetchUsers = async () => {
       const q = query(collection(db, 'users'));
       const snapshot = await getDocs(q);
@@ -78,111 +94,84 @@ export default function AdminPortal() {
         ...doc.data()
       })) as User[];
       setUsers(userList);
-      
-      // Also find recruiters who are not authorized but might have requested it
-      // In a real app, you'd query where isAuthorized === false and role === 'recruiter'
-      setPendingRecruiters(userList.filter(u => u.role === 'recruiter' && !u.isAuthorized));
     };
 
-    // Real-time tasks listener
-    const qTasks = query(collection(db, 'tasks'));
-    const unsubscribe = onSnapshot(qTasks, (snapshot) => {
-      const taskList = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as Task[];
-      setTasks(taskList.sort((a, b) => b.createdAt?.seconds - a.createdAt?.seconds));
+    // 2. Real-time Listeners
+    const unsubTasks = onSnapshot(query(collection(db, 'tasks'), orderBy('createdAt', 'desc')), (snap) => {
+      setTasks(snap.docs.map(d => ({ id: d.id, ...d.data() })) as Task[]);
+    });
+
+    const unsubAccess = onSnapshot(query(collection(db, 'access_requests'), where('status', '==', 'pending')), (snap) => {
+      setAccessRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+
+    const unsubMentors = onSnapshot(query(collection(db, 'mentor_applications'), where('status', '==', 'screening')), (snap) => {
+      setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+
+    const unsubEscalations = onSnapshot(query(collection(db, 'escalations'), where('status', '==', 'open')), (snap) => {
+      setEscalations(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLoading(false);
     });
 
     fetchUsers();
-    return () => unsubscribe();
+    return () => {
+      unsubTasks();
+      unsubAccess();
+      unsubMentors();
+      unsubEscalations();
+    };
   }, []);
 
-  const handleAuthorizeRecruiter = async (recruiterId: string, recruiterEmail: string) => {
+  const handleAccessAction = async (requestId: string, status: 'approved' | 'rejected', email: string) => {
     try {
-      await updateDoc(doc(db, 'users', recruiterId), {
-        isAuthorized: true,
-        authorizedAt: serverTimestamp()
-      });
+      await updateDoc(doc(db, 'access_requests', requestId), { status, updatedAt: serverTimestamp() });
       
-      // Notify Recruiter
       await sendEmail(
-        recruiterEmail,
-        'DATA ACCESS GRANTED: BridgeLyn Talent Pool',
-        `
-          <div style="font-family: sans-serif; padding: 20px; color: #020617;">
-            <h1 style="color: #10b981;">Access Granted!</h1>
-            <p>Your request for BridgeLyn data access has been approved by the supreme authority.</p>
-            <p>You can now download student records and project portfolios from your Recruiter Dashboard.</p>
-            <a href="${window.location.origin}/dashboard" style="display: inline-block; background-color: #10b981; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">Go to Dashboard</a>
-            <p style="margin-top: 30px; font-size: 12px; color: #64748b;">Best regards,<br>BridgeLyn Admin Depot</p>
-          </div>
-        `
+        email,
+        `ACCESS UPDATE: BridgeLyn Insight Matrix`,
+        `<div style="font-family: sans-serif; padding: 20px;">
+           <h2 style="color: ${status === 'approved' ? '#10b981' : '#ef4444'};">Request ${status.toUpperCase()}</h2>
+           <p>Your request for secure data access has been reviewed by the governance engine.</p>
+           <p>Status: <strong>${status}</strong></p>
+           ${status === 'approved' ? '<p>You can now view the restricted data layers in your dashboard.</p>' : ''}
+         </div>`
       );
+      alert(`Request ${status}`);
+    } catch (err) { console.error(err); }
+  };
 
-      setPendingRecruiters(prev => prev.filter(r => r.id !== recruiterId));
-      alert("Recruiter Authorized Successfully!");
-    } catch (err) {
-      console.error("Error authorizing recruiter:", err);
-    }
+  const handleMentorAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
+    try {
+      await updateDoc(doc(db, 'mentor_applications', appId), { status, updatedAt: serverTimestamp() });
+      if (status === 'approved') {
+        await updateDoc(doc(db, 'users', userId), { role: 'mentor' });
+      }
+      
+      await sendEmail(
+        email,
+        `MENTOR APPLICATION STATUS: ${status.toUpperCase()}`,
+        `<p>Your mentor application screening is complete. Result: <strong>${status}</strong></p>`
+      );
+      alert(`Mentor application ${status}`);
+    } catch (err) { console.error(err); }
   };
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTask.userId || !newTask.title) return;
-    
     setSubmitting(true);
     const selectedUser = users.find(u => u.id === newTask.userId);
-    
     try {
       await addDoc(collection(db, 'tasks'), {
         ...newTask,
-        userName: selectedUser?.displayName || selectedUser?.title || selectedUser?.email || 'Unknown User',
-        adminId: auth.currentUser?.uid,
+        userName: selectedUser?.displayName || selectedUser?.email || 'Unknown',
         status: 'pending',
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        notificationSent: true
       });
-      
-      // Notify User via Email
-      if (selectedUser?.email) {
-        await sendEmail(
-          selectedUser.email,
-          `NEW TASK ASSIGNED: ${newTask.title}`,
-          `
-            <div style="font-family: sans-serif; padding: 20px; color: #020617;">
-              <h2 style="color: #6366f1;">New Assignment Received</h2>
-              <p>Hi ${selectedUser.displayName || 'Member'},</p>
-              <p>An administrator has assigned a new task to your portfolio.</p>
-              <div style="margin: 20px 0; padding: 20px; background-color: #f8fafc; border-radius: 12px; border-left: 4px solid #6366f1;">
-                <h3 style="margin-top: 0;">${newTask.title}</h3>
-                <p>${newTask.description}</p>
-                <p><strong>Due Date:</strong> ${newTask.dueDate}</p>
-              </div>
-              <p>Please log in to your dashboard to track your progress and earn XP.</p>
-              <a href="${window.location.origin}/dashboard" style="display: inline-block; background-color: #6366f1; color: white; padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: bold;">Check Tasks</a>
-            </div>
-          `
-        );
-      }
-
       setNewTask({ title: '', description: '', userId: '', dueDate: '', type: 'student' });
-    } catch (err) {
-      console.error("Error creating task:", err);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDeleteTask = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this task?')) return;
-    try {
-      await deleteDoc(doc(db, 'tasks', id));
-    } catch (err) {
-      console.error("Error deleting task:", err);
-    }
+    } catch (err) { console.error(err); }
+    finally { setSubmitting(false); }
   };
 
   const filteredUsers = users.filter(u => 
@@ -191,238 +180,188 @@ export default function AdminPortal() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto space-y-12">
-      {/* Recruiter Authorizations */}
-      {pendingRecruiters.length > 0 && (
-        <div className="p-12 rounded-[50px] bg-amber-500/10 border border-amber-500/20 backdrop-blur-xl space-y-8 shadow-2xl">
-          <div className="flex items-center justify-between">
-            <h3 className="text-2xl font-bold text-white flex items-center gap-3">
-              <Shield className="w-6 h-6 text-amber-500" />
-              Pending Recruiter Authorizations
-            </h3>
-            <span className="text-[10px] font-black text-amber-500 bg-amber-500/10 px-4 py-2 rounded-full uppercase tracking-widest border border-amber-500/20">
-              {pendingRecruiters.length} Requests
-            </span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {pendingRecruiters.map((recruiter) => (
-              <div key={recruiter.id} className="p-6 rounded-[32px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all space-y-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-400">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-white">{recruiter.displayName || recruiter.email.split('@')[0]}</h4>
-                    <p className="text-[10px] text-slate-500 font-medium">{recruiter.email}</p>
-                  </div>
-                </div>
-                <button 
-                  onClick={() => handleAuthorizeRecruiter(recruiter.id, recruiter.email)}
-                  className="w-full py-3 rounded-xl bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-amber-500 transition-all flex items-center justify-center gap-2"
-                >
-                  <UserCheck className="w-4 h-4" /> Authorize Access
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Admin Header */}
-      <div className="relative p-12 rounded-[50px] bg-gradient-to-br from-indigo-600 to-violet-900 overflow-hidden shadow-2xl shadow-indigo-500/20">
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20" />
-        <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="space-y-4 text-center md:text-left">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 text-white text-[10px] font-black uppercase tracking-[0.2em] backdrop-blur-md">
-              <Shield className="w-4 h-4 text-indigo-400" /> Executive Command
+    <div className="space-y-12 pb-20">
+      {/* Metrics Header */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        {[
+          { label: 'Access Requests', count: accessRequests.length, icon: Lock, color: 'amber', view: 'access' },
+          { label: 'Mentor Apps', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
+          { label: 'Active Escalations', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' },
+          { label: 'Pending Tasks', count: tasks.filter(t => t.status === 'pending').length, icon: Clock, color: 'indigo', view: 'tasks' }
+        ].map(stat => (
+          <button 
+            key={stat.view}
+            onClick={() => setActiveView(stat.view as any)}
+            className={`p-8 rounded-[40px] text-left transition-all border-b-4 ${
+              activeView === stat.view ? `bg-${stat.color}-500/10 border-${stat.color}-500 shadow-xl` : 'bg-white/5 border-transparent opacity-60 hover:opacity-100'
+            }`}
+          >
+            <div className={`w-12 h-12 rounded-2xl bg-${stat.color}-500/20 flex items-center justify-center text-${stat.color}-500 mb-6`}>
+              <stat.icon className="w-6 h-6" />
             </div>
-            <h2 className="text-5xl font-bold text-white font-display tracking-tight">Task <span className="text-indigo-200">Initiation</span> Hub</h2>
-            <p className="text-indigo-100/70 max-w-md">Assign strategic goals and technical challenges to Bridgelyn members.</p>
-          </div>
-          <div className="flex gap-6">
-            <div className="px-8 py-4 rounded-[32px] bg-white/10 border border-white/20 backdrop-blur-md text-center">
-              <div className="text-3xl font-bold text-white">{tasks.length}</div>
-              <div className="text-[10px] font-black uppercase text-indigo-200">Active Tasks</div>
-            </div>
-            <div className="px-8 py-4 rounded-[32px] bg-white/10 border border-white/20 backdrop-blur-md text-center">
-              <div className="text-3xl font-bold text-white">{tasks.filter(t => t.status === 'completed').length}</div>
-              <div className="text-[10px] font-black uppercase text-indigo-200">Goals Met</div>
-            </div>
-          </div>
-        </div>
+            <div className="text-3xl font-bold text-white mb-1">{stat.count}</div>
+            <div className="text-[10px] font-black uppercase text-slate-500 tracking-widest">{stat.label}</div>
+          </button>
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-        {/* Create Task Form */}
-        <div className="lg:col-span-1 space-y-8">
-          <div className="p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl space-y-6">
-            <h3 className="text-xl font-bold text-white flex items-center gap-3">
-              <Plus className="w-5 h-5 text-indigo-400" /> New Assignment
-            </h3>
-            <form onSubmit={handleCreateTask} className="space-y-5">
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2">Select Recipient</label>
-                <div className="relative">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input 
-                    type="text" 
-                    placeholder="Search users..."
-                    className="w-full pl-12 pr-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
-                </div>
-                <div className="max-h-40 overflow-y-auto space-y-1 mt-2 rounded-xl bg-white/5 p-1 no-scrollbar">
-                  {filteredUsers.slice(0, 5).map(user => (
-                    <button
-                      key={user.id}
-                      type="button"
-                      onClick={() => setNewTask(p => ({ ...p, userId: user.id }))}
-                      className={`w-full flex items-center justify-between p-3 rounded-lg text-left transition-all ${
-                        newTask.userId === user.id ? 'bg-indigo-600 text-white' : 'hover:bg-white/10 text-slate-300'
-                      }`}
-                    >
-                      <div className="text-xs font-bold">{user.displayName || user.email.split('@')[0]}</div>
-                      <div className="text-[8px] uppercase tracking-widest opacity-60 font-black">{user.role}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2">Task Title</label>
-                <input 
-                  type="text" required
-                  className="w-full px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500"
-                  placeholder="e.g. Portfolio Review"
-                  value={newTask.title}
-                  onChange={(e) => setNewTask(p => ({ ...p, title: e.target.value }))}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2">Member Type</label>
-                <div className="flex gap-2">
-                  {(['student', 'mentor'] as const).map(type => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setNewTask(p => ({ ...p, type }))}
-                      className={`flex-1 py-2 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${
-                        newTask.type === type 
-                          ? 'bg-indigo-600 border-indigo-600 text-white' 
-                          : 'bg-white/5 border-white/10 text-slate-500 hover:text-white'
-                      }`}
-                    >
-                      {type}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2">Deadline</label>
-                <input 
-                  type="date" required
-                  className="w-full px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500"
-                  value={newTask.dueDate}
-                  onChange={(e) => setNewTask(p => ({ ...p, dueDate: e.target.value }))}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2">Details</label>
-                <textarea 
-                  className="w-full px-5 py-3 bg-white/5 border border-white/10 rounded-2xl text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500 h-24 resize-none"
-                  placeholder="Additional instructions..."
-                  value={newTask.description}
-                  onChange={(e) => setNewTask(p => ({ ...p, description: e.target.value }))}
-                />
-              </div>
-
-              <button 
-                type="submit"
-                disabled={submitting}
-                className="w-full py-4 rounded-2xl bg-white text-indigo-950 font-black uppercase tracking-widest text-xs hover:scale-[1.02] active:scale-95 transition-all shadow-xl flex items-center justify-center gap-3"
-              >
-                {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-4 h-4" />}
-                Initiate & Notify User
-              </button>
-            </form>
-          </div>
-        </div>
-
-        {/* Existing Tasks List */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="flex justify-between items-center px-4">
-            <h3 className="text-xl font-bold text-white flex items-center gap-3">
-              <Clock className="w-5 h-5 text-indigo-400" /> Active Operations
-            </h3>
-          </div>
-
-          <div className="space-y-4">
-            {loading ? (
-              <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-indigo-500" /></div>
-            ) : tasks.length === 0 ? (
-              <div className="p-12 rounded-[40px] border border-dashed border-white/10 text-center space-y-4 text-slate-500">
-                <AlertCircle className="w-10 h-10 mx-auto opacity-20" />
-                <p>No active tasks in the system.</p>
-              </div>
-            ) : (
-              tasks.map((task) => (
-                <motion.div 
-                  key={task.id}
-                  layout
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="p-6 rounded-[32px] bg-white/5 border border-white/10 flex flex-col md:flex-row items-center justify-between gap-6 hover:bg-white/10 transition-all border-l-4"
-                  style={{ borderLeftColor: task.status === 'completed' ? '#10b981' : task.status === 'in-progress' ? '#3b82f6' : '#6366f1' }}
-                >
-                  <div className="flex items-center gap-5 flex-1">
-                    <div className={`p-4 rounded-2xl ${
-                      task.type === 'mentor' ? 'bg-indigo-600/10 text-indigo-400' : 'bg-violet-600/10 text-violet-400'
-                    }`}>
-                      {task.type === 'mentor' ? <Briefcase className="w-6 h-6" /> : <UserCheck className="w-6 h-6" />}
+      <AnimatePresence mode="wait">
+        {activeView === 'tasks' && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+            <div className="lg:col-span-1 space-y-8">
+               <div className="p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl space-y-6 shadow-2xl">
+                  <h3 className="text-xl font-bold text-white flex items-center gap-3">
+                    <Plus className="w-5 h-5 text-indigo-400" /> New Assignment
+                  </h3>
+                  <form onSubmit={handleCreateTask} className="space-y-4">
+                     <div className="space-y-2">
+                        <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Knowledge Node (User)</label>
+                        <select 
+                          className="w-full px-5 py-3 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none appearance-none"
+                          value={newTask.userId}
+                          onChange={(e) => setNewTask(p => ({ ...p, userId: e.target.value }))}
+                        >
+                          <option value="">Select Target...</option>
+                          {users.map(u => <option key={u.id} value={u.id}>{u.displayName || u.email}</option>)}
+                        </select>
+                     </div>
+                     <input 
+                       placeholder="Assignment Title"
+                       className="w-full px-5 py-3 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none"
+                       value={newTask.title}
+                       onChange={(e) => setNewTask(p => ({ ...p, title: e.target.value }))}
+                     />
+                     <textarea 
+                       placeholder="Instructions..."
+                       className="w-full px-5 py-3 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none h-24 resize-none"
+                       value={newTask.description}
+                       onChange={(e) => setNewTask(p => ({ ...p, description: e.target.value }))}
+                     />
+                     <input type="date" className="w-full px-5 py-3 bg-black/40 border border-white/10 rounded-2xl text-white" value={newTask.dueDate} onChange={(e) => setNewTask(p => ({ ...p, dueDate: e.target.value }))} />
+                     <button type="submit" disabled={submitting} className="w-full py-4 rounded-2xl bg-indigo-600 text-white font-black uppercase tracking-widest text-[10px] hover:scale-[1.02] transition-all">
+                       {submitting ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Deploy Task'}
+                     </button>
+                  </form>
+               </div>
+            </div>
+            <div className="lg:col-span-2 space-y-4">
+              {tasks.map(task => (
+                <div key={task.id} className="p-6 rounded-[32px] bg-white/5 border border-white/10 flex items-center justify-between group">
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+                      <Target className="w-5 h-5" />
                     </div>
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-black uppercase text-slate-500 tracking-widest flex items-center gap-2">
-                        {task.userName} • {task.type}
-                      </div>
-                      <h4 className="text-lg font-bold text-white">{task.title}</h4>
-                      <p className="text-xs text-slate-400 line-clamp-1">{task.description}</p>
+                    <div>
+                      <h4 className="font-bold text-white text-sm">{task.title}</h4>
+                      <p className="text-[10px] text-slate-500">{task.userName} • {task.dueDate}</p>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-8">
-                    <div className="text-center">
-                      <div className="text-[9px] font-black uppercase text-slate-500 mb-1">Due Date</div>
-                      <div className="text-xs font-bold text-white flex items-center gap-2">
-                        <Calendar className="w-3.5 h-3.5 text-indigo-400" /> {task.dueDate}
-                      </div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-[9px] font-black uppercase text-slate-500 mb-1">Status</div>
-                      <span className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border ${
-                        task.status === 'completed' ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/20' :
-                        task.status === 'in-progress' ? 'bg-blue-500/20 text-blue-400 border-blue-500/20' :
-                        'bg-amber-500/20 text-amber-400 border-amber-500/20'
-                      }`}>
-                        {task.status}
-                      </span>
-                    </div>
-                    <button 
-                      onClick={() => handleDeleteTask(task.id)}
-                      className="p-3 rounded-2xl bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white transition-all shadow-lg"
-                    >
-                      <Trash2 className="w-5 h-5" />
-                    </button>
+                  <div className="flex items-center gap-4">
+                    <span className="px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-400 text-[8px] font-black uppercase tracking-widest">{task.status}</span>
+                    <button onClick={async() => { if(window.confirm('Erase task?')) await deleteDoc(doc(db, 'tasks', task.id)) }} className="p-2 text-slate-600 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"><Trash2 className="w-4 h-4" /></button>
                   </div>
-                </motion.div>
-              ))
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {activeView === 'access' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Security Access Queue</h3>
+            {accessRequests.length === 0 ? <p className="text-slate-500 text-center py-20">Zero pending access requests.</p> : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {accessRequests.map(req => (
+                  <div key={req.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 space-y-6 group">
+                     <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500"><Lock className="w-6 h-6" /></div>
+                          <div>
+                            <div className="text-[8px] font-black text-amber-500 uppercase tracking-widest">Private Insight Request</div>
+                            <h4 className="font-bold text-white text-sm leading-none mt-1">{req.requesterEmail}</h4>
+                          </div>
+                        </div>
+                        <div className="text-[10px] text-slate-600 font-mono">Target ID: {req.targetUserId.slice(0, 8)}...</div>
+                     </div>
+                     <div className="p-4 rounded-2xl bg-black/40 text-[10px] text-slate-400 font-medium italic">
+                        "Requesting decryption access for background profile verification and strategic assessment."
+                     </div>
+                     <div className="flex gap-3">
+                        <button onClick={() => handleAccessAction(req.id, 'rejected', req.requesterEmail)} className="flex-1 py-3 rounded-xl bg-white/5 text-slate-400 font-bold uppercase text-[9px] hover:bg-red-500/10 hover:text-red-500 border border-white/5 transition-all">Reject</button>
+                        <button onClick={() => handleAccessAction(req.id, 'approved', req.requesterEmail)} className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-black uppercase text-[9px] shadow-xl hover:scale-105 transition-all">Approve Access</button>
+                     </div>
+                  </div>
+                ))}
+              </div>
             )}
-          </div>
-        </div>
-      </div>
+          </motion.div>
+        )}
+
+        {activeView === 'mentors' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Mentor Onboarding Registry</h3>
+            <div className="grid grid-cols-1 gap-6">
+              {mentorApps.map(app => (
+                <div key={app.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 flex flex-col md:flex-row gap-8 items-center">
+                   <div className="flex items-center gap-6 flex-1">
+                      <div className="w-20 h-20 rounded-3xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20"><UserCheck className="w-10 h-10" /></div>
+                      <div className="space-y-2">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 text-[8px] font-black text-slate-500 uppercase tracking-widest">{app.category}</div>
+                        <h4 className="text-2xl font-bold text-white">{app.email}</h4>
+                        <div className="flex items-center gap-4 text-xs font-medium text-slate-500">
+                           <span className="flex items-center gap-1.5"><Briefcase className="w-4 h-4 text-blue-400" /> {app.company}</span>
+                           <span className="flex items-center gap-1.5"><Award className="w-4 h-4 text-amber-400" /> {app.experience} EXP</span>
+                        </div>
+                      </div>
+                   </div>
+                   <div className="w-full md:w-auto p-6 rounded-3xl bg-black/40 border border-white/5 max-w-sm">
+                      <h5 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Strategy / Motivation</h5>
+                      <p className="text-xs text-slate-400 italic line-clamp-3">"{app.motivation}"</p>
+                   </div>
+                   <div className="flex flex-col gap-3">
+                      <button onClick={() => handleMentorAction(app.id, 'approved', app.email, app.userId)} className="px-8 py-3 rounded-2xl bg-white text-slate-900 font-bold uppercase text-[10px] tracking-widest hover:bg-blue-500 hover:text-white transition-all shadow-xl">Approve Induction</button>
+                      <button onClick={() => handleMentorAction(app.id, 'rejected', app.email, app.userId)} className="px-8 py-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 font-bold uppercase text-[10px] tracking-widest hover:bg-red-500/10 hover:text-red-500 transition-all">Decline</button>
+                   </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {activeView === 'escalations' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+            <h3 className="text-2xl font-bold text-red-500 border-b border-red-500/10 pb-4">Shield Protocol Escalations</h3>
+            <div className="space-y-4">
+              {escalations.map(esc => (
+                <div key={esc.id} className="p-8 rounded-[40px] bg-red-500/5 border border-red-500/10 flex items-start gap-6 relative overflow-hidden">
+                   <div className="absolute top-0 right-0 p-6">
+                      <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest border ${
+                        esc.urgency === 'critical' ? 'bg-red-600 text-white' : 'bg-white/5 text-slate-500 border-white/10'
+                      }`}>
+                         {esc.urgency}
+                      </span>
+                   </div>
+                   <div className="w-14 h-14 rounded-2xl bg-red-600/10 flex items-center justify-center text-red-500 flex-shrink-0 animate-pulse">
+                      <ShieldAlert className="w-7 h-7" />
+                   </div>
+                   <div className="space-y-4 flex-1">
+                      <div>
+                        <h4 className="text-xl font-bold text-white mb-1 uppercase tracking-tight">{esc.subject}</h4>
+                        <p className="text-[10px] font-black text-rose-500 uppercase tracking-widest">Requester: {esc.userEmail} • Target: {esc.targetName}</p>
+                      </div>
+                      <p className="text-sm text-slate-400 leading-relaxed font-medium bg-black/20 p-6 rounded-3xl border border-white/5 mt-4 italic">"{esc.description}"</p>
+                      <div className="flex gap-4 pt-4">
+                         <button className="px-8 py-3 rounded-2xl bg-red-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-red-500 transition-all shadow-xl">Contact User</button>
+                         <button onClick={async() => await updateDoc(doc(db, 'escalations', esc.id), { status: 'resolved' })} className="px-8 py-3 rounded-2xl bg-emerald-600/10 border border-emerald-500/20 text-emerald-500 font-bold uppercase text-[10px] tracking-widest hover:bg-emerald-600 hover:text-white transition-all">Mark Resolved</button>
+                         <button className="px-8 py-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 font-bold uppercase text-[10px] tracking-widest">Mediate Conflict</button>
+                      </div>
+                   </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

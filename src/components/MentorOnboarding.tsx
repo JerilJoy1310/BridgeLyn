@@ -1,233 +1,201 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  GraduationCap, 
+  UserPlus, 
+  ShieldCheck, 
+  Search, 
+  Target, 
+  Users, 
   Briefcase, 
-  Globe, 
-  Linkedin, 
-  Send, 
+  Loader2, 
   CheckCircle2, 
-  Loader2,
-  Award,
-  BookOpen,
-  Users,
-  Target,
-  BarChart3
+  Mail,
+  Zap,
+  Star,
+  Award
 } from 'lucide-react';
 import { auth, db } from '../firebase';
-import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 export default function MentorOnboarding() {
   const [step, setStep] = useState(1);
-  const [submitting, setSubmitting] = useState(false);
-  const [complete, setComplete] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
   const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
+    category: 'Industry Professional',
+    company: '',
     experience: '',
-    specialization: '',
-    motivation: '',
     linkedin: '',
-    organization: ''
+    motivation: '',
+    expertise: [] as string[]
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth.currentUser) return;
-    setSubmitting(true);
+    
+    setIsSubmitting(true);
     try {
-      await setDoc(doc(db, 'mentor_applications', auth.currentUser.uid), {
-        ...formData,
-        status: 'under_review',
+      await addDoc(collection(db, 'mentor_applications'), {
         userId: auth.currentUser.uid,
+        email: auth.currentUser.email,
+        ...formData,
+        status: 'screening',
+        evaluation: {
+          proactiveness: 0,
+          expertise: 0,
+          leadership: 0,
+          communication: 0
+        },
         createdAt: serverTimestamp()
       });
-      setComplete(true);
+
+      // Notify Admin
+      const { sendEmail } = await import('../services/emailService');
+      await sendEmail(
+        'vuegenixtech@gmail.com',
+        'NEW MENTOR APPLICATION: Screening Required',
+        `
+          <div style="font-family: sans-serif; padding: 20px; border: 2px solid #3b82f6; border-radius: 20px;">
+            <h2 style="color: #3b82f6;">New Portfolio Review</h2>
+            <p><strong>Candidate:</strong> ${auth.currentUser.email}</p>
+            <p><strong>Company:</strong> ${formData.company}</p>
+            <p><strong>Category:</strong> ${formData.category}</p>
+            <div style="margin: 20px 0; padding: 15px; background: #f8fafc; border-radius: 10px;">
+              A new high-potential mentor has applied. Please initiate the screening and evaluation protocol.
+            </div>
+          </div>
+        `
+      );
+
+      setSuccess(true);
     } catch (err) {
-      console.error("Error submitting mentor application:", err);
+      console.error(err);
     } finally {
-      setSubmitting(false);
+      setIsSubmitting(false);
     }
   };
 
-  const EvaluationMetric = ({ icon: Icon, label, score, total, color }: any) => (
-    <div className="p-6 rounded-[32px] bg-white/5 border border-white/10 space-y-4">
-      <div className="flex justify-between items-start">
-        <div className={`p-3 rounded-2xl bg-${color}-600/10 text-${color}-400`}>
-          <Icon className="w-5 h-5" />
-        </div>
-        <div className="text-right">
-          <div className="text-2xl font-bold text-white">{score}<span className="text-sm text-slate-500">/{total}</span></div>
-          <div className="text-[10px] font-black uppercase text-slate-500">Benchmark</div>
-        </div>
-      </div>
-      <div>
-        <div className="text-xs font-bold text-white mb-2">{label}</div>
-        <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-          <div className={`h-full bg-${color}-600`} style={{ width: `${(score / total) * 100}%` }} />
-        </div>
-      </div>
-    </div>
-  );
-
-  if (complete) {
+  if (success) {
     return (
-      <div className="flex flex-col items-center justify-center py-32 text-center max-w-2xl mx-auto space-y-8">
-        <div className="w-24 h-24 rounded-full bg-emerald-500/20 flex items-center justify-center border-4 border-emerald-500/10">
-          <CheckCircle2 className="w-12 h-12 text-emerald-500" />
+      <div className="p-20 text-center space-y-8 bg-blue-600 rounded-[60px] text-white shadow-2xl">
+        <div className="w-24 h-24 rounded-[32px] bg-white/20 flex items-center justify-center mx-auto scale-110 shadow-2xl overflow-hidden relative">
+          <CheckCircle2 className="w-12 h-12" />
         </div>
         <div className="space-y-4">
-          <h2 className="text-4xl md:text-5xl font-bold text-white font-display">Application Received!</h2>
-          <p className="text-slate-400 text-lg leading-relaxed">
-            Our onboarding team will review your professional credentials and LinkedIn profile. You will be notified of your verification status via email within 3-5 business days.
-          </p>
+          <h2 className="text-5xl font-bold font-display tracking-tight">Application Transmitted</h2>
+          <p className="text-xl text-blue-100 max-w-xl mx-auto font-medium">Your credentials have been encrypted and sent to the Head Mentor for strategic screening.</p>
+        </div>
+        <div className="pt-8 flex flex-col items-center gap-4">
+          <div className="px-6 py-2 rounded-full bg-white/10 border border-white/20 text-xs font-black uppercase tracking-widest">
+            Phase: Screening & Evaluation
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-12">
-      {/* Metrics Section */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <EvaluationMetric icon={Target} label="Industry Reach" score={8.2} total={10} color="blue" />
-        <EvaluationMetric icon={Users} label="Mentee Retention" score={94} total={100} color="emerald" />
-        <EvaluationMetric icon={BarChart3} label="Skill Impact" score={4.5} total={5} color="amber" />
-        <EvaluationMetric icon={BookOpen} label="Content Quality" score={88} total={100} color="indigo" />
+    <div className="max-w-4xl mx-auto space-y-12 pb-20">
+      <div className="text-center space-y-6">
+        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-widest">
+          <Star className="w-4 h-4" /> Strategic Onboarding
+        </div>
+        <h2 className="text-5xl md:text-7xl font-bold text-white font-display tracking-tighter leading-none">Become a <span className="text-blue-500">Bridgelyn Mentor</span></h2>
+        <p className="text-slate-400 text-lg max-w-2xl mx-auto font-medium">Join the elite core of industry leaders shaping the future of Indian innovation.</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
-        <div className="space-y-8 p-10 md:p-12 rounded-[50px] bg-white/5 border border-white/10 backdrop-blur-xl shadow-2xl">
-          <div className="space-y-4">
-            <h2 className="text-4xl font-bold text-white font-display tracking-tight">Become a Mentor</h2>
-            <p className="text-slate-400 text-sm leading-relaxed">
-              Join elite professionals from 500+ global brands. Guide tomorrow's leaders and shape industry standards.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Professional Name</label>
-                <input 
-                  type="text" required
-                  className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 transition-all text-sm"
-                  value={formData.fullName}
-                  onChange={(e) => setFormData(p => ({ ...p, fullName: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Work Email</label>
-                <input 
-                  type="email" required
-                  className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 transition-all text-sm"
-                  value={formData.email}
-                  onChange={(e) => setFormData(p => ({ ...p, email: e.target.value }))}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Primary Organization</label>
-              <input 
-                type="text" required
-                className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 transition-all text-sm"
-                placeholder="Google, Microsoft, IIT, etc."
-                value={formData.organization}
-                onChange={(e) => setFormData(p => ({ ...p, organization: e.target.value }))}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Professional Experience (Years)</label>
-              <input 
-                type="text" required
-                className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 transition-all text-sm"
-                value={formData.experience}
-                onChange={(e) => setFormData(p => ({ ...p, experience: e.target.value }))}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Domain & Specializations</label>
-              <input 
-                type="text" required
-                className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 transition-all text-sm"
-                placeholder="Full Stack, AI/ML, Career Coaching..."
-                value={formData.specialization}
-                onChange={(e) => setFormData(p => ({ ...p, specialization: e.target.value }))}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">LinkedIn Profile</label>
-              <div className="relative">
-                <Linkedin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-blue-400" />
-                <input 
-                  type="url" required
-                  className="w-full pl-12 pr-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 transition-all text-sm"
-                  placeholder="https://linkedin.com/in/username"
-                  value={formData.linkedin}
-                  onChange={(e) => setFormData(p => ({ ...p, linkedin: e.target.value }))}
-                />
-              </div>
-            </div>
-
-            <button 
-              type="submit"
-              disabled={submitting}
-              className="w-full py-5 rounded-3xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all flex items-center justify-center gap-3 shadow-2xl shadow-blue-600/20 disabled:opacity-50"
-            >
-              {submitting ? <Loader2 className="w-6 h-6 animate-spin" /> : <Award className="w-6 h-6" />}
-              Submit Application
-            </button>
-          </form>
-        </div>
-
-        <div className="space-y-8 pt-10">
-          <div className="space-y-6">
-            <h3 className="text-2xl font-bold text-white font-display">Why Mentor on Bridgelyn?</h3>
-            <div className="space-y-4">
-              {[
-                { title: 'Global Exposure', desc: 'Interact with students from top global universities.', icon: Globe },
-                { title: 'Industry Influence', desc: 'Shape the next generation of industry talent.', icon: Target },
-                { title: 'Monetization', desc: 'Earn professional consultation fees for 1:1 sessions.', icon: Award },
-                { title: 'Career Growth', desc: 'Build your personal brand as a thought leader.', icon: TrendingUp }
-              ].map((benefit, i) => (
-                <div key={i} className="flex gap-4 p-6 rounded-3xl bg-white/5 border border-white/10 group hover:bg-white/10 transition-all">
-                  <div className="p-3 rounded-2xl bg-blue-600/10 text-blue-400 group-hover:bg-blue-600 group-hover:text-white transition-all">
-                    <benefit.icon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-white">{benefit.title}</h4>
-                    <p className="text-xs text-slate-500 mt-1">{benefit.desc}</p>
-                  </div>
-                </div>
+      <form onSubmit={handleSubmit} className="p-12 rounded-[50px] bg-white/5 border border-white/10 backdrop-blur-3xl shadow-2xl space-y-10">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+          <div className="space-y-3">
+            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Mentor Category</label>
+            <div className="grid grid-cols-1 gap-3">
+              {(['Industry Professional', 'Academic Expert', 'Startup Founder', 'Research Lead'] as const).map(cat => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setFormData(p => ({ ...p, category: cat }))}
+                  className={`p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${
+                    formData.category === cat ? 'bg-blue-600 border-blue-600 text-white shadow-xl shadow-blue-600/20' : 'bg-white/5 border-white/10 text-slate-400 hover:border-white/20'
+                  }`}
+                >
+                  <span className="text-xs font-bold">{cat}</span>
+                  {formData.category === cat && <CheckCircle2 className="w-4 h-4" />}
+                </button>
               ))}
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
-function TrendingUp(props: any) {
-  return (
-    <svg 
-      {...props}
-      xmlns="http://www.w3.org/2000/svg" 
-      width="24" 
-      height="24" 
-      viewBox="0 0 24 24" 
-      fill="none" 
-      stroke="currentColor" 
-      strokeWidth="2" 
-      strokeLinecap="round" 
-      strokeLinejoin="round" 
-    >
-      <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-      <polyline points="16 7 22 7 22 13" />
-    </svg>
+          <div className="space-y-6">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Primary Organization</label>
+                <div className="relative group">
+                  <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input 
+                    type="text" required
+                    className="w-full pl-12 pr-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                    placeholder="e.g. Google, ISRO, IIT Madras"
+                    value={formData.company}
+                    onChange={(e) => setFormData(p => ({ ...p, company: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Experience (Years)</label>
+                <div className="relative group">
+                  <Award className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input 
+                    type="text" required
+                    className="w-full pl-12 pr-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                    placeholder="e.g. 8+ Years"
+                    value={formData.experience}
+                    onChange={(e) => setFormData(p => ({ ...p, experience: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Areas of Expertise</label>
+                <input 
+                  type="text" required
+                  className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                  placeholder="AI, FinTech, SpaceTech..."
+                  value={formData.expertise.join(', ')}
+                  onChange={(e) => setFormData(p => ({ ...p, expertise: e.target.value.split(',').map(s => s.trim()) }))}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+           <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Direct Motivation</label>
+           <textarea 
+             required
+             rows={5}
+             className="w-full px-8 py-6 bg-white/5 border border-white/10 rounded-[40px] text-white outline-none focus:ring-2 focus:ring-blue-500 text-base font-medium resize-none italic"
+             placeholder="How will your experience catalyze the Bridgelyn student pool?"
+             value={formData.motivation}
+             onChange={(e) => setFormData(p => ({ ...p, motivation: e.target.value }))}
+           />
+        </div>
+
+        <button 
+          type="submit"
+          disabled={isSubmitting}
+          className="relative group w-full h-20 rounded-[32px] bg-white text-indigo-950 font-black uppercase tracking-[0.2em] text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-2xl flex items-center justify-center gap-4"
+        >
+          <div className="absolute inset-0 bg-blue-600 rounded-[32px] translate-y-full group-hover:translate-y-0 transition-transform duration-500 -z-10" />
+          {isSubmitting ? (
+            <Loader2 className="w-8 h-8 animate-spin" />
+          ) : (
+            <>
+              <UserPlus className="w-6 h-6 group-hover:text-white transition-colors" />
+              <span className="group-hover:text-white transition-colors">Submit Mentor Portfolio</span>
+            </>
+          )}
+        </button>
+      </form>
+    </div>
   );
 }

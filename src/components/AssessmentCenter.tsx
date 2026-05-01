@@ -279,8 +279,17 @@ const AssessmentCenter: React.FC<AssessmentCenterProps> = ({ user, isProfileComp
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-[32px] overflow-hidden shadow-2xl"
+              className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-[32px] overflow-hidden shadow-2xl relative"
             >
+              {/* Top Left Close Button */}
+              <button 
+                onClick={reset} 
+                className="absolute top-4 left-4 p-2.5 rounded-2xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-red-500/20 hover:border-red-500/50 transition-all z-[110] group"
+                title="Close Assessment"
+              >
+                <X className="w-5 h-5 group-hover:rotate-90 transition-transform duration-300" />
+              </button>
+
               <div className="p-8">
                 <div className="flex items-center justify-between mb-8">
                   <div>

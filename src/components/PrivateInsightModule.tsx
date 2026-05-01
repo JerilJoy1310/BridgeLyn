@@ -1,98 +1,102 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  ShieldCheck, 
   Lock, 
+  ShieldCheck, 
   Eye, 
-  EyeOff, 
+  Users, 
+  Briefcase, 
+  Home, 
+  Mail, 
   CheckCircle2, 
-  AlertCircle, 
-  Loader2,
-  Heart,
-  Users,
-  ShieldAlert,
-  Save,
-  Key
+  AlertCircle,
+  Clock,
+  ExternalLink,
+  ChevronRight,
+  ShieldAlert
 } from 'lucide-react';
-import { auth, db } from '../firebase';
-import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, query, where, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../firebase';
+import { doc, getDoc, updateDoc, setDoc, serverTimestamp, collection, addDoc, query, where, onSnapshot } from 'firebase/firestore';
+import { sendEmail } from '../services/emailService';
 
-interface InsightData {
-  familyBackground: string;
-  personalInsights: string;
-  challenges: string;
-  aspirations: string;
+interface BackgroundData {
+  fatherName: string;
+  fatherProfession: string;
+  motherName: string;
+  motherProfession: string;
+  personalNotes: string;
 }
 
 export default function PrivateInsightModule({ targetUserId }: { targetUserId: string }) {
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<InsightData>({
-    familyBackground: '',
-    personalInsights: '',
-    challenges: '',
-    aspirations: ''
+  const [data, setData] = useState<BackgroundData>({
+    fatherName: '',
+    fatherProfession: '',
+    motherName: '',
+    motherProfession: '',
+    personalNotes: ''
   });
-  const [isOwner, setIsOwner] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);
   const [requestStatus, setRequestStatus] = useState<'none' | 'pending' | 'approved' | 'rejected'>('none');
   const [saving, setSaving] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
+
+  const isOwner = auth.currentUser?.uid === targetUserId;
 
   useEffect(() => {
-    if (!auth.currentUser) return;
-    
-    setIsOwner(auth.currentUser.uid === targetUserId);
+    const checkStatus = async () => {
+      if (!auth.currentUser) return;
+      
+      // 1. Get user role
+      const userSnap = await getDoc(doc(db, 'users', auth.currentUser.uid));
+      const role = userSnap.data()?.role;
+      setUserRole(role);
 
-    // Initial check
-    const checkAccess = async () => {
-      // If owner, we have access
-      if (auth.currentUser?.uid === targetUserId) {
-        const insightDoc = await getDoc(doc(db, 'private_insights', targetUserId));
-        if (insightDoc.exists()) setData(insightDoc.data() as InsightData);
+      // 2. Head admin check
+      if (auth.currentUser.email === 'veugenixtech@gmail.com' || role === 'admin') {
         setHasAccess(true);
-        setLoading(false);
-        return;
       }
 
-      // If not owner, check access requests
-      const q = query(
-        collection(db, 'access_requests'),
-        where('targetUserId', '==', targetUserId),
-        where('requesterId', '==', auth.currentUser?.uid)
-      );
+      // 3. Fetch data if owner
+      if (isOwner || auth.currentUser.email === 'veugenixtech@gmail.com') {
+        const snap = await getDoc(doc(db, 'private_insight', targetUserId));
+        if (snap.exists()) setData(snap.data() as BackgroundData);
+      }
 
-      const unsubscribe = onSnapshot(q, (snapshot) => {
-        if (!snapshot.empty) {
-          const req = snapshot.docs[0].data();
-          setRequestStatus(req.status);
-          if (req.status === 'approved') {
-            setHasAccess(true);
-            fetchPrivateData();
+      // 4. Check for existing access request
+      if (!isOwner) {
+        const reqRef = doc(db, 'access_requests', `${auth.currentUser.uid}_${targetUserId}`);
+        const unsub = onSnapshot(reqRef, (snap) => {
+          if (snap.exists()) {
+            const status = snap.data().status;
+            setRequestStatus(status);
+            if (status === 'approved') {
+              setHasAccess(true);
+              // Fetch data if approved
+              getDoc(doc(db, 'private_insight', targetUserId)).then(s => {
+                if (s.exists()) setData(s.data() as BackgroundData);
+              });
+            }
           }
-        }
-        setLoading(false);
-      });
-
-      return unsubscribe;
+        });
+        return unsub;
+      }
+      setLoading(false);
     };
 
-    const fetchPrivateData = async () => {
-      const insightDoc = await getDoc(doc(db, 'private_insights', targetUserId));
-      if (insightDoc.exists()) setData(insightDoc.data() as InsightData);
-    };
+    checkStatus();
+  }, [targetUserId, auth.currentUser, isOwner]);
 
-    checkAccess();
-  }, [targetUserId]);
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async () => {
     setSaving(true);
     try {
-      await setDoc(doc(db, 'private_insights', targetUserId), {
+      await setDoc(doc(db, 'private_insight', targetUserId), {
         ...data,
         updatedAt: serverTimestamp()
       });
+      alert("Personal background insights synchronized successfully.");
     } catch (err) {
-      console.error("Error saving insights:", err);
+      console.error(err);
     } finally {
       setSaving(false);
     }
@@ -100,157 +104,197 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
 
   const requestAccess = async () => {
     if (!auth.currentUser) return;
-    setLoading(true);
+    
     try {
-      await addDoc(collection(db, 'access_requests'), {
-        targetUserId,
+      await setDoc(doc(db, 'access_requests', `${auth.currentUser.uid}_${targetUserId}`), {
         requesterId: auth.currentUser.uid,
-        requesterName: auth.currentUser.displayName,
+        requesterEmail: auth.currentUser.email,
+        targetUserId,
         status: 'pending',
+        type: 'private_insight',
         createdAt: serverTimestamp()
       });
+      
+      // Notify Admin
+      await sendEmail(
+        'vuegenixtech@gmail.com',
+        'URGENT: Private Access Request',
+        `
+          <div style="font-family: sans-serif; padding: 20px; border: 2px solid #6366f1; border-radius: 20px;">
+            <h2 style="color: #6366f1;">New Access Request</h2>
+            <p><strong>Requester:</strong> ${auth.currentUser.email}</p>
+            <p><strong>Target User ID:</strong> ${targetUserId}</p>
+            <p>A recruiter/mentor is requesting access to private background insights.</p>
+            <div style="margin: 20px 0; padding: 15px; background: #f8fafc; border-radius: 10px;">
+              Please log in to the admin portal to approve or reject this request.
+            </div>
+            <a href="${window.location.origin}/dashboard" style="display: inline-block; background: #6366f1; color: white; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: bold;">Review Request</a>
+          </div>
+        `
+      );
+
       setRequestStatus('pending');
     } catch (err) {
-      console.error("Error requesting access:", err);
-    } finally {
-      setLoading(false);
+      console.error(err);
     }
   };
 
-  if (loading) {
-    return <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-blue-500" /></div>;
-  }
-
-  if (!hasAccess && !isOwner) {
+  if (!isOwner && !hasAccess) {
     return (
-      <div className="p-12 rounded-[40px] bg-white/5 border border-white/10 text-center space-y-6 backdrop-blur-xl">
-        <div className="w-20 h-20 rounded-[24px] bg-red-600/10 border border-red-500/20 flex items-center justify-center mx-auto text-red-400">
-          <Lock className="w-10 h-10" />
+      <div className="p-12 rounded-[50px] bg-slate-900/50 border border-white/5 backdrop-blur-3xl text-center space-y-8 relative overflow-hidden group">
+        <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/5 to-fuchsia-500/5 -z-10 group-hover:scale-125 transition-transform duration-1000" />
+        <div className="w-24 h-24 rounded-[32px] bg-white/5 flex items-center justify-center mx-auto border border-white/10 relative">
+          <Lock className="w-10 h-10 text-slate-500" />
+          <motion.div 
+            animate={{ opacity: [0.1, 0.4, 0.1] }}
+            transition={{ duration: 2, repeat: Infinity }}
+            className="absolute inset-0 bg-blue-500/20 rounded-[32px] blur-xl"
+          />
         </div>
-        <div className="space-y-2">
-          <h3 className="text-2xl font-bold text-white font-display">Locked Content</h3>
-          <p className="text-slate-400 text-sm max-w-md mx-auto leading-relaxed">
-            Personal background insights are strictly confidential. Request professional authorization to view this data.
-          </p>
+        <div className="space-y-4 max-w-md mx-auto">
+          <h3 className="text-3xl font-bold text-white tracking-tight">Personal <span className="text-indigo-400">Insights</span> Module</h3>
+          <p className="text-sm text-slate-400 leading-relaxed font-medium">This encrypted layer contains background context restricted to verified mentors and approved recruiters only.</p>
         </div>
+        
         {requestStatus === 'pending' ? (
-          <div className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 text-xs font-bold uppercase tracking-widest">
-            <Loader2 className="w-4 h-4 animate-spin" /> Access Request Pending
+          <div className="inline-flex items-center gap-3 px-8 py-4 rounded-3xl bg-amber-500/10 border border-amber-500/20 text-amber-500 font-bold uppercase text-[10px] tracking-widest shadow-xl">
+            <Clock className="w-5 h-5 animate-pulse" /> Awaiting Administrative Sync
           </div>
         ) : (
           <button 
             onClick={requestAccess}
-            className="px-10 py-4 rounded-2xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 flex items-center gap-2 mx-auto"
+            className="group relative px-10 py-5 rounded-[24px] bg-white text-indigo-950 font-black uppercase tracking-[0.2em] text-xs hover:scale-105 transition-all shadow-2xl overflow-hidden"
           >
-            <Key className="w-4 h-4" /> Request Access
+            <div className="absolute inset-0 bg-indigo-600 translate-y-full group-hover:translate-y-0 transition-transform duration-500 -z-10" />
+            <span className="group-hover:text-white transition-colors flex items-center gap-3">
+              Request Authorized Access <ChevronRight className="w-4 h-4" />
+            </span>
           </button>
         )}
+        
+        <div className="flex justify-center gap-8 pt-4">
+           {[
+             { label: 'Family Data', icon: Home },
+             { label: 'Roots Node', icon: Users },
+             { label: 'Admin Verified', icon: ShieldCheck }
+           ].map((item, i) => (
+             <div key={i} className="flex flex-col items-center gap-1.5 opacity-40">
+               <item.icon className="w-4 h-4" />
+               <span className="text-[8px] font-black uppercase tracking-tighter">{item.label}</span>
+             </div>
+           ))}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center gap-4 p-6 rounded-3xl bg-blue-600/5 border border-blue-500/20">
-        <ShieldCheck className="w-6 h-6 text-blue-400" />
-        <div>
-          <h3 className="text-sm font-bold text-white uppercase tracking-tight">Private Security Protocol</h3>
-          <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">End-to-End Encrypted Personal Background Insights</p>
+    <div className="p-12 rounded-[50px] bg-white/5 border border-white/10 backdrop-blur-3xl space-y-12">
+      <div className="flex items-center justify-between border-b border-white/5 pb-8">
+        <div className="flex items-center gap-6">
+          <div className="w-16 h-16 rounded-[24px] bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+            <ShieldAlert className="w-8 h-8" />
+          </div>
+          <div>
+            <h3 className="text-3xl font-bold text-white tracking-tight">Roots & Background</h3>
+            <p className="text-sm text-slate-500 font-medium">Confidential insights module - Secure Interface</p>
+          </div>
         </div>
-        <div className="ml-auto">
-          <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[8px] font-black uppercase tracking-widest border border-emerald-500/20">
-            Secure Node
-          </span>
+        {!isOwner && (
+          <div className="px-6 py-2 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4" /> Access Granted
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+        {/* Family Details */}
+        <div className="space-y-8">
+          <h4 className="text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em] flex items-center gap-2">
+            <Home className="w-4 h-4" /> Family Lineage
+          </h4>
+          <div className="grid grid-cols-1 gap-6">
+            <div className="space-y-3">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Father's Full Name</label>
+              <input 
+                type="text" 
+                readOnly={!isOwner}
+                className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-sm font-medium"
+                value={data.fatherName}
+                onChange={(e) => setData(p => ({ ...p, fatherName: e.target.value }))}
+                placeholder="Name"
+              />
+            </div>
+            <div className="space-y-3">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Father's Profession</label>
+              <input 
+                type="text" 
+                readOnly={!isOwner}
+                className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-sm font-medium"
+                value={data.fatherProfession}
+                onChange={(e) => setData(p => ({ ...p, fatherProfession: e.target.value }))}
+                placeholder="Profession"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-8">
+          <h4 className="text-[10px] font-black text-fuchsia-400 uppercase tracking-[0.2em] flex items-center gap-2">
+            <Users className="w-4 h-4" /> Maternal Node
+          </h4>
+          <div className="grid grid-cols-1 gap-6">
+            <div className="space-y-3">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Mother's Full Name</label>
+              <input 
+                type="text" 
+                readOnly={!isOwner}
+                className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-fuchsia-500 transition-all text-sm font-medium"
+                value={data.motherName}
+                onChange={(e) => setData(p => ({ ...p, motherName: e.target.value }))}
+                placeholder="Name"
+              />
+            </div>
+            <div className="space-y-3">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Mother's Profession</label>
+              <input 
+                type="text" 
+                readOnly={!isOwner}
+                className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-fuchsia-500 transition-all text-sm font-medium"
+                value={data.motherProfession}
+                onChange={(e) => setData(p => ({ ...p, motherProfession: e.target.value }))}
+                placeholder="Profession"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Notes Section */}
+        <div className="md:col-span-2 space-y-4">
+           <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Extended Personal Insights / Context</label>
+           <textarea 
+             readOnly={!isOwner}
+             rows={4}
+             className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-[32px] text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm font-medium resize-none italic"
+             placeholder="Additional context about background, challenges, or unique story..."
+             value={data.personalNotes}
+             onChange={(e) => setData(p => ({ ...p, personalNotes: e.target.value }))}
+           />
         </div>
       </div>
 
-      <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2 flex items-center gap-2">
-              <Users className="w-3 h-3" /> Family Background
-            </label>
-            <textarea 
-              readOnly={!isOwner}
-              className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 text-sm h-32 resize-none"
-              placeholder={isOwner ? "Share context about your background (Optional)..." : "No data provided."}
-              value={data.familyBackground}
-              onChange={(e) => setData(p => ({ ...p, familyBackground: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2 flex items-center gap-2">
-              <Heart className="w-3 h-3" /> Personal Motivations
-            </label>
-            <textarea 
-              readOnly={!isOwner}
-              className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 text-sm h-32 resize-none"
-              placeholder={isOwner ? "What drives you professionally?" : "No data provided."}
-              value={data.personalInsights}
-              onChange={(e) => setData(p => ({ ...p, personalInsights: e.target.value }))}
-            />
-          </div>
+      {isOwner && (
+        <div className="pt-8 border-t border-white/5 flex justify-end">
+          <button 
+            onClick={handleSave}
+            disabled={saving}
+            className="px-12 py-5 rounded-[24px] bg-white text-indigo-950 font-black uppercase tracking-[0.2em] text-xs hover:scale-105 active:scale-95 transition-all shadow-xl flex items-center gap-3"
+          >
+            {saving ? <Clock className="w-5 h-5 animate-spin" /> : <ShieldCheck className="w-6 h-6" />}
+            Sync Private Details
+          </button>
         </div>
-
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2 flex items-center gap-2">
-              <ShieldAlert className="w-3 h-3" /> Challenges Faced
-            </label>
-            <textarea 
-              readOnly={!isOwner}
-              className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 text-sm h-32 resize-none"
-              placeholder={isOwner ? "Any obstacles you've overcome?" : "No data provided."}
-              value={data.challenges}
-              onChange={(e) => setData(p => ({ ...p, challenges: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-2 flex items-center gap-2">
-              <Star className="w-3 h-3" /> Long-Term Aspirations
-            </label>
-            <textarea 
-              readOnly={!isOwner}
-              className="w-full px-5 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-600 text-sm h-32 resize-none"
-              placeholder={isOwner ? "Where do you see yourself in 5 years?" : "No data provided."}
-              value={data.aspirations}
-              onChange={(e) => setData(p => ({ ...p, aspirations: e.target.value }))}
-            />
-          </div>
-        </div>
-
-        {isOwner && (
-          <div className="md:col-span-2">
-            <button 
-              type="submit"
-              disabled={saving}
-              className="flex items-center gap-2 px-8 py-3 rounded-xl bg-white/10 text-white text-xs font-bold hover:bg-white/20 transition-all border border-white/10"
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              Sync Encrypted Insights
-            </button>
-          </div>
-        )}
-      </form>
+      )}
     </div>
-  );
-}
-
-function Star(props: any) {
-  return (
-    <svg 
-      {...props}
-      xmlns="http://www.w3.org/2000/svg" 
-      width="24" 
-      height="24" 
-      viewBox="0 0 24 24" 
-      fill="none" 
-      stroke="currentColor" 
-      strokeWidth="2" 
-      strokeLinecap="round" 
-      strokeLinejoin="round" 
-    >
-      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-    </svg>
   );
 }

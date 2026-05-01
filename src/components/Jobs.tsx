@@ -17,7 +17,8 @@ import {
   AlertCircle,
   RefreshCw,
   Linkedin,
-  Upload
+  Upload,
+  X
 } from 'lucide-react';
 import { getLiveJobFeeds } from '../lib/gemini';
 
@@ -369,7 +370,16 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-[#020617]/90 backdrop-blur-sm"
             >
-              <div className="bg-slate-900 border border-white/10 p-8 rounded-[32px] max-w-md w-full text-center space-y-6 shadow-2xl">
+              <div className="bg-slate-900 border border-white/10 p-8 rounded-[32px] max-w-md w-full text-center space-y-6 shadow-2xl relative">
+                <button 
+                  onClick={() => {
+                    setApplyStep('idle');
+                    setApplyingId(null);
+                  }}
+                  className="absolute top-4 left-4 p-2 rounded-xl bg-white/5 border border-white/10 text-slate-500 hover:text-white hover:bg-red-500/20 hover:border-red-500/50 transition-all z-10"
+                >
+                  <X className="w-4 h-4" />
+                </button>
                 <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center mx-auto">
                   <ShieldCheck className="w-8 h-8 text-blue-400" />
                 </div>
@@ -405,7 +415,16 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-[#020617]/90 backdrop-blur-sm"
             >
-              <div className="bg-slate-900 border border-white/10 p-8 rounded-[32px] max-w-md w-full text-center space-y-6 shadow-2xl">
+              <div className="bg-slate-900 border border-white/10 p-8 rounded-[32px] max-w-md w-full text-center space-y-6 shadow-2xl relative">
+                <button 
+                  onClick={() => {
+                    setApplyStep('idle');
+                    setApplyingId(null);
+                  }}
+                  className="absolute top-4 left-4 p-2 rounded-xl bg-white/5 border border-white/10 text-slate-500 hover:text-white hover:bg-red-500/20 hover:border-red-500/50 transition-all z-10"
+                >
+                  <X className="w-4 h-4" />
+                </button>
                 <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center mx-auto">
                   <ShieldCheck className="w-8 h-8 text-blue-400" />
                 </div>
@@ -441,7 +460,16 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-[#020617]/90 backdrop-blur-sm"
             >
-              <div className="bg-slate-900 border border-white/10 p-8 rounded-[32px] max-w-md w-full text-center space-y-6 shadow-2xl">
+              <div className="bg-slate-900 border border-white/10 p-8 rounded-[32px] max-w-md w-full text-center space-y-6 shadow-2xl relative">
+                <button 
+                  onClick={() => {
+                    setApplyStep('idle');
+                    setApplyingId(null);
+                  }}
+                  className="absolute top-4 left-4 p-2 rounded-xl bg-white/5 border border-white/10 text-slate-500 hover:text-white hover:bg-red-500/20 hover:border-red-500/50 transition-all z-10"
+                >
+                  <X className="w-4 h-4" />
+                </button>
                 <div className="w-16 h-16 rounded-2xl bg-blue-500/20 flex items-center justify-center mx-auto">
                   <Upload className="w-8 h-8 text-blue-400" />
                 </div>

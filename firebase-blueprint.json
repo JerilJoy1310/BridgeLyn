@@ -262,11 +262,11 @@
       "schema": "Gamification",
       "description": "User gamification data."
     },
-    "/conferences/{conferenceId}": {
-      "schema": "Conference",
-      "description": "List of available conferences."
+    "/conference_submissions/{submissionId}": {
+      "schema": "EventParticipation",
+      "description": "Conference proof submissions."
     },
-    "/participations/{participationId}": {
+    "/event_participation/{participationId}": {
       "schema": "EventParticipation",
       "description": "User participation submissions."
     },
@@ -278,15 +278,11 @@
       "schema": "AccessRequest",
       "description": "Data access requests from recruiters."
     },
-    "/collaborative_projects/{projectId}": {
-      "schema": "CollaborativeProject",
-      "description": "Team project listings."
-    },
-    "/mentor_applications/{applicationId}": {
+    "/mentor_applications/{userId}": {
       "schema": "MentorApplication",
       "description": "Applications to become a mentor."
     },
-    "/escalations/{ticketId}": {
+    "/escalation_tickets/{ticketId}": {
       "schema": "EscalationTicket",
       "description": "Issue tracking tickets."
     },

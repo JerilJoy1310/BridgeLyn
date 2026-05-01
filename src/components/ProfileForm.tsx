@@ -44,13 +44,14 @@ interface ProfileData {
 const XP_PER_FIELD = 5;
 const XP_BONUS_PHOTO = 25;
 
+// Logic for handling ProfileForm
 export default function ProfileForm({ user, onClose }: { user: any, onClose?: () => void }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [initialData, setInitialData] = useState<ProfileData | null>(null);
-  const [celebrations, setCelebrations] = useState<{ id: number, amount: number }[]>([]);
+  const [celebrations, setCelebrations] = useState<{ id: number, amount: number, type: string }[]>([]);
   const [formData, setFormData] = useState<ProfileData>({
     name: user?.displayName || '',
     designation: '',
@@ -234,7 +235,8 @@ export default function ProfileForm({ user, onClose }: { user: any, onClose?: ()
         {onClose && (
           <button 
             onClick={onClose}
-            className="p-4 rounded-3xl bg-white/5 border border-white/10 text-slate-500 hover:text-white hover:bg-white/10 transition-all group"
+            className="fixed top-8 left-8 p-4 rounded-3xl bg-white/5 border border-white/10 text-slate-500 hover:text-white hover:bg-red-500/20 hover:border-red-500/50 transition-all group z-[100]"
+            title="Close Profile"
           >
             <X className="w-6 h-6 group-hover:rotate-90 transition-transform duration-300" />
           </button>
@@ -602,6 +604,5 @@ export default function ProfileForm({ user, onClose }: { user: any, onClose?: ()
   );
 }
 
-// Add ShieldCheck icon since it was used in code but not imported
-import { ShieldCheck } from 'lucide-react';
+// End of ProfileForm component
 
