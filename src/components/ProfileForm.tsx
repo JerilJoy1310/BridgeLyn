@@ -45,17 +45,19 @@ const XP_PER_FIELD = 5;
 const XP_BONUS_PHOTO = 25;
 
 // Logic for handling ProfileForm
-export default function ProfileForm({ user, onClose }: { user: any, onClose?: () => void }) {
+export default function ProfileForm({ user, onClose, userRole }: { user: any, onClose?: () => void, userRole?: string | null }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [initialData, setInitialData] = useState<ProfileData | null>(null);
   const [celebrations, setCelebrations] = useState<{ id: number, amount: number, type: string }[]>([]);
+  const roleFromContext = userRole || 'student';
+
   const [formData, setFormData] = useState<ProfileData>({
     name: user?.displayName || '',
     designation: '',
-    role: 'student',
+    role: (roleFromContext === 'recruiter' ? 'company' : roleFromContext === 'mentor' ? 'professional' : 'student') as any,
     collegeName: '',
     personalEmail: user?.email || '',
     collegeEmail: '',
@@ -371,30 +373,28 @@ export default function ProfileForm({ user, onClose }: { user: any, onClose?: ()
               </div>
             </div>
             <div className="space-y-4 md:col-span-2">
-              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2 px-1">Account Role Designation</label>
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2 px-1">Account Persona</label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {[
-                  { id: 'student', label: 'Scholar', icon: GraduationCap, color: 'emerald' },
-                  { id: 'professional', label: 'Maverick', icon: Briefcase, color: 'blue' },
-                  { id: 'company', label: 'Organization', icon: Building2, color: 'purple' }
-                ].map((type) => (
+                  { id: 'student', label: 'Scholar', icon: GraduationCap, color: 'emerald', visible: true },
+                  { id: 'professional', label: 'Mentor / Expert', icon: Briefcase, color: 'blue', visible: true },
+                  { id: 'company', label: 'Talent Acquisition', icon: Building2, color: 'purple', visible: true }
+                ].filter(t => t.visible).map((type) => (
                   <button
                     key={type.id}
                     type="button"
+                    disabled={userRole !== null && userRole !== undefined} // Prevent role switching if assigned by auth
                     onClick={() => setFormData(prev => ({ ...prev, role: type.id as any }))}
                     className={`group/role flex items-center justify-between p-5 rounded-[24px] border transition-all duration-300 ${
                       formData.role === type.id 
                         ? 'bg-blue-600 border-blue-600 shadow-[0_10px_30px_rgba(37,99,235,0.2)]' 
                         : 'bg-white/5 border-white/10 text-slate-500 hover:border-white/20'
-                    }`}
+                    } ${userRole ? 'cursor-default opacity-90' : ''}`}
                   >
                     <div className="flex items-center gap-3">
                       <type.icon className={`w-5 h-5 transition-colors ${formData.role === type.id ? 'text-white' : 'text-slate-500'}`} />
                       <span className={`text-[10px] font-black uppercase tracking-widest ${formData.role === type.id ? 'text-white' : 'text-slate-500'}`}>{type.label}</span>
                     </div>
-                    {formData.role === type.id && (
-                      <motion.div layoutId="active-role" className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_10px_white]" />
-                    )}
                   </button>
                 ))}
               </div>
@@ -402,7 +402,7 @@ export default function ProfileForm({ user, onClose }: { user: any, onClose?: ()
           </div>
         </div>
 
-        {/* Academic Information */}
+        {/* Academic Information - ONLY for students */}
         {formData.role === 'student' && (
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
@@ -419,9 +419,6 @@ export default function ProfileForm({ user, onClose }: { user: any, onClose?: ()
                   <p className="text-xs text-slate-500">Scholastic details for network positioning.</p>
                 </div>
               </div>
-              <div className="text-[10px] font-black text-emerald-500 bg-emerald-500/10 px-3 py-1 rounded-full uppercase tracking-widest">
-                High Level Status
-              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -437,22 +434,6 @@ export default function ProfileForm({ user, onClose }: { user: any, onClose?: ()
                     onBlur={() => handleFieldBlur('collegeName')}
                     className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
                     placeholder="Institute Name"
-                    required={formData.role === 'student'}
-                  />
-                </div>
-              </div>
-              <div className="space-y-3">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">College Email Encryption</label>
-                <div className="relative group">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-emerald-500 transition-colors" />
-                  <input 
-                    type="email" 
-                    name="collegeEmail"
-                    value={formData.collegeEmail}
-                    onChange={handleInputChange}
-                    onBlur={() => handleFieldBlur('collegeEmail')}
-                    className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
-                    placeholder="id@college.edu"
                   />
                 </div>
               </div>
@@ -468,23 +449,6 @@ export default function ProfileForm({ user, onClose }: { user: any, onClose?: ()
                     onBlur={() => handleFieldBlur('stream')}
                     className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
                     placeholder="Department or Field"
-                    required={formData.role === 'student'}
-                  />
-                </div>
-              </div>
-              <div className="space-y-3">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Phase Cycle (Semester)</label>
-                <div className="relative group">
-                  <Award className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-emerald-500 transition-colors" />
-                  <input 
-                    type="text" 
-                    name="currentSem"
-                    value={formData.currentSem}
-                    onChange={handleInputChange}
-                    onBlur={() => handleFieldBlur('currentSem')}
-                    className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
-                    placeholder="e.g. Phase 5 / Sem 6"
-                    required={formData.role === 'student'}
                   />
                 </div>
               </div>
@@ -492,42 +456,80 @@ export default function ProfileForm({ user, onClose }: { user: any, onClose?: ()
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4 border-t border-white/5">
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Rank 1 (10th %)</label>
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">10th Score</label>
                 <input 
                   type="text" 
                   name="tenthMarks"
                   value={formData.tenthMarks}
                   onChange={handleInputChange}
-                  onBlur={() => handleFieldBlur('tenthMarks')}
                   className="w-full px-5 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                   placeholder="Score"
-                  required={formData.role === 'student'}
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Rank 2 (12th %)</label>
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">12th Score</label>
                 <input 
                   type="text" 
                   name="twelfthMarks"
                   value={formData.twelfthMarks}
                   onChange={handleInputChange}
-                  onBlur={() => handleFieldBlur('twelfthMarks')}
                   className="w-full px-5 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                   placeholder="Score"
-                  required={formData.role === 'student'}
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Current Sync (CGPA)</label>
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Sync (CGPA)</label>
                 <input 
                   type="text" 
                   name="cgpa"
                   value={formData.cgpa}
                   onChange={handleInputChange}
-                  onBlur={() => handleFieldBlur('cgpa')}
                   className="w-full px-5 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
                   placeholder="Performance"
-                  required={formData.role === 'student'}
+                />
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Professional / Company Base Information */}
+        {formData.role !== 'student' && (
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white/5 p-8 rounded-[40px] border border-white/10 backdrop-blur-xl space-y-8"
+          >
+            <div className="flex items-center gap-4 border-b border-white/5 pb-6">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 flex items-center justify-center">
+                <Building2 className="w-6 h-6 text-indigo-400" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-white tracking-tight">Organization Node</h3>
+                <p className="text-xs text-slate-500">Verified credentials for corporate operations.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="space-y-3">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Organization / Company Name</label>
+                <input 
+                  type="text" 
+                  name="collegeName"
+                  value={formData.collegeName}
+                  onChange={handleInputChange}
+                  className="w-full px-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                  placeholder="Company Identity"
+                />
+              </div>
+              <div className="space-y-3">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Professional Domain</label>
+                <input 
+                  type="text" 
+                  name="stream"
+                  value={formData.stream}
+                  onChange={handleInputChange}
+                  className="w-full px-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+                  placeholder="e.g. Talent Acquisition, Engineering"
                 />
               </div>
             </div>

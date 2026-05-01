@@ -369,7 +369,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
         )}
 
         {activeTab === 'profile' ? (
-          <ProfileForm user={user} onClose={() => setActiveTab('tasks')} />
+          <ProfileForm user={user} onClose={() => setActiveTab('tasks')} userRole={userRole} />
         ) : activeTab === 'leaderboard' ? (
           <Leaderboard />
         ) : activeTab === 'recruiter_explorer' ? (

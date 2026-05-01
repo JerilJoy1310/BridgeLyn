@@ -49,7 +49,16 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
   const [minXP, setMinXP] = useState(0);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
+  const [showDataRequest, setShowDataRequest] = useState(false);
   const [requestingAccessId, setRequestingAccessId] = useState<string | null>(null);
+  
+  const [dataRequestForm, setDataRequestForm] = useState({
+    xpThreshold: 500,
+    segment: 'All',
+    specialization: 'All',
+    rationale: ''
+  });
+  const [submittingRequest, setSubmittingRequest] = useState(false);
 
   // Fetch approved access for this recruiter
   const [accessValue] = useCollection(
@@ -158,8 +167,42 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
     finally { setRequestingAccessId(null); }
   };
 
-  const toggleBookmark = (id: string) => {
-    setBookmarkedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+  const handleBulkDataRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingRequest(true);
+    try {
+      await addDoc(collection(db, 'bulk_data_requests'), {
+        requesterId: user.uid,
+        requesterEmail: user.email,
+        ...dataRequestForm,
+        status: 'pending',
+        timestamp: serverTimestamp()
+      });
+
+      await sendEmail(
+        'vuegenixtech@gmail.com',
+        `BULK TALENT DATA REQUEST: ${user.email}`,
+        `
+        <div style="font-family: sans-serif; max-width: 600px; border: 1px solid #e2e8f0; border-radius: 16px; padding: 32px; background: #ffffff;">
+          <h2 style="color: #0f172a; margin-top: 0; font-size: 24px;">Bulk Data Export Request</h2>
+          <p style="color: #475569;">Recruiter ${user.email} is requesting a custom talent sheet export.</p>
+          <ul style="color: #1e293b; font-weight: bold;">
+            <li>XP Threshold: ${dataRequestForm.xpThreshold}+</li>
+            <li>Segment: ${dataRequestForm.segment}</li>
+            <li>Specialization: ${dataRequestForm.specialization}</li>
+          </ul>
+          <p style="color: #64748b; font-style: italic;">" ${dataRequestForm.rationale} "</p>
+          <div style="margin-top: 32px;">
+            <a href="${window.location.origin}/admin" style="background: #0ea5e9; color: white; padding: 14px 28px; border-radius: 12px; text-decoration: none; font-weight: bold; font-size: 14px; display: inline-block;">Review in Admin Panel</a>
+          </div>
+        </div>
+        `
+      );
+
+      alert('Your requirement has been logged. Our data team will contact you with the verified sheets shortly.');
+      setShowDataRequest(false);
+    } catch (err) { console.error(err); }
+    finally { setSubmittingRequest(false); }
   };
 
   return (
@@ -174,10 +217,16 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
             </div>
             <div className="flex gap-4">
                <button 
-                onClick={handleExportCSV}
-                className="px-6 py-2.5 rounded-2xl bg-white text-slate-900 text-[10px] font-black uppercase tracking-widest hover:scale-105 transition-all flex items-center gap-2 shadow-xl"
+                onClick={() => setShowDataRequest(true)}
+                className="px-6 py-2.5 rounded-2xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all flex items-center gap-2 shadow-xl shadow-blue-600/20"
                >
-                 <Download className="w-4 h-4" /> Export Intelligence
+                 <Download className="w-4 h-4" /> Request Bulk Data
+               </button>
+               <button 
+                onClick={handleExportCSV}
+                className="px-6 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-white text-[10px] font-black uppercase tracking-widest hover:bg-white/20 transition-all flex items-center gap-2"
+               >
+                 <Download className="w-4 h-4" /> Export Current View
                </button>
             </div>
           </div>
@@ -257,7 +306,107 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
         </div>
       </div>
 
-      {/* Results Grid */}
+      <AnimatePresence>
+        {showDataRequest && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowDataRequest(false)}
+              className="absolute inset-0 bg-black/80 backdrop-blur-md"
+            />
+            <motion.div 
+              initial={{ opacity: 0, y: 20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.95 }}
+              className="relative w-full max-w-2xl bg-[#0f172a] border border-white/10 rounded-[40px] p-10 overflow-hidden shadow-2xl"
+            >
+              <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/10 blur-[100px] pointer-events-none" />
+              
+              <button 
+                onClick={() => setShowDataRequest(false)}
+                className="absolute top-8 right-8 p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:text-white transition-all"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="space-y-8 relative z-10">
+                <div className="space-y-2">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-widest">
+                    <Shield className="w-3 h-3" /> Talent Acquisition Registry
+                  </div>
+                  <h3 className="text-3xl font-bold text-white tracking-tight">Request Custom Talent Sheet</h3>
+                  <p className="text-slate-400 text-sm">Specify your mandatory requirements. Our team will verify the technical credentials and share a redacted Google Sheet/CSV with your security governance team.</p>
+                </div>
+
+                <form onSubmit={handleBulkDataRequest} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Minimum Technical XP</label>
+                    <input 
+                      type="number"
+                      placeholder="e.g. 500"
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                      value={dataRequestForm.xpThreshold}
+                      onChange={(e) => setDataRequestForm(prev => ({ ...prev, xpThreshold: parseInt(e.target.value) || 0 }))}
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Talent Segment</label>
+                    <select 
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all appearance-none cursor-pointer"
+                      value={dataRequestForm.segment}
+                      onChange={(e) => setDataRequestForm(prev => ({ ...prev, segment: e.target.value }))}
+                    >
+                      <option value="All">All Categories</option>
+                      <option value="Interns">Fresh Graduates (Interns)</option>
+                      <option value="Junior">Junior Professionals (1-2 yrs)</option>
+                      <option value="Senior">Senior Specialists (3+ yrs)</option>
+                      <option value="Niche">Niche/Expert (Nodal Lead)</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-2 md:col-span-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Knowledge Domains / Specializations</label>
+                    <input 
+                      type="text"
+                      placeholder="e.g. AI/ML, Fullstack, Cloud Arch, Finance Analytics..."
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                      value={dataRequestForm.specialization}
+                      onChange={(e) => setDataRequestForm(prev => ({ ...prev, specialization: e.target.value }))}
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-2 md:col-span-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Hiring Context / Rationale</label>
+                    <textarea 
+                      placeholder="Describe the roles you are looking to fill..."
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all h-24 resize-none"
+                      value={dataRequestForm.rationale}
+                      onChange={(e) => setDataRequestForm(prev => ({ ...prev, rationale: e.target.value }))}
+                      required
+                    />
+                  </div>
+
+                  <div className="md:col-span-2 pt-4">
+                    <button 
+                      type="submit"
+                      disabled={submittingRequest}
+                      className="w-full py-5 rounded-[40px] bg-blue-600 text-white font-black uppercase tracking-widest hover:bg-blue-500 transition-all flex items-center justify-center gap-3 shadow-xl shadow-blue-600/30 disabled:opacity-50"
+                    >
+                      {submittingRequest ? <Cpu className="w-5 h-5 animate-spin" /> : <>Log Request with Governance <CheckCircle2 className="w-4 h-4 text-blue-200" /></>}
+                    </button>
+                    <p className="text-[10px] text-center text-slate-600 font-bold uppercase tracking-widest mt-4 italic">Response expected within 12-24 verification hours.</p>
+                  </div>
+                </form>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {loading ? (
           <div className="col-span-full py-20 text-center">
