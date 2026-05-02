@@ -164,7 +164,7 @@ export default function ResumeChecker({ user, isProfileComplete, onShowAuth, onS
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] pt-24 pb-20 px-6">
+    <div className="min-h-screen bg-[#020617] pt-40 pb-20 px-6">
       <div className="max-w-5xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12 space-y-4">

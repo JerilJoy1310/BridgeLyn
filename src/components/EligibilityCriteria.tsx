@@ -37,7 +37,7 @@ const EligibilityCriteria: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] pt-24 pb-16 px-6">
+    <div className="min-h-screen bg-[#020617] pt-40 pb-16 px-6">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <motion.div 

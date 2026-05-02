@@ -237,7 +237,7 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
 
   if (!type) {
     return (
-      <div className="min-h-screen pt-24 pb-12 px-6 bg-[#020617]">
+      <div className="min-h-screen pt-40 pb-12 px-6 bg-[#020617]">
         <div className="max-w-4xl mx-auto">
           <button 
             onClick={onBack}
@@ -276,7 +276,7 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
   }
 
   return (
-    <div className="min-h-screen pt-24 pb-12 px-6 bg-[#020617] relative">
+    <div className="min-h-screen pt-40 pb-12 px-6 bg-[#020617] relative">
       <button 
         onClick={onBack}
         className="fixed top-8 left-8 p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-red-500/20 hover:border-red-500/50 transition-all z-[100] group"

@@ -137,9 +137,9 @@ export default function SuperAdminPortal() {
   }
 
   return (
-    <div className="min-h-screen bg-[#020617] text-white">
+    <div className="min-h-screen bg-[#020617] text-white pt-9">
       {/* Sidebar / Navigation */}
-      <div className="fixed left-0 top-0 bottom-0 w-24 bg-black/40 border-r border-white/5 flex flex-col items-center py-10 z-50">
+      <div className="fixed left-0 top-9 bottom-0 w-24 bg-black/40 border-r border-white/5 flex flex-col items-center py-10 z-50">
         <div className="w-12 h-12 bg-blue-500/20 rounded-2xl flex items-center justify-center mb-12">
           <ShieldCheck className="w-6 h-6 text-blue-400" />
         </div>

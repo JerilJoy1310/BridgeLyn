@@ -200,7 +200,8 @@ async function startServer() {
     }
 
     try {
-      const { data, error } = await resend.emails.send({
+      // Notify Admin
+      await resend.emails.send({
         from: "BridgeLyn Admin <no-reply@bridgelyn.in>",
         to: [adminEmail],
         subject: `Authorization Request: ${recruiterName}`,
@@ -222,6 +223,23 @@ async function startServer() {
         `,
       });
 
+      // Confirm to Recruiter
+      const { data, error } = await resend.emails.send({
+        from: "BridgeLyn Team <no-reply@bridgelyn.in>",
+        to: [recruiterEmail],
+        subject: "Authorization Request Received - BridgeLyn",
+        html: `
+          <div style="font-family: sans-serif; padding: 20px; color: #1e293b;">
+            <h2 style="color: #4f46e5;">Hello ${recruiterName},</h2>
+            <p>We have received your request for authorization to access user data on the Bridgelyn platform.</p>
+            <p>Our administrators have been notified and will review your request shortly.</p>
+            <p>You will receive a notification once your access is approved.</p>
+            <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+            <p style="font-size: 12px; color: #64748b;">The Bridgelyn Team</p>
+          </div>
+        `,
+      });
+
       if (error) return res.status(400).json({ error });
       res.json({ data });
     } catch (err) {
@@ -236,6 +254,16 @@ async function startServer() {
       appType: "spa",
     });
     app.use(vite.middlewares);
+    
+    // Explicit fallback for dev
+    app.get("*", (req, res, next) => {
+      // Logic: if it's an API route or file, let Vite/Express handle it. 
+      // Otherwise, serve index.html for SPA routes.
+      if (req.path.startsWith('/api') || req.path.includes('.')) {
+        return next();
+      }
+      res.sendFile(path.join(process.cwd(), "index.html"));
+    });
   } else {
     const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));

@@ -303,7 +303,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] pt-24 pb-20 px-6">
+    <div className="min-h-screen bg-[#020617] pt-40 pb-20 px-6">
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-12">
           <div className="space-y-4">

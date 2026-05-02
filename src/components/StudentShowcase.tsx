@@ -153,7 +153,7 @@ export default function StudentShowcase({ userId, onBack, userRole }: StudentSho
   return (
     <div className="min-h-screen bg-[#020617] text-slate-200 font-sans pb-20">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 px-4 md:px-8 py-4 md:py-6">
+      <header className="sticky top-9 z-40 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 px-4 md:px-8 py-4 md:py-6">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-3 md:gap-6">
             <button onClick={onBack} className="p-2 md:p-3 hover:bg-white/5 rounded-xl md:rounded-2xl transition-all border border-white/5 group">

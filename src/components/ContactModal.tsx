@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { sendEmail, ADMIN_EMAIL } from '../services/emailService';
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -40,6 +41,42 @@ export default function ContactModal({ isOpen, onClose }: ContactModalProps) {
         status: 'unread',
         createdAt: serverTimestamp()
       });
+
+      // Send Email Notification to Admin
+      await sendEmail(
+        ADMIN_EMAIL,
+        `Bridgelyn: ${formData.subject || 'New Contact Request'}`,
+        `
+          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; color: #333;">
+            <h2 style="color: #2563eb;">New Contact Request</h2>
+            <p><strong>Name:</strong> ${formData.name}</p>
+            <p><strong>Email:</strong> ${formData.email}</p>
+            <p><strong>Subject:</strong> ${formData.subject || 'N/A'}</p>
+            <hr style="border: 0; border-top: 1px solid #eee;" />
+            <p><strong>Message:</strong></p>
+            <p style="white-space: pre-wrap;">${formData.message}</p>
+          </div>
+        `
+      );
+
+      // Send Confirmation Email to User
+      await sendEmail(
+        formData.email,
+        `Bridgelyn: We've received your inquiry`,
+        `
+          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px; color: #333;">
+            <h2 style="color: #2563eb;">Hello ${formData.name},</h2>
+            <p>Thank you for reaching out to the Bridgelyn team!</p>
+            <p>We've received your message and our team will get back to you shortly.</p>
+            <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 20px 0;">
+              <p style="margin: 0;"><strong>Original Inquiry:</strong></p>
+              <p style="margin-bottom: 0; font-style: italic;">"${formData.message.substring(0, 500)}${formData.message.length > 500 ? '...' : ''}"</p>
+            </div>
+            <p>Best regards,<br />The Bridgelyn Team</p>
+          </div>
+        `
+      );
+
       setSubmitted(true);
       setTimeout(() => {
         onClose();
