@@ -24,8 +24,8 @@ export default function SessionMonitor() {
 
   // Format date/time
   const dateStr = now.toLocaleDateString('en-US', { 
-    weekday: 'short', 
-    month: 'short', 
+    weekday: 'long', 
+    month: 'long', 
     day: 'numeric',
     year: 'numeric'
   });

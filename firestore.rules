@@ -177,6 +177,24 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Job Applications (Auto Apply)
+    match /job_applications/{applicationId} {
+      function isValidJobApplication(data) {
+        return data.uid is string &&
+               data.jobTitle is string &&
+               data.company is string &&
+               data.appliedAt is timestamp &&
+               data.status in ['pending', 'reviewed', 'shortlisted', 'rejected'];
+      }
+
+      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isEditor());
+      allow create: if isAuthenticated() && 
+                      isValidJobApplication(request.resource.data) &&
+                      request.resource.data.uid == request.auth.uid;
+      allow update: if isEditor() && isValidJobApplication(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
     // Chat history
     match /chats/{userId}/messages/{messageId} {
       function isValidMessage(data) {

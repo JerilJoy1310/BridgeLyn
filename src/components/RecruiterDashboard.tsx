@@ -42,8 +42,19 @@ interface StudentProfile {
   projects?: any[];
 }
 
+interface JobApplication {
+  id: string;
+  jobTitle: string;
+  userEmail: string;
+  uid: string;
+  company: string;
+  appliedAt: any;
+  status: string;
+}
+
 export default function RecruiterDashboard({ user, onViewShowcase, userRole }: { user: any, onViewShowcase?: (uid: string) => void, userRole?: string | null }) {
   const isCompany = userRole === 'company';
+  const [activeTab, setActiveTab] = useState<'talent' | 'applicants'>('talent');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDomain, setSelectedDomain] = useState('All');
   const [selectedSkill, setSelectedSkill] = useState('All');
@@ -82,6 +93,18 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
       ...doc.data()
     })) as StudentProfile[] || [];
   }, [profilesValue]);
+
+  // Fetch job applications
+  const [jobAppsValue, loadingJobApps] = useCollection(
+    collection(db, 'job_applications')
+  );
+
+  const jobApplications = useMemo<JobApplication[]>(() => {
+    return jobAppsValue?.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    } as JobApplication)) || [];
+  }, [jobAppsValue]);
 
   // Aggregate all unique skills for filter
   const allSkills = useMemo(() => {
@@ -257,6 +280,30 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
         </div>
       </div>
 
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-4 mb-4">
+        <button 
+          onClick={() => setActiveTab('talent')}
+          className={`px-6 py-2.5 rounded-2xl text-xs font-black uppercase tracking-widest transition-all ${
+            activeTab === 'talent' 
+              ? 'bg-blue-600 text-white shadow-xl shadow-blue-600/20' 
+              : 'bg-white/5 text-slate-500 hover:bg-white/10'
+          }`}
+        >
+          Talent Explorer
+        </button>
+        <button 
+          onClick={() => setActiveTab('applicants')}
+          className={`px-6 py-2.5 rounded-2xl text-xs font-black uppercase tracking-widest transition-all ${
+            activeTab === 'applicants' 
+              ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-600/20' 
+              : 'bg-white/5 text-slate-500 hover:bg-white/10'
+          }`}
+        >
+          Job Applicants
+        </button>
+      </div>
+
       {/* Control Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 md:gap-6">
         <div className="sm:col-span-2 relative group">
@@ -426,140 +473,237 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
           </div>
         )}
       </AnimatePresence>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {loading ? (
-          <div className="col-span-full py-20 text-center">
-            <Cpu className="w-12 h-12 text-blue-500 animate-spin mx-auto mb-4" />
-            <p className="text-slate-400 font-medium">Decrypting Talent Nodes...</p>
-          </div>
-        ) : filteredStudents.length === 0 ? (
-          <div className="col-span-full py-20 text-center border-2 border-dashed border-white/5 rounded-[40px]">
-            <Search className="w-12 h-12 text-slate-600 mx-auto mb-4" />
-            <p className="text-slate-500 font-medium italic">Calibration failed. Change your search parameters.</p>
-          </div>
-        ) : (
-          filteredStudents.map((student) => {
-            const hasAccess = approvedAccessIds.includes(student.id);
-            
-            return (
-              <motion.div 
-                key={student.id}
-                layout
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className={`group relative p-8 rounded-[40px] border transition-all ${
-                  hasAccess 
-                    ? 'bg-blue-600/5 border-blue-500/20' 
-                    : 'bg-white/5 border-white/10'
-                }`}
-              >
-                {!hasAccess && (
-                  <div className="absolute top-6 left-6 z-10">
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur-md border border-white/10 text-[8px] font-black text-slate-400 uppercase tracking-widest">
-                      <Lock className="w-3 h-3" /> Redacted identity
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex justify-between items-start mb-6">
-                  <div className={`w-20 h-20 rounded-[28px] overflow-hidden border-2 transition-colors ${
-                    hasAccess ? 'border-blue-500Shadow shadow-blue-500/20' : 'border-white/5'
-                  }`}>
-                    {hasAccess && student.photoURL ? (
-                      <img src={student.photoURL} alt="Scholar" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-slate-800 flex items-center justify-center text-slate-600">
-                        <Users className="w-8 h-8 opacity-40" />
+      <AnimatePresence mode="wait">
+        {activeTab === 'talent' ? (
+          <motion.div 
+            key="talent"
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 20 }}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+          >
+            {loading ? (
+              <div className="col-span-full py-20 text-center">
+                <Cpu className="w-12 h-12 text-blue-500 animate-spin mx-auto mb-4" />
+                <p className="text-slate-400 font-medium">Decrypting Talent Nodes...</p>
+              </div>
+            ) : filteredStudents.length === 0 ? (
+              <div className="col-span-full py-20 text-center border-2 border-dashed border-white/5 rounded-[40px]">
+                <Search className="w-12 h-12 text-slate-600 mx-auto mb-4" />
+                <h3 className="text-xl font-bold text-white uppercase tracking-tight">No Talent Signatures Detected</h3>
+                <p className="text-slate-500 max-w-xs mx-auto mt-2">Adjust your filters or refined search protocol.</p>
+              </div>
+            ) : (
+              filteredStudents.map((student) => {
+                const hasAccess = approvedAccessIds.includes(student.id);
+                
+                return (
+                  <motion.div 
+                    key={student.id}
+                    layout
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className={`group relative p-8 rounded-[40px] border transition-all ${
+                      hasAccess 
+                        ? 'bg-blue-600/5 border-blue-500/20' 
+                        : 'bg-white/5 border-white/10'
+                    }`}
+                  >
+                    {!hasAccess && (
+                      <div className="absolute top-6 left-6 z-10">
+                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/80 backdrop-blur-md border border-white/10 text-[8px] font-black text-slate-400 uppercase tracking-widest">
+                          <Lock className="w-3 h-3" /> Redacted identity
+                        </div>
                       </div>
                     )}
-                  </div>
-                  <button 
-                    onClick={() => toggleBookmark(student.id)}
-                    className={`p-3 rounded-2xl transition-all ${bookmarkedIds.includes(student.id) ? 'bg-amber-500 text-white' : 'bg-white/5 text-slate-500 hover:text-white'}`}
-                  >
-                    <Bookmark className={`w-5 h-5 ${bookmarkedIds.includes(student.id) ? 'fill-current' : ''}`} />
-                  </button>
-                </div>
 
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <h4 className={`text-xl font-bold transition-all ${
-                        hasAccess ? 'text-white' : 'text-slate-400 blur-[4px]'
+                    <div className="flex justify-between items-start mb-6">
+                      <div className={`w-20 h-20 rounded-[28px] overflow-hidden border-2 transition-colors ${
+                        hasAccess ? 'border-blue-500Shadow shadow-blue-500/20' : 'border-white/5'
                       }`}>
-                        {hasAccess ? student.name : 'HIDDEN IDENTITY'}
-                      </h4>
-                      {student.verified && <CheckCircle2 className="w-4 h-4 text-blue-500" />}
-                    </div>
-                    <p className="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em]">{student.designation || 'Scholar'}</p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-4 rounded-3xl bg-black/40 border border-white/5 space-y-1">
-                      <div className="text-[8px] font-black text-slate-600 uppercase tracking-widest">Verified XP</div>
-                      <div className="text-sm font-bold text-blue-400">{student.xp || 0}</div>
-                    </div>
-                    <div className="p-4 rounded-3xl bg-black/40 border border-white/5 space-y-1">
-                      <div className="text-[8px] font-black text-slate-600 uppercase tracking-widest">Domain Fit</div>
-                      <div className="text-sm font-bold text-emerald-400 truncate">{student.stream}</div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-3 text-xs text-slate-400">
-                      <GraduationCap className="w-4 h-4 text-indigo-500" />
-                      <span className={`truncate ${!hasAccess && 'blur-[3px]'}`}>
-                        {hasAccess ? student.collegeName : 'University Redacted'}
-                      </span>
-                    </div>
-                    
-                    <div className="flex flex-wrap gap-1.5 pt-2">
-                      {student.skills?.slice(0, 3).map(skill => (
-                        <span key={skill} className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-[8px] font-bold text-slate-500 uppercase tracking-wider">
-                          {skill}
-                        </span>
-                      ))}
-                      {student.skills && student.skills.length > 3 && (
-                        <span className="text-[8px] text-slate-600 font-bold">+{student.skills.length - 3}</span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="pt-4 flex gap-3">
-                    {hasAccess ? (
-                      <>
-                        <button 
-                          onClick={() => onViewShowcase?.(student.id)}
-                          className="flex-1 py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center justify-center gap-2"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" /> Dossier
-                        </button>
-                        <button className="flex-1 py-3.5 rounded-2xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20">
-                          Shortlist
-                        </button>
-                      </>
-                    ) : (
-                      <button 
-                        onClick={() => handleRequestAccess(student.id)}
-                        disabled={requestingAccessId === student.id}
-                        className="w-full py-4 rounded-2xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 transition-all flex items-center justify-center gap-2 shadow-xl shadow-indigo-600/20 disabled:opacity-50"
-                      >
-                        {requestingAccessId === student.id ? (
-                          <Cpu className="w-4 h-4 animate-spin" />
+                        {hasAccess && student.photoURL ? (
+                          <img src={student.photoURL} alt="Scholar" className="w-full h-full object-cover" />
                         ) : (
-                          <>
-                            <Lock className="w-3.5 h-3.5" /> Request Decryption Access
-                          </>
+                          <div className="w-full h-full bg-slate-800 flex items-center justify-center text-slate-600">
+                            <Users className="w-8 h-8 opacity-40" />
+                          </div>
                         )}
+                      </div>
+                      <button 
+                        onClick={() => toggleBookmark(student.id)}
+                        className={`p-3 rounded-2xl transition-all ${bookmarkedIds.includes(student.id) ? 'bg-amber-500 text-white' : 'bg-white/5 text-slate-500 hover:text-white'}`}
+                      >
+                        <Bookmark className={`w-5 h-5 ${bookmarkedIds.includes(student.id) ? 'fill-current' : ''}`} />
                       </button>
-                    )}
-                  </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className={`text-xl font-bold transition-all ${
+                            hasAccess ? 'text-white' : 'text-slate-400 blur-[4px]'
+                          }`}>
+                            {hasAccess ? student.name : 'HIDDEN IDENTITY'}
+                          </h4>
+                          {student.verified && <CheckCircle2 className="w-4 h-4 text-blue-500" />}
+                        </div>
+                        <p className="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em]">{student.designation || 'Scholar'}</p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="p-4 rounded-3xl bg-black/40 border border-white/5 space-y-1">
+                          <div className="text-[8px] font-black text-slate-600 uppercase tracking-widest">Verified XP</div>
+                          <div className="text-sm font-bold text-blue-400">{student.xp || 0}</div>
+                        </div>
+                        <div className="p-4 rounded-3xl bg-black/40 border border-white/5 space-y-1">
+                          <div className="text-[8px] font-black text-slate-600 uppercase tracking-widest">Domain Fit</div>
+                          <div className="text-sm font-bold text-emerald-400 truncate">{student.stream}</div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3 text-xs text-slate-400">
+                          <GraduationCap className="w-4 h-4 text-indigo-500" />
+                          <span className={`truncate ${!hasAccess && 'blur-[3px]'}`}>
+                            {hasAccess ? student.collegeName : 'University Redacted'}
+                          </span>
+                        </div>
+                        
+                        <div className="flex flex-wrap gap-1.5 pt-2">
+                          {student.skills?.slice(0, 3).map(skill => (
+                            <span key={skill} className="px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-[8px] font-bold text-slate-500 uppercase tracking-wider">
+                              {skill}
+                            </span>
+                          ))}
+                          {student.skills && student.skills.length > 3 && (
+                            <span className="text-[8px] text-slate-600 font-bold">+{student.skills.length - 3}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pt-4 flex gap-3">
+                        {hasAccess ? (
+                          <>
+                            <button 
+                              onClick={() => onViewShowcase?.(student.id)}
+                              className="flex-1 py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center justify-center gap-2"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" /> Dossier
+                            </button>
+                            <button className="flex-1 py-3.5 rounded-2xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20">
+                              Shortlist
+                            </button>
+                          </>
+                        ) : (
+                          <button 
+                            onClick={() => handleRequestAccess(student.id)}
+                            disabled={requestingAccessId === student.id}
+                            className="w-full py-4 rounded-2xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 transition-all flex items-center justify-center gap-2 shadow-xl shadow-indigo-600/20 disabled:opacity-50"
+                          >
+                            {requestingAccessId === student.id ? (
+                              <Cpu className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <>
+                                <Lock className="w-3.5 h-3.5" /> Request Decryption Access
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })
+            )}
+          </motion.div>
+        ) : (
+          <motion.div 
+            key="applicants"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
+            {loadingJobApps ? (
+              <div className="flex flex-col items-center justify-center py-20">
+                <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4" />
+                <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Scanning Applicant Nodes...</p>
+              </div>
+            ) : (
+              <div className="bg-white/5 rounded-[40px] border border-white/10 overflow-hidden backdrop-blur-xl">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="border-b border-white/10">
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Applicant</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Target Job</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Applied On</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Status</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {jobApplications.filter(app => 
+                        app.jobTitle?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                        app.userEmail?.toLowerCase().includes(searchTerm.toLowerCase())
+                      ).map((app: any) => (
+                        <tr key={app.id} className="hover:bg-white/5 transition-all group">
+                          <td className="px-8 py-6">
+                            <div className="flex items-center gap-4">
+                              <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-500 group-hover:text-blue-400 transition-colors">
+                                <Users className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <div className="text-sm font-bold text-white">{app.userEmail}</div>
+                                <div className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">ID: {app.uid?.slice(0, 8)}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-8 py-6">
+                            <div>
+                              <div className="text-sm font-bold text-white">{app.jobTitle}</div>
+                              <div className="text-[10px] text-indigo-500 font-bold uppercase tracking-widest">{app.company}</div>
+                            </div>
+                          </td>
+                          <td className="px-8 py-6">
+                            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                              {app.appliedAt?.toDate().toLocaleDateString() || 'Recently'}
+                            </div>
+                          </td>
+                          <td className="px-8 py-6">
+                            <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${
+                              app.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                              app.status === 'shortlisted' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                              'bg-slate-500/10 text-slate-500 border-slate-500/20'
+                            }`}>
+                              {app.status}
+                            </span>
+                          </td>
+                          <td className="px-8 py-6 text-right">
+                             <button 
+                                onClick={() => onViewShowcase?.(app.uid)}
+                                className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-white hover:bg-indigo-600 transition-all"
+                             >
+                               View Identity
+                             </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {jobApplications.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-8 py-20 text-center font-bold text-slate-500 uppercase tracking-widest text-xl opacity-20">
+                            No Applicant Signals Found
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
-              </motion.div>
-            );
-          })
+              </div>
+            )}
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
     </div>
   );
 }

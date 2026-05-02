@@ -20,6 +20,9 @@ import {
   Upload,
   X
 } from 'lucide-react';
+import { db } from '../firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { sendEmail } from '../services/emailService';
 import { getLiveJobFeeds } from '../lib/gemini';
 
 interface Job {
@@ -110,7 +113,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
 
     const cacheKey = `jobs_cache_${selectedLevel.id}_${selectedTime.id}_${searchQuery}`;
     const now = Date.now();
-    const CACHE_DURATION = 15 * 60 * 1000; // 15 minutes
+    const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
     if (!force) {
       const cached = localStorage.getItem(cacheKey);
@@ -179,7 +182,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
       fetchJobs();
     }, 300);
     return () => clearTimeout(timer);
-  }, [selectedLevel, selectedTime]);
+  }, [selectedLevel, selectedTime, searchQuery]);
 
   const handleAutoApply = async (jobTitle: string) => {
     if (!user) {
@@ -204,7 +207,40 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
     setApplyStep('matching');
     await new Promise(resolve => setTimeout(resolve, 1500));
     setApplyStep('applying');
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    
+    // Save application to Firestore
+    try {
+      const jobObject = jobs.find(j => j.title === jobTitle);
+      await addDoc(collection(db, 'job_applications'), {
+        uid: user.uid,
+        userEmail: user.email,
+        jobTitle,
+        company: jobObject?.company || 'Unknown',
+        appliedAt: serverTimestamp(),
+        status: 'pending'
+      });
+
+      // Notify Admin
+      await sendEmail(
+        'vuegenixtech@gmail.com',
+        `JOB AUTO-APPLY: ${user.email} -> ${jobTitle}`,
+        `
+          <div style="font-family: sans-serif; padding: 20px; color: #1e293b;">
+            <h1 style="color: #4f46e5;">New Auto-Apply Triggered</h1>
+            <p>User <strong>${user.email}</strong> has used the Auto-Apply feature.</p>
+            <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 20px 0;">
+              <p><strong>Job:</strong> ${jobTitle}</p>
+              <p><strong>Company:</strong> ${jobObject?.company || 'Unknown'}</p>
+              <p><strong>Location:</strong> ${jobObject?.location || 'Remote'}</p>
+            </div>
+            <p style="font-size: 12px; color: #64748b;">BridgeLyn Talent Intelligence Hub</p>
+          </div>
+        `
+      );
+    } catch (err) {
+      console.error("Failed to record application:", err);
+    }
+
     setApplyStep('success');
     await new Promise(resolve => setTimeout(resolve, 1000));
     setAppliedJobs(prev => new Set(prev).add(jobTitle));

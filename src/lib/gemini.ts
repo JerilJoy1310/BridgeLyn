@@ -377,9 +377,11 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
        RANDOMIZATION SEED: ${randomSeed}. 
        SHUFFLE RESULTS: Priority for different listings than typical search.`;
 
+  const randomToken = Math.random().toString(36).substring(7);
   const prompt = `${basePrompt}
   
   Current Date: ${currentDate}
+  Request Token: ${randomToken}
   
   CRITICAL: You MUST strictly source these jobs from the following platforms ONLY:
   - LinkedIn: https://www.linkedin.com/jobs/
@@ -388,11 +390,12 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
   - Naukri: https://www.naukri.com/
   
   STRICT ACCURACY REQUIREMENTS:
-  1. ONLY return jobs that were posted TODAY or in the LAST 24 HOURS. DO NOT return older jobs if possible.
-  2. Verify that the job posting is extremely recent. Use the current date (${currentDate}) as the reference for "TODAY".
-  3. Ensure that on each request, you look for DIFFERENT sets of jobs than typical results.
-  4. Double-check that the application link is a direct, functional link to the specific job posting on the source platform.
-  5. Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.
+  1. Priority for jobs posted TODAY or in the LAST 24 HOURS. 
+  2. If very recent jobs are scarce, include those posted within the LAST 7-30 DAYS.
+  3. Verify that the job posting is relatively recent. Use the current date (${currentDate}) as the reference.
+  4. VARIABILITY: Search specifically for DIFFERENT job segments on each request. Avoid the most "popular" results if possible to provide a fresh batch.
+  5. Double-check that the application link is a direct, functional link to the specific job posting on the source platform.
+  6. Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.
   Only return the JSON array. Do not include any other text.`;
 
   const fetchWithRetry = async (attempt: number): Promise<any> => {
@@ -404,28 +407,25 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
         config: {
           tools: [{ googleSearch: {} }],
           includeServerSideToolInvocations: true,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                company: { type: Type.STRING },
-                location: { type: Type.STRING },
-                experience: { type: Type.STRING },
-                description: { type: Type.STRING },
-                link: { type: Type.STRING }
-              },
-              required: ["title", "company", "location", "experience", "description", "link"]
-            }
-          }
+          temperature: 0.9,
+          // Controlled generation (JSON mode) is NOT supported with Search tool.
+          // We must rely on the prompt and manual parsing.
         } as any,
       });
 
       const text = response.text || "[]";
       console.log("Raw job feed response:", text);
-      return JSON.parse(text);
+      
+      // Clean up markdown blocks if present
+      const cleanedText = text.replace(/```json\n?|```/g, "").trim();
+      
+      try {
+        return JSON.parse(cleanedText);
+      } catch (parseErr) {
+        console.error("JSON Parse Error on search result:", parseErr);
+        // Attempt one more time without search if it fails, or return empty
+        return [];
+      }
     } catch (err: any) {
       console.error(`Job fetch error (Attempt ${attempt + 1}):`, err);
       if (attempt < retries && (err.message?.includes('429') || err.message?.includes('RESOURCE_EXHAUSTED'))) {
