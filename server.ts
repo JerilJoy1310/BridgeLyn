@@ -15,21 +15,49 @@ async function startServer() {
   app.use(express.json());
   app.use(cors());
 
-  const resend = new Resend(process.env.RESEND_API_KEY);
+  const resend = new Resend(process.env.VITE_Send_API || process.env.RESEND_API_KEY);
   const APP_URL = process.env.VITE_APP_URL || "http://localhost:3000";
+
+  // Generic API: Send Email (Proxied to keep API key safe and avoid CORS)
+  app.post("/api/send-email", async (req, res) => {
+    const { to, subject, html } = req.body;
+    
+    if (!process.env.VITE_Send_API && !process.env.RESEND_API_KEY) {
+      console.error("[Backend] RESEND API KEY missing.");
+      return res.status(500).json({ error: "Email configuration missing on server" });
+    }
+
+    try {
+      const { data, error } = await resend.emails.send({
+        from: "BridgeLyn Team <no-reply@bridgelyn.in>",
+        to: Array.isArray(to) ? to : [to],
+        subject: subject,
+        html: html,
+      });
+
+      if (error) {
+        console.error("[Backend] Resend Error:", error);
+        return res.status(400).json({ error });
+      }
+      res.json({ data });
+    } catch (err) {
+      console.error("[Backend] Internal Server Error:", err);
+      res.status(500).json({ error: String(err) });
+    }
+  });
 
   // API: Send Conference Registration Email
   app.post("/api/notify-conference", async (req, res) => {
     const { email, userName, conferenceName, date } = req.body;
     
-    if (!process.env.RESEND_API_KEY) {
+    if (!process.env.VITE_Send_API && !process.env.RESEND_API_KEY) {
       console.warn("RESEND_API_KEY not found. Skipping email.");
       return res.status(200).json({ status: "skipped", reason: "no_api_key" });
     }
 
     try {
       const { data, error } = await resend.emails.send({
-        from: "Bridgelyn <notifications@resend.dev>",
+        from: "BridgeLyn Team <no-reply@bridgelyn.in>",
         to: [email],
         subject: `Registration Confirmed: ${conferenceName}`,
         html: `
@@ -59,14 +87,14 @@ async function startServer() {
     const { recruiterEmail, recruiterId, recruiterName } = req.body;
     const adminEmail = "vuegenixtech@gmail.com";
 
-    if (!process.env.RESEND_API_KEY) {
+    if (!process.env.VITE_Send_API && !process.env.RESEND_API_KEY) {
       console.warn("RESEND_API_KEY not found. Sending to console.");
       return res.json({ status: "simulated", authUrl: `${APP_URL}/dashboard?authorize=${recruiterId}` });
     }
 
     try {
       const { data, error } = await resend.emails.send({
-        from: "Bridgelyn Admin <notifications@resend.dev>",
+        from: "BridgeLyn Admin <no-reply@bridgelyn.in>",
         to: [adminEmail],
         subject: `Authorization Request: ${recruiterName}`,
         html: `
@@ -82,7 +110,7 @@ async function startServer() {
                style="display: inline-block; background: #4f46e5; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">
               Authorize Link Here
             </a>
-            <p style="margin-top: 20px; font-size: 12px; color: #64748b;">Bridgelyn Supreme Authority Portal</p>
+            <p style="margin-top: 20px; font-size: 12px; color: #64748b;">BridgeLyn Supreme Authority Portal</p>
           </div>
         `,
       });
