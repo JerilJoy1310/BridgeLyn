@@ -5,23 +5,23 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { to, subject, body, html } = req.body;
-  const apiKey = process.env.RESEND_API_KEY;
+  const { to, subject, body, html, from } = req.body;
+  const apiKey = process.env.VITE_Send_API || process.env.RESEND_API_KEY;
 
   if (!apiKey) {
-    console.error("RESEND_API_KEY is missing in environment variables");
-    return res.status(500).json({ error: "RESEND_API_KEY is not configured. Please add it to your environment variables." });
+    console.error("VITE_Send_API is missing in environment variables");
+    return res.status(500).json({ error: "VITE_Send_API is not configured. Please add it to your environment variables." });
   }
 
   try {
     const resend = new Resend(apiKey);
     console.log(`Attempting to send email to: ${to || "default recipients"}`);
     const { data, error } = await resend.emails.send({
-      from: "Bridgelyn <onboarding@resend.dev>",
+      from: from || "BridgeLyn Team <no-reply@bridgelyn.in>",
       to: to || ["jeriljoyjoseph2000@gmail.com", "vuegenixtech@gmail.com"],
       subject: subject || "New Application Notification",
       text: body,
-      html: html || `<p>${body}</p>`,
+      html: html || (body ? `<p>${body}</p>` : undefined),
     });
 
     if (error) {
