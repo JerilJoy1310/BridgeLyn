@@ -39,6 +39,8 @@ import MentorOnboarding from './MentorOnboarding';
 import AdminPortal from './AdminPortal';
 import MyTasks from './MyTasks';
 import MyApplications from './MyApplications';
+import { ErrorBoundary } from './ErrorBoundary';
+import { Notification, NotificationType } from './Notification';
 
 export default function Dashboard({ onBack, userRole, onViewShowcase, user }: { 
   onBack: () => void, 
@@ -51,6 +53,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
   const isSpecialAdmin = user?.email === 'vuegenixtech@gmail.com';
   const [searchTerm, setSearchTerm] = useState('');
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
+  const [systemNotification, setSystemNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   React.useEffect(() => {
     // Check for authorization URL parameter
@@ -66,7 +69,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
       await updateDoc(doc(db, 'users', id), {
         isAuthorized: true
       });
-      alert("Recruiter access granted successfully.");
+      setSystemNotification({ message: 'Request submitted successfully', type: 'success' });
       setAuthorizingId(null);
       // Remove param from URL
       window.history.replaceState({}, document.title, window.location.pathname);
@@ -199,6 +202,15 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
 
   return (
     <div className="min-h-screen bg-black text-zinc-200 font-sans">
+      <AnimatePresence>
+        {systemNotification && (
+          <Notification 
+            message={systemNotification.message}
+            type={systemNotification.type}
+            onClose={() => setSystemNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       {/* Gamification Notifications */}
       <AnimatePresence>
         {notification && (
@@ -256,131 +268,131 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
         )}
       </AnimatePresence>
 
-      <header className="sticky top-0 z-30 bg-black/80 backdrop-blur-xl border-b border-white/5 px-4 md:px-8 py-4 md:py-6">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
+      <header className="sticky top-0 z-30 bg-black/80 backdrop-blur-xl border-b border-white/5 px-4 md:px-8 py-3 md:py-6">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div className="flex items-center gap-3 md:gap-6">
-            <button onClick={onBack} className="p-2 md:p-3 hover:bg-white/5 rounded-xl md:rounded-2xl transition-all border border-white/5 group">
+            <button onClick={onBack} className="p-2 md:p-3 hover:bg-white/5 rounded-xl md:rounded-2xl transition-all border border-white/5 group flex-shrink-0">
               <ArrowLeft className="w-5 h-5 md:w-6 md:h-6 text-slate-400 group-hover:text-white transition-colors" />
             </button>
             <div className="flex flex-col">
-              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white font-display">
+              <h1 className="text-xl md:text-3xl font-bold tracking-tight text-white font-display line-clamp-1">
                 {isAdmin ? 'Admin Dashboard' : 'My Dashboard'}
               </h1>
-              <div className="flex items-center gap-2 mt-1">
+              <div className="flex items-center gap-2 mt-0.5 md:mt-1">
                 <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-blue-500 animate-pulse" />
-                <span className="text-[10px] md:text-xs font-bold text-blue-400 uppercase tracking-widest">{userRole?.replace('_', ' ')} Mode</span>
+                <span className="text-[9px] md:text-xs font-bold text-blue-400 uppercase tracking-widest">{userRole?.replace('_', ' ')} Mode</span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="flex flex-wrap bg-white/5 p-1 rounded-xl border border-white/10 gap-1">
-              {isSpecialAdmin && (
+          <div className="flex items-center gap-3 w-full md:w-auto overflow-hidden">
+            <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 gap-1 overflow-x-auto scrollbar-hide scroll-smooth flex-1 md:flex-initial">
+              <div className="flex gap-1 min-w-max px-2">
+                {isSpecialAdmin && (
+                  <button 
+                    onClick={() => setActiveTab('admin_portal')}
+                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'admin_portal' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    <Shield className="w-3 h-3 inline mr-1" /> Portal
+                  </button>
+                )}
+                {userRole === 'mentor' && (
+                  <button 
+                    onClick={() => setActiveTab('mentor_dashboard')}
+                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'mentor_dashboard' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    <Briefcase className="w-3 h-3 inline mr-1" /> Dashboard
+                  </button>
+                )}
+                {(userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor' || userRole === 'mentor') && (
+                  <button 
+                    onClick={() => setActiveTab('applications')}
+                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'applications' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Applications
+                  </button>
+                )}
+                {(userRole === 'student' || userRole === 'mentor') && (
+                  <button 
+                    onClick={() => setActiveTab('tasks')}
+                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'tasks' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    <ListTodo className="w-3 h-3 inline mr-1" /> {userRole === 'student' ? 'Student Dash' : 'Tasks'}
+                  </button>
+                )}
+                {userRole === 'student' && (
+                  <button 
+                    onClick={() => setActiveTab('my_applications')}
+                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'my_applications' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    <FileText className="w-3 h-3 inline mr-1" /> My Apps
+                  </button>
+                )}
+                {isRecruiter && (
+                  <button 
+                    onClick={() => setActiveTab('recruiter_explorer')}
+                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'recruiter_explorer' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Intelligence Node
+                  </button>
+                )}
                 <button 
-                  onClick={() => setActiveTab('admin_portal')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'admin_portal' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  onClick={() => setActiveTab('profile')}
+                  className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'profile' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
-                  <Shield className="w-3 h-3 inline mr-1" /> Portal
+                  Profile
                 </button>
-              )}
-              {userRole === 'mentor' && (
                 <button 
-                  onClick={() => setActiveTab('mentor_dashboard')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_dashboard' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  onClick={() => setActiveTab('leaderboard')}
+                  className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'leaderboard' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
-                  <Briefcase className="w-3 h-3 inline mr-1" /> Dashboard
+                  Rankings
                 </button>
-              )}
-              {(userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor' || userRole === 'mentor') && (
-                <button 
-                  onClick={() => setActiveTab('applications')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'applications' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                >
-                  Applications
-                </button>
-              )}
-              {(userRole === 'student' || userRole === 'mentor') && (
-                <button 
-                  onClick={() => setActiveTab('tasks')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'tasks' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                >
-                  <ListTodo className="w-3 h-3 inline mr-1" /> {userRole === 'student' ? 'Student Dash' : 'Tasks'}
-                </button>
-              )}
-              {userRole === 'student' && (
-                <button 
-                  onClick={() => setActiveTab('my_applications')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'my_applications' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                >
-                  <FileText className="w-3 h-3 inline mr-1" /> My Apps
-                </button>
-              )}
-              {isRecruiter && (
-                <button 
-                  onClick={() => setActiveTab('recruiter_explorer')}
-                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'recruiter_explorer' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                >
-                  Intelligence Node
-                </button>
-              )}
-              <button 
-                onClick={() => setActiveTab('profile')}
-                className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'profile' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-              >
-                Profile
-              </button>
-              <button 
-                onClick={() => setActiveTab('leaderboard')}
-                className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'leaderboard' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-              >
-                Rankings
-              </button>
-              {userRole === 'mentor' && (
-                <>
+                {userRole === 'mentor' && (
                   <button 
                     onClick={() => setActiveTab('mentor_apply')}
-                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_apply' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'mentor_apply' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
                     Onboarding
                   </button>
-                </>
-              )}
-              {userRole === 'student' && (
-                <>
-                  <button 
-                    onClick={() => setActiveTab('projects')}
-                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'projects' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  >
-                    Initiatives
-                  </button>
-                  <button 
-                    onClick={() => setActiveTab('mentor_matching')}
-                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_matching' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  >
-                    Mentor Sync
-                  </button>
-                  <button 
-                    onClick={() => setActiveTab('events')}
-                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'events' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  >
-                    Conference
-                  </button>
-                  <button 
-                    onClick={() => setActiveTab('escalate')}
-                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'escalate' ? 'bg-red-600 text-white shadow-lg shadow-red-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  >
-                    <ShieldAlert className="w-3 h-3 inline mr-1" /> Escalation Matrix
-                  </button>
-                </>
-              )}
+                )}
+                {userRole === 'student' && (
+                  <>
+                    <button 
+                      onClick={() => setActiveTab('projects')}
+                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'projects' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    >
+                      Initiatives
+                    </button>
+                    <button 
+                      onClick={() => setActiveTab('mentor_matching')}
+                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'mentor_matching' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    >
+                      Mentor Sync
+                    </button>
+                    <button 
+                      onClick={() => setActiveTab('events')}
+                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'events' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    >
+                      Conference
+                    </button>
+                    <button 
+                      onClick={() => setActiveTab('escalate')}
+                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'escalate' ? 'bg-red-600 text-white shadow-lg shadow-red-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    >
+                      <ShieldAlert className="w-3 h-3 inline mr-1" /> Matrix
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
-            <div className="relative hidden sm:block">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 md:w-5 md:h-5 text-zinc-500" />
+            <div className="relative hidden lg:block">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
               <input 
                 type="text" 
-                placeholder="Search applications..."
-                className="pl-10 md:pl-12 pr-4 md:pr-6 py-2 md:py-3 bg-white/5 border border-white/10 rounded-xl md:rounded-2xl text-xs md:text-sm focus:ring-2 focus:ring-blue-600 outline-none w-48 md:w-80 transition-all text-white placeholder:text-zinc-600"
+                placeholder="Search..."
+                className="pl-10 pr-4 py-2 bg-white/5 border border-white/10 rounded-xl text-xs focus:ring-2 focus:ring-blue-600 outline-none w-48 transition-all text-white placeholder:text-zinc-600"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -516,13 +528,17 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
             transition={{ duration: 0.3 }}
           >
             {activeTab === 'profile' ? (
-              <ProfileForm 
-                user={user} 
-                onClose={() => setActiveTab(isRecruiter ? 'recruiter_explorer' : userRole === 'mentor' ? 'mentor_dashboard' : isSpecialAdmin ? 'admin_portal' : 'tasks')} 
-                userRole={userRole} 
-              />
+              <ErrorBoundary>
+                <ProfileForm 
+                  user={user} 
+                  onClose={() => setActiveTab(isRecruiter ? 'recruiter_explorer' : userRole === 'mentor' ? 'mentor_dashboard' : isSpecialAdmin ? 'admin_portal' : 'tasks')} 
+                  userRole={userRole} 
+                />
+              </ErrorBoundary>
             ) : activeTab === 'leaderboard' ? (
-              <Leaderboard />
+              <ErrorBoundary>
+                <Leaderboard />
+              </ErrorBoundary>
             ) : activeTab === 'recruiter_explorer' ? (
               <RecruiterDashboard user={user} onViewShowcase={onViewShowcase} userRole={userRole} />
             ) : activeTab === 'mentor_dashboard' ? (

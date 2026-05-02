@@ -15,10 +15,12 @@ import {
   Globe,
   ExternalLink,
   ShieldCheck,
-  Video
+  Video,
+  X
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { Notification, NotificationType } from './Notification';
 
 interface MentorMatch {
   id: string;
@@ -42,18 +44,27 @@ export default function MentorMatching() {
   const [matches, setMatches] = useState<MentorMatch[]>([]);
   const [studentProfile, setStudentProfile] = useState<any>(null);
   const [studentShowcase, setStudentShowcase] = useState<any>(null);
+  const [selectedMentor, setSelectedMentor] = useState<MentorMatch | null>(null);
+  const [requestMessage, setRequestMessage] = useState('');
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
-  const handleRequestConnection = async (mentor: MentorMatch) => {
-    if (!auth.currentUser) return;
-    setConnectingId(mentor.id);
+  const handleCloseModal = () => {
+    setSelectedMentor(null);
+    setRequestMessage('');
+  };
+
+  const handleRequestConnection = async () => {
+    if (!auth.currentUser || !selectedMentor) return;
+    setConnectingId(selectedMentor.id);
     
     try {
       // 1. Log in Firestore
       await addDoc(collection(db, 'connection_requests'), {
         studentId: auth.currentUser.uid,
         studentEmail: auth.currentUser.email,
-        mentorId: mentor.id,
-        mentorName: mentor.name,
+        mentorId: selectedMentor.id,
+        mentorName: selectedMentor.name,
+        message: requestMessage,
         status: 'pending',
         requestedAt: serverTimestamp()
       });
@@ -62,22 +73,44 @@ export default function MentorMatching() {
       const { sendEmail } = await import('../services/emailService');
       await sendEmail(
         'vuegenixtech@gmail.com',
-        `NEW CONNECTION REQUEST: Student interested in ${mentor.name}`,
+        `MENTOR SYNC REQUEST: Connection invited for ${selectedMentor.name}`,
         `
-          <div style="font-family: sans-serif; padding: 20px; border: 2px solid #3b82f6; border-radius: 20px;">
-            <h2 style="color: #3b82f6;">BridgeLyn Connectivity Bridge</h2>
-            <p><strong>Student:</strong> ${auth.currentUser.email}</p>
-            <p><strong>Interested in Mentor:</strong> ${mentor.name} (${mentor.company})</p>
-            <div style="margin: 20px 0; padding: 15px; background: #f8fafc; border-radius: 10px; border-left: 5px solid #3b82f6;">
-              The student has requested a sync with this mentor based on a ${mentor.matchScore}% AI match score.
+          <div style="font-family: 'Inter', sans-serif; padding: 40px; background-color: #020617; color: #f8fafc; border-radius: 32px; max-width: 600px; margin: 0 auto;">
+            <div style="text-align: center; margin-bottom: 30px;">
+              <h1 style="color: #3b82f6; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.025em;">BridgeLyn <span style="color: #60a5fa;">Sync Registry</span></h1>
+              <p style="color: #94a3b8; font-size: 14px; margin-top: 8px;">Automated Connectivity Protocol</p>
             </div>
-            <p style="font-size: 12px; color: #64748b;">This request has been logged in the central intelligence matrix.</p>
+            
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(59,130,246,0.2); padding: 30px; border-radius: 24px; margin-bottom: 24px;">
+              <p style="margin: 0 0 10px 0; color: #94a3b8; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;">Request Origin</p>
+              <p style="margin: 0; font-size: 18px; font-weight: 600;">${auth.currentUser.email}</p>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 30px; border-radius: 24px; margin-bottom: 24px;">
+              <p style="margin: 0 0 10px 0; color: #94a3b8; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;">Target Mentor</p>
+              <p style="margin: 0; font-size: 18px; font-weight: 600;">${selectedMentor.name}</p>
+              <p style="margin: 4px 0 0 0; color: #60a5fa; font-size: 14px;">${selectedMentor.designation} at ${selectedMentor.company}</p>
+              <div style="margin-top: 10px; background: rgba(59,130,246,0.1); padding: 4px 12px; border-radius: 12px; display: inline-block; font-size: 12px; color: #3b82f6; font-weight: 700;">
+                ${selectedMentor.matchScore}% Match Accuracy
+              </div>
+            </div>
+
+            <div style="background: #3b82f6; padding: 30px; border-radius: 24px;">
+              <p style="margin: 0 0 10px 0; color: rgba(255,255,255,0.7); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;">Invitation Note</p>
+              <p style="margin: 0; font-size: 16px; line-height: 1.6; font-style: italic; color: #ffffff;">"${requestMessage || 'No personal note provided.'}"</p>
+            </div>
+
+            <p style="text-align: center; color: #475569; font-size: 11px; margin-top: 40px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">
+              Logged in Connectivity Bridge • AI Studio Build
+            </p>
           </div>
         `
       );
 
-      alert(`Connection request sent to Bridgelyn Head Mentors for ${mentor.name}!`);
+      setNotification({ message: 'Sync request dispatched to Bridgelyn Intelligence', type: 'success' });
+      handleCloseModal();
     } catch (err) {
+      setNotification({ message: 'Transmission failure: Request in queue', type: 'error' });
       handleFirestoreError(err, OperationType.WRITE, 'connection_requests');
     } finally {
       setConnectingId(null);
@@ -248,109 +281,165 @@ export default function MentorMatching() {
 
   return (
     <div className="space-y-12 pb-20">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div className="space-y-4">
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
+      {/* Connection Request Modal */}
+      <AnimatePresence>
+        {selectedMentor && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 bg-[#020617]/90 backdrop-blur-md">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="bg-slate-900 border border-white/10 rounded-[32px] md:rounded-[48px] w-full max-w-lg overflow-hidden flex flex-col shadow-2xl"
+            >
+              <div className="p-6 md:p-10 border-b border-white/5 flex justify-between items-center bg-white/5">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-blue-600/20 flex items-center justify-center">
+                    <MessageSquare className="w-5 h-5 md:w-7 md:h-7 text-blue-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg md:text-xl font-bold text-white tracking-tight">Sync Initiative</h3>
+                    <p className="text-[8px] md:text-[10px] text-slate-500 font-bold uppercase tracking-widest line-clamp-1 italic">{selectedMentor.name}</p>
+                  </div>
+                </div>
+                <button onClick={handleCloseModal} className="p-2 md:p-3 hover:bg-white/10 rounded-xl">
+                  <X className="w-5 h-5 md:w-6 md:h-6 text-slate-500" />
+                </button>
+              </div>
+
+              <div className="p-6 md:p-10 space-y-6">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between px-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Personalize Invitation</label>
+                    <span className="text-[9px] font-bold text-blue-500/50 uppercase tracking-widest italic">Optional but recommended</span>
+                  </div>
+                  <textarea 
+                    value={requestMessage}
+                    onChange={(e) => setRequestMessage(e.target.value)}
+                    className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium h-32 md:h-40 resize-none italic transition-all"
+                    placeholder="Briefly explain your interest in connecting with this mentor..."
+                  />
+                </div>
+
+                <button 
+                  onClick={handleRequestConnection}
+                  disabled={connectingId === selectedMentor.id}
+                  className="w-full py-4 md:py-5 rounded-[2rem] bg-blue-600 text-white font-black uppercase tracking-[0.2em] md:tracking-[0.3em] text-[10px] hover:bg-blue-500 transition-all shadow-xl flex items-center justify-center gap-3 disabled:opacity-50"
+                >
+                  {connectingId === selectedMentor.id ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <>
+                      <Zap className="w-4 h-4 md:w-5 md:h-5" />
+                      Send Invitation
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 p-4 md:p-0">
+        <div className="space-y-3 md:space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-widest">
             <Zap className="w-3 h-3" /> AI-Powered Matching
           </div>
-          <h2 className="text-4xl md:text-5xl font-bold text-white font-display tracking-tight">Your Mentor <span className="text-blue-500">Syncs</span></h2>
-          <p className="text-slate-400 font-medium max-w-xl">We've scanned our network to find mentors who align with your skills, project goals, and shared interests.</p>
+          <h2 className="text-3xl md:text-5xl font-bold text-white font-display tracking-tight leading-tight">Your Mentor <span className="text-blue-500">Syncs</span></h2>
+          <p className="text-slate-400 font-medium max-w-xl text-sm md:text-base leading-relaxed">We've identified engineering leaders who align with your skills, project goals, and shared technical interests.</p>
         </div>
-        <div className="flex items-center gap-4 bg-white/5 p-4 rounded-[32px] border border-white/10">
-          <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black">
+        <div className="flex items-center gap-4 bg-white/5 p-4 rounded-3xl md:rounded-[32px] border border-white/10 w-fit">
+          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black">
             {matches.length}
           </div>
-          <div className="text-xs font-bold text-slate-500 uppercase tracking-widest">Potential Connections</div>
+          <div className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Potential Syncs</div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 px-4 md:px-0">
         {matches.map((mentor, index) => (
           <motion.div 
             key={mentor.id}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="group relative p-8 rounded-[48px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all shadow-2xl overflow-hidden"
+            className="group relative p-6 md:p-8 rounded-[32px] md:rounded-[48px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all shadow-2xl overflow-hidden"
           >
             {/* Match Score Badge */}
             <div className="absolute top-6 right-6 flex flex-col items-end">
-              <div className="text-3xl font-black text-blue-400 font-display">{mentor.matchScore}%</div>
-              <div className="text-[8px] font-black text-slate-500 uppercase tracking-widest">Match Sync</div>
+              <div className="text-xl md:text-3xl font-black text-blue-400 font-display">{mentor.matchScore}%</div>
+              <div className="text-[8px] font-black text-slate-500 uppercase tracking-widest">Sync</div>
             </div>
 
-            <div className="relative z-10 flex flex-col gap-8">
-              <div className="flex items-center gap-6">
-                <div className="w-20 h-20 rounded-[2rem] overflow-hidden border-4 border-blue-500/20 bg-slate-800 shadow-xl group-hover:scale-105 transition-transform duration-500">
+            <div className="relative z-10 flex flex-col gap-6 md:gap-8">
+              <div className="flex items-center gap-4 md:gap-6">
+                <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl md:rounded-[2rem] overflow-hidden border-2 md:border-4 border-blue-500/20 bg-slate-800 shadow-xl group-hover:scale-105 transition-transform duration-500 flex-shrink-0">
                   {mentor.photoURL ? (
                     <img src={mentor.photoURL} alt={mentor.name} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
-                      <Users className="w-10 h-10 text-slate-600" />
+                      <Users className="w-8 h-8 md:w-10 md:h-10 text-slate-600" />
                     </div>
                   )}
                 </div>
-                <div className="space-y-1">
-                  <h3 className="text-2xl font-bold text-white group-hover:text-blue-400 transition-colors">{mentor.name}</h3>
-                  <p className="text-slate-400 font-medium">{mentor.designation} <span className="text-blue-500/50 italic">at</span> {mentor.company}</p>
-                  {mentor.experience && (
-                    <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                      <Star className="w-3.5 h-3.5 text-blue-500" /> {mentor.experience} Exp
-                    </div>
-                  )}
+                <div className="space-y-1 min-w-0">
+                  <h3 className="text-xl md:text-2xl font-bold text-white group-hover:text-blue-400 transition-colors truncate">{mentor.name}</h3>
+                  <p className="text-slate-400 font-medium text-xs md:text-sm truncate">{mentor.designation} <span className="text-blue-500/50 italic shrink-0">at</span> {mentor.company}</p>
                 </div>
               </div>
 
-              <div className="space-y-4 bg-black/30 p-6 rounded-[32px] border border-white/5">
+              <div className="space-y-3 md:space-y-4 bg-black/30 p-4 md:p-6 rounded-2xl md:rounded-[32px] border border-white/5">
                 <h4 className="text-[10px] font-black text-blue-500 uppercase tracking-widest flex items-center gap-2">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Why you match:
+                  <ShieldCheck className="w-3.5 h-3.5" /> Intelligence Output:
                 </h4>
                 <ul className="space-y-2">
                   {mentor.matchReasons.map((reason, i) => (
-                    <li key={i} className="text-xs text-slate-300 flex items-start gap-3 leading-relaxed">
-                      <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
+                    <li key={i} className="text-[10px] md:text-xs text-slate-300 flex items-start gap-2 md:gap-3 leading-relaxed">
+                      <div className="w-1 h-1 md:w-1.5 md:h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
                       {reason}
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5 md:gap-2">
                 {mentor.expertise.slice(0, 3).map((exp, i) => (
-                  <span key={i} className="px-3 py-1.5 rounded-xl bg-blue-600/10 border border-blue-500/20 text-blue-400 text-[10px] font-bold uppercase tracking-wider">
+                  <span key={i} className="px-2 md:px-3 py-1 md:py-1.5 rounded-lg md:rounded-xl bg-blue-600/10 border border-blue-500/20 text-blue-400 text-[8px] md:text-[10px] font-bold uppercase tracking-wider">
                     {exp}
-                  </span>
-                ))}
-                {mentor.interests.slice(0, 2).map((int, i) => (
-                  <span key={i} className="px-3 py-1.5 rounded-xl bg-pink-500/10 border border-pink-500/20 text-pink-400 text-[10px] font-bold uppercase tracking-wider">
-                    {int}
                   </span>
                 ))}
               </div>
 
-              <div className="flex gap-3 pt-2">
-                {mentor.videoIntro && (
-                  <button 
-                    onClick={() => window.open(mentor.videoIntro, '_blank')}
-                    className="flex-1 h-14 rounded-2xl bg-indigo-600/10 border border-indigo-600/20 text-indigo-400 text-[10px] font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2"
-                  >
-                    <Video className="w-4 h-4" /> Watch Intro
-                  </button>
-                )}
-                <button className="flex-1 h-14 rounded-2xl bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center justify-center gap-3">
-                  <Globe className="w-4 h-4" /> View Showcase
-                </button>
-                <button 
-                  onClick={() => handleRequestConnection(mentor)}
-                  disabled={connectingId === mentor.id}
-                  className="flex-[2] h-14 rounded-2xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {connectingId === mentor.id ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <MessageSquare className="w-4 h-4" />
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <div className="flex gap-2 flex-1">
+                  {mentor.videoIntro && (
+                    <button 
+                      onClick={() => window.open(mentor.videoIntro, '_blank')}
+                      className="flex-1 h-12 md:h-14 rounded-xl md:rounded-2xl bg-indigo-600/10 border border-indigo-600/20 text-indigo-400 text-[9px] md:text-[10px] font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2"
+                    >
+                      <Video className="w-4 h-4" /> Intro
+                    </button>
                   )}
-                  {connectingId === mentor.id ? 'Processing...' : 'Request Connection'}
+                  <button className="flex-1 h-12 md:h-14 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white text-[9px] md:text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center justify-center gap-2">
+                    <Globe className="w-4 h-4 md:w-5 md:h-5" /> Showcase
+                  </button>
+                </div>
+                <button 
+                  onClick={() => setSelectedMentor(mentor)}
+                  disabled={connectingId === mentor.id}
+                  className="w-full sm:flex-[1.5] h-12 md:h-14 rounded-xl md:rounded-2xl bg-blue-600 text-white text-[9px] md:text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Connect Now
                 </button>
               </div>
             </div>

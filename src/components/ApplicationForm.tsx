@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { 
   User, 
   GraduationCap, 
@@ -12,12 +12,14 @@ import {
   ArrowLeft,
   Loader2,
   Target,
-  LogIn
+  LogIn,
+  AlertCircle
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType, signInWithGoogle } from '../firebase';
 import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 import { syncToSheets } from '../lib/sheets';
 import { useAuthState } from 'react-firebase-hooks/auth';
+import { Notification, NotificationType } from './Notification';
 
 interface ApplicationFormProps {
   onBack: () => void;
@@ -30,6 +32,7 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
   const [type, setType] = useState<ApplicationType | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -39,6 +42,20 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
     phone: '',
     whyBridgelyn: '',
   });
+  const [emailError, setEmailError] = useState('');
+
+  const validateEmail = (email: string) => {
+    const regex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!email) return '';
+    if (!regex.test(email)) return 'Invalid email format';
+    return '';
+  };
+
+  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setFormData({ ...formData, email: val });
+    setEmailError(validateEmail(val));
+  };
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -73,7 +90,7 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || emailError) return;
     
     setLoading(true);
     try {
@@ -88,8 +105,11 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
       // 1. Save to Firestore
       await addDoc(collection(db, 'applications'), applicationData);
 
+      // Show success notification
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
+
       // 2. Set submitted state immediately
-      setSubmitted(true);
+      setTimeout(() => setSubmitted(true), 1500);
 
       // 3. Background tasks
       syncToSheets({
@@ -133,8 +153,8 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
       }
 
     } catch (err) {
+      setNotification({ message: 'Request in queue', type: 'error' });
       handleFirestoreError(err, OperationType.WRITE, 'applications');
-      alert("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -273,6 +293,16 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
           <ArrowLeft className="w-5 h-5" /> Back to Selection
         </button>
 
+        <AnimatePresence>
+          {notification && (
+            <Notification 
+              message={notification.message}
+              type={notification.type}
+              onClose={() => setNotification(null)}
+            />
+          )}
+        </AnimatePresence>
+
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -314,15 +344,29 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-widest ml-1">Email Address</label>
                 <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
+                  <Mail className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 transition-colors ${emailError ? 'text-red-500' : formData.email && !emailError ? 'text-emerald-500' : 'text-slate-500'}`} />
                   <input 
                     type="email"
                     required
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full pl-12 pr-6 py-4 rounded-2xl bg-white/5 border border-white/10 focus:border-blue-500 outline-none transition-all text-white"
+                    onChange={handleEmailChange}
+                    className={`w-full pl-12 pr-6 py-4 rounded-2xl bg-white/5 border outline-none transition-all text-white ${
+                      emailError ? 'border-red-500 focus:ring-red-500/20' : 
+                      formData.email && !emailError ? 'border-emerald-500/50 focus:border-blue-500' : 
+                      'border-white/10 focus:border-blue-500'
+                    }`}
                     placeholder="john@example.com"
                   />
+                  {emailError && (
+                    <p className="absolute -bottom-6 left-1 text-[10px] font-bold uppercase tracking-widest text-red-500 flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" /> {emailError}
+                    </p>
+                  )}
+                  {!emailError && formData.email && (
+                    <p className="absolute -bottom-6 left-1 text-[10px] font-bold uppercase tracking-widest text-emerald-500 flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" /> Valid format
+                    </p>
+                  )}
                 </div>
               </div>
 

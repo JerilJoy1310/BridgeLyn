@@ -18,6 +18,7 @@ import {
 import { db, auth } from '../firebase';
 import { doc, getDoc, updateDoc, setDoc, serverTimestamp, collection, addDoc, query, where, onSnapshot } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
+import { Notification, NotificationType } from './Notification';
 
 interface BackgroundData {
   fatherName: string;
@@ -40,6 +41,7 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
   const [requestStatus, setRequestStatus] = useState<'none' | 'pending' | 'approved' | 'rejected'>('none');
   const [saving, setSaving] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   const isOwner = auth.currentUser?.uid === targetUserId;
 
@@ -94,13 +96,15 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
         ...data,
         updatedAt: serverTimestamp()
       });
-      alert("Personal background insights synchronized successfully.");
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
     } catch (err) {
       console.error(err);
+      setNotification({ message: 'Request in queue', type: 'error' });
     } finally {
       setSaving(false);
     }
   };
+转
 
   const requestAccess = async () => {
     if (!auth.currentUser) return;
@@ -190,6 +194,15 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
 
   return (
     <div className="p-12 rounded-[50px] bg-white/5 border border-white/10 backdrop-blur-3xl space-y-12">
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       <div className="flex items-center justify-between border-b border-white/5 pb-8">
         <div className="flex items-center gap-6">
           <div className="w-16 h-16 rounded-[24px] bg-indigo-500/10 flex items-center justify-center text-indigo-400">

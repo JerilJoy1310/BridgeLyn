@@ -40,7 +40,7 @@ export default function MyApplications() {
 
     // 1. Listen for Connection Requests
     const unsubConnections = onSnapshot(
-      query(collection(db, 'connection_requests'), where('senderId', '==', auth.currentUser.uid)),
+      query(collection(db, 'connection_requests'), where('studentId', '==', auth.currentUser.uid)),
       (snap) => {
         const conns = snap.docs.map(doc => ({
           id: doc.id,
@@ -48,7 +48,7 @@ export default function MyApplications() {
           title: 'Mentor Connection Request',
           targetName: doc.data().mentorName || 'Mentor',
           status: doc.data().status,
-          appliedAt: doc.data().createdAt,
+          appliedAt: doc.data().requestedAt,
           message: doc.data().message
         }));
         updateApps(conns, 'mentor_connection');

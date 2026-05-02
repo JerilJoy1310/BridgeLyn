@@ -22,8 +22,9 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import PrivateInsightModule from './PrivateInsightModule';
+import { Notification, NotificationType } from './Notification';
 
 interface ProfileData {
   name: string;
@@ -57,6 +58,7 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
   const [error, setError] = useState<string | null>(null);
   const [initialData, setInitialData] = useState<ProfileData | null>(null);
   const [celebrations, setCelebrations] = useState<{ id: number, amount: number, type: string }[]>([]);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
   const roleFromContext = userRole || 'student';
 
   const [formData, setFormData] = useState<ProfileData>({
@@ -88,8 +90,15 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           const data = docSnap.data() as ProfileData;
-          setFormData(data);
-          setInitialData(data);
+          const normalizedData = {
+            ...data,
+            interests: data.interests || [],
+            expertise: data.expertise || [],
+            communicationStyle: data.communicationStyle || [],
+            projectDomains: data.projectDomains || []
+          };
+          setFormData(normalizedData);
+          setInitialData(normalizedData);
         }
       } catch (err) {
         handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`);
@@ -165,10 +174,23 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
         updatedAt: serverTimestamp()
       }, { merge: true });
 
+      // 3. Sync gamification document for leaderboard
+      const gamificationRef = doc(db, 'gamification', user.uid);
+      const gamificationSnap = await getDoc(gamificationRef);
+      if (gamificationSnap.exists()) {
+        await updateDoc(gamificationRef, {
+          name: formData.name,
+          photoURL: formData.photoURL,
+          role: formData.role
+        });
+      }
+
       setSuccess(true);
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
       setError("Failed to save profile. Please try again.");
+      setNotification({ message: 'Request in queue', type: 'error' });
       handleFirestoreError(err, OperationType.WRITE, `profiles/${user.uid}`);
     } finally {
       setSaving(false);
@@ -185,9 +207,9 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
   }
 
   return (
-    <div className="max-w-4xl mx-auto relative px-4">
+    <div className="max-w-4xl mx-auto relative px-4 md:px-0">
       {/* Cartoon Celebration Overlay */}
-      <div className="fixed top-24 right-8 z-[200] pointer-events-none flex flex-col items-end gap-4">
+      <div className="fixed top-24 right-4 md:right-8 z-[200] pointer-events-none flex flex-col items-end gap-4 scale-75 md:scale-100 origin-top-right">
         <AnimatePresence>
           {celebrations.map((c) => (
             <motion.div
@@ -197,31 +219,31 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
               exit={{ opacity: 0, scale: 2, y: -200, rotate: 45 }}
               className="relative"
             >
-              <div className="bg-gradient-to-br from-yellow-400 via-orange-500 to-red-500 p-8 rounded-[3rem] shadow-[0_30px_60px_rgba(249,115,22,0.4)] border-[6px] border-white flex flex-col items-center justify-center gap-1 min-w-[200px] relative overflow-hidden">
+              <div className="bg-gradient-to-br from-yellow-400 via-orange-500 to-red-500 p-6 md:p-8 rounded-[2.5rem] md:rounded-[3rem] shadow-[0_30px_60px_rgba(249,115,22,0.4)] border-[4px] md:border-[6px] border-white flex flex-col items-center justify-center gap-1 min-w-[160px] md:min-w-[200px] relative overflow-hidden">
                 <motion.div 
                   animate={{ rotate: 360 }}
                   transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
                   className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10"
                 />
                 
-                <div className="absolute -top-6 -left-6 bg-white p-3 rounded-full shadow-2xl scale-125 border-4 border-yellow-100">
-                  <Star className="w-8 h-8 text-yellow-500 fill-current" />
+                <div className="absolute -top-4 -left-4 md:-top-6 md:-left-6 bg-white p-2 md:p-3 rounded-full shadow-2xl scale-110 md:scale-125 border-4 border-yellow-100">
+                  <Star className="w-6 h-6 md:w-8 md:h-8 text-yellow-500 fill-current" />
                 </div>
-                <div className="absolute -bottom-6 -right-6 bg-white p-3 rounded-full shadow-2xl scale-110 border-4 border-orange-100">
-                  <Sparkles className="w-8 h-8 text-orange-500" />
+                <div className="absolute -bottom-4 -right-4 md:-bottom-6 md:-right-6 bg-white p-2 md:p-3 rounded-full shadow-2xl scale-100 md:scale-110 border-4 border-orange-100">
+                  <Sparkles className="w-6 h-6 md:w-8 md:h-8 text-orange-500" />
                 </div>
                 
-                <h4 className="text-sm font-black text-white uppercase tracking-[0.2em] mb-1 drop-shadow-md">Gained Points!</h4>
-                <div className="text-7xl font-black text-white flex items-center gap-2 drop-shadow-[0_5px_15px_rgba(0,0,0,0.3)]">
+                <h4 className="text-[8px] md:text-sm font-black text-white uppercase tracking-[0.2em] mb-1 drop-shadow-md">Gained Points!</h4>
+                <div className="text-5xl md:text-7xl font-black text-white flex items-center gap-2 drop-shadow-[0_5px_15px_rgba(0,0,0,0.3)]">
                   <motion.span
                     animate={{ scale: [1, 1.2, 1] }}
                     transition={{ duration: 0.3 }}
                   >
                     +{c.amount}
                   </motion.span>
-                  <span className="text-xl font-black bg-white text-orange-600 px-3 py-1 rounded-2xl">XP</span>
+                  <span className="text-sm md:text-xl font-black bg-white text-orange-600 px-2 md:px-3 py-0.5 md:py-1 rounded-xl md:rounded-2xl">XP</span>
                 </div>
-                <p className="text-xs font-black text-white/90 uppercase tracking-widest mt-2 bg-black/20 px-4 py-1 rounded-full backdrop-blur-md">
+                <p className="text-[8px] md:text-xs font-black text-white/90 uppercase tracking-widest mt-2 bg-black/20 px-3 md:px-4 py-1 rounded-full backdrop-blur-md">
                   🚀 {c.type} Updated!
                 </p>
                 
@@ -233,30 +255,35 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
                   className="absolute inset-0 bg-white rounded-full -z-10"
                 />
               </div>
-              <div className="mt-4 flex items-center gap-3 bg-white px-6 py-2.5 rounded-[20px] shadow-xl border-2 border-orange-500 self-end mr-6">
-                <span className="text-2xl">🎉</span>
-                <span className="text-xs font-black text-orange-600 uppercase tracking-widest italic">Great Progress!</span>
-              </div>
             </motion.div>
           ))}
         </AnimatePresence>
       </div>
 
-      <div className="mb-10 flex items-start justify-between">
-        <div className="text-center md:text-left">
-          <h2 className="text-4xl md:text-5xl font-black text-white mb-3 font-display tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400">
+      <div className="mb-8 md:mb-10 flex flex-col md:flex-row md:items-start justify-between gap-6">
+        <AnimatePresence>
+          {notification && (
+            <Notification 
+              message={notification.message}
+              type={notification.type}
+              onClose={() => setNotification(null)}
+            />
+          )}
+        </AnimatePresence>
+        <div className="text-center md:text-left pt-12 md:pt-0">
+          <h2 className="text-3xl md:text-5xl font-black text-white mb-3 font-display tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400">
             Professional <span className="text-blue-500">Identity</span>
           </h2>
-          <p className="text-slate-400 font-medium max-w-xl">Every field you fill powers your ranking. Complete your profile to reach <span className="text-blue-400 font-bold">Elite Status</span>.</p>
+          <p className="text-slate-400 font-medium max-w-xl text-sm md:text-base px-4 md:px-0">Every field you fill powers your ranking. Complete your profile to reach <span className="text-blue-400 font-bold text-sm md:text-base">Elite Status</span>.</p>
         </div>
 
         {onClose && (
           <button 
             onClick={onClose}
-            className="fixed top-8 left-8 p-4 rounded-3xl bg-white/5 border border-white/10 text-slate-500 hover:text-white hover:bg-red-500/20 hover:border-red-500/50 transition-all group z-[100]"
+            className="fixed md:absolute top-4 left-4 md:-top-4 md:-left-16 p-3 md:p-4 rounded-2xl md:rounded-3xl bg-white/5 border border-white/10 text-slate-500 hover:text-white hover:bg-red-500/20 hover:border-red-500/50 transition-all group z-[100]"
             title="Close Profile"
           >
-            <X className="w-6 h-6 group-hover:rotate-90 transition-transform duration-300" />
+            <X className="w-5 h-5 md:w-6 md:h-6 group-hover:rotate-90 transition-transform duration-300" />
           </button>
         )}
       </div>
@@ -437,7 +464,7 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
                 <input 
                   type="text" 
                   name="interests"
-                  value={formData.interests.join(', ')}
+                  value={(formData.interests || []).join(', ')}
                   onChange={(e) => setFormData(prev => ({ ...prev, interests: e.target.value.split(',').map(s => s.trim()).filter(s => s !== '') }))}
                   onBlur={() => handleFieldBlur('interests' as any)}
                   className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-pink-500 outline-none transition-all"

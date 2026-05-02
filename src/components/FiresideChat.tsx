@@ -14,11 +14,13 @@ import {
   Send,
   Loader2,
   Download,
-  Scissors
+  Scissors,
+  AlertCircle
 } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType, signInWithGoogle } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { generateVideo } from '../lib/gemini';
+import { Notification, NotificationType } from './Notification';
 
 interface ChatSession {
   id: string;
@@ -87,6 +89,7 @@ export default function FiresideChat() {
   const [generatedClipUrl, setGeneratedClipUrl] = useState<string | null>(null);
   const [selectedSegment, setSelectedSegment] = useState<string>('Entire Chat');
   const [isLiked, setIsLiked] = useState<Record<string, boolean>>({});
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   const filteredSessions = SESSIONS.filter(s => 
     activeTab === 'all' ? true : s.status === activeTab
@@ -106,7 +109,7 @@ export default function FiresideChat() {
         sessionTitle: session.title,
         registeredAt: serverTimestamp()
       });
-      alert(`Successfully registered for: ${session.title}`);
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'fireside_registrations');
     } finally {
@@ -126,7 +129,7 @@ export default function FiresideChat() {
       setGeneratedClipUrl(videoUrl);
     } catch (error) {
       console.error("Failed to generate clip:", error);
-      alert("Failed to generate video clip. Please try again.");
+      setNotification({ message: 'Request in queue', type: 'error' });
     } finally {
       setIsGeneratingClip(false);
     }
@@ -139,7 +142,7 @@ export default function FiresideChat() {
       navigator.share({ title: 'Bridgelyn Fireside Chat', text, url });
     } else {
       navigator.clipboard.writeText(`${text} ${url}`);
-      alert("Link copied to clipboard!");
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
     }
   };
 
@@ -149,6 +152,15 @@ export default function FiresideChat() {
 
   return (
     <section id="fireside-chat" className="py-24 bg-[#020617] relative overflow-hidden">
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       {/* Background Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-orange-500/5 rounded-full blur-[120px] pointer-events-none" />
       
@@ -420,7 +432,7 @@ export default function FiresideChat() {
 
                   <div className="flex flex-col sm:flex-row gap-4">
                     <button 
-                      onClick={() => selectedSession.status === 'recorded' ? alert("Playing full session...") : handleRegister(selectedSession)}
+                      onClick={() => selectedSession.status === 'recorded' ? setNotification({ message: 'Request submitted successfully', type: 'success' }) : handleRegister(selectedSession)}
                       disabled={isRegistering}
                       className="flex-grow py-4 rounded-2xl bg-orange-500 text-white font-bold hover:bg-orange-600 transition-all shadow-lg shadow-orange-500/20 flex items-center justify-center gap-2 disabled:opacity-50"
                     >

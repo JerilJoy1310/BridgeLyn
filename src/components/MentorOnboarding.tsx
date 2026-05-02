@@ -208,11 +208,11 @@ export default function MentorOnboarding() {
                     type="text"
                     className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
                     placeholder="AI, Software Engineering, Product Design (comma separated)"
-                    value={formData.expertise.join(', ')}
+                    value={(formData.expertise || []).join(', ')}
                     onChange={(e) => setFormData(p => ({ ...p, expertise: e.target.value.split(',').map(s => s.trim()) }))}
                   />
                   <div className="flex flex-wrap gap-2">
-                    {formData.expertise.map((tag, i) => tag && (
+                    {(formData.expertise || []).map((tag, i) => tag && (
                       <span key={i} className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-[10px] font-bold uppercase border border-blue-500/20">{tag}</span>
                     ))}
                   </div>
@@ -251,7 +251,7 @@ export default function MentorOnboarding() {
                     type="text"
                     className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
                     placeholder="Chess, Hiking, Sci-Fi (comma separated)"
-                    value={formData.interests.join(', ')}
+                    value={(formData.interests || []).join(', ')}
                     onChange={(e) => setFormData(p => ({ ...p, interests: e.target.value.split(',').map(s => s.trim()) }))}
                   />
                 </div>

@@ -17,9 +17,11 @@ import {
   Loader2,
   Trophy,
   Star,
-  Camera
+  Camera,
+  AlertCircle
 } from 'lucide-react';
 import { auth } from '../firebase';
+import { Notification, NotificationType } from './Notification';
 
 interface Conference {
   id: string;
@@ -164,6 +166,7 @@ export default function Conferences() {
   });
   const [submittingProof, setSubmittingProof] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   const filtered = filter === 'all' ? MOCK_CONFERENCES : MOCK_CONFERENCES.filter(c => c.type === filter);
 
@@ -221,7 +224,7 @@ export default function Conferences() {
 
   const handleRegister = async (conf: Conference) => {
     if (!auth.currentUser) {
-      alert("Please login to register for conferences.");
+      setNotification({ message: 'Request in queue', type: 'error' });
       return;
     }
 
@@ -253,8 +256,10 @@ export default function Conferences() {
       }
 
       setSuccessId(conf.id);
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
       setTimeout(() => setSuccessId(null), 3000);
     } catch (err) {
+      setNotification({ message: 'Request in queue', type: 'error' });
       console.error("Email notification failed:", err);
     } finally {
       setRegistering(null);
@@ -386,6 +391,15 @@ export default function Conferences() {
 
   return (
     <section id="conferences" className="py-24 space-y-24 bg-slate-950 overflow-hidden">
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       {/* Submission Modal */}
       <AnimatePresence>
         {showSubmitModal && (

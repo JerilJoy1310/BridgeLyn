@@ -24,6 +24,7 @@ import { db } from '../firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import { sendEmail } from '../services/emailService';
+import { Notification, NotificationType } from './Notification';
 
 interface StudentProfile {
   id: string;
@@ -60,6 +61,7 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
     rationale: ''
   });
   const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   // Fetch approved access for this recruiter
   const [accessValue] = useCollection(
@@ -167,8 +169,11 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
         `
       );
       
-      alert('Access request dispatched to Security Governance.');
-    } catch (err) { console.error(err); }
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
+    } catch (err) { 
+      setNotification({ message: 'Request in queue', type: 'error' });
+      console.error(err); 
+    }
     finally { setRequestingAccessId(null); }
   };
 
@@ -204,50 +209,62 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
         `
       );
 
-      alert('Your requirement has been logged. Our data team will contact you with the verified sheets shortly.');
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
       setShowDataRequest(false);
-    } catch (err) { console.error(err); }
+    } catch (err) { 
+      setNotification({ message: 'Request in queue', type: 'error' });
+      console.error(err); 
+    }
     finally { setSubmittingRequest(false); }
   };
 
   return (
     <div className="space-y-10">
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       {/* Recruiter Header */}
-      <div className="relative p-12 rounded-[50px] bg-gradient-to-br from-slate-900 to-indigo-900 overflow-hidden shadow-2xl border border-white/5">
+      <div className="relative p-6 md:p-12 rounded-[32px] md:rounded-[50px] bg-gradient-to-br from-slate-900 to-indigo-900 overflow-hidden shadow-2xl border border-white/5">
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20" />
-        <div className="relative z-10 space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 text-white text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
+        <div className="relative z-10 space-y-4 md:space-y-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-white text-[8px] md:text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
               <Shield className="w-4 h-4 text-blue-300" /> High-Resolution Talent Feed
             </div>
-            <div className="flex gap-4">
+            <div className="flex flex-wrap gap-3">
                <button 
                 onClick={() => setShowDataRequest(true)}
-                className="px-6 py-2.5 rounded-2xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all flex items-center gap-2 shadow-xl shadow-blue-600/20"
+                className="px-4 md:px-6 py-2.5 rounded-2xl bg-blue-600 text-white text-[9px] md:text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all flex items-center gap-2 shadow-xl shadow-blue-600/20"
                >
-                 <Download className="w-4 h-4" /> Request Bulk Data
+                 <Download className="w-4 h-4 flex-shrink-0" /> Request Bulk Data
                </button>
                <button 
                 onClick={handleExportCSV}
-                className="px-6 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-white text-[10px] font-black uppercase tracking-widest hover:bg-white/20 transition-all flex items-center gap-2"
+                className="px-4 md:px-6 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-white text-[9px] md:text-[10px] font-black uppercase tracking-widest hover:bg-white/20 transition-all flex items-center gap-2"
                >
-                 <Download className="w-4 h-4" /> Export Current View
+                 <Download className="w-4 h-4 flex-shrink-0" /> Export CSV
                </button>
             </div>
           </div>
-          <h2 className="text-5xl font-bold text-white font-display tracking-tight">{isCompany ? 'Company' : 'Recruiter'} <span className="text-blue-400">Intelligence Node</span></h2>
-          <p className="text-slate-400 max-w-2xl font-medium">Student identities are masked by default. Request access to decrypt PII and view full verification logs.</p>
+          <h2 className="text-3xl md:text-5xl font-bold text-white font-display tracking-tight leading-tight">{isCompany ? 'Company' : 'Recruiter'} <span className="text-blue-400">Intelligence Node</span></h2>
+          <p className="text-slate-400 max-w-2xl font-medium text-xs md:text-base line-clamp-2 md:line-clamp-none">Student identities are masked by default. Request access to decrypt PII and view full verification logs.</p>
         </div>
       </div>
 
       {/* Control Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-6">
-        <div className="lg:col-span-2 relative group">
-          <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 md:gap-6">
+        <div className="sm:col-span-2 relative group">
+          <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-4 h-4 md:w-5 md:h-5 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
           <input 
             type="text" 
             placeholder="Identity scan..."
-            className="w-full pl-14 pr-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none focus:ring-4 focus:ring-blue-500/20 transition-all font-medium"
+            className="w-full pl-14 pr-6 py-4 md:py-5 bg-white/5 border border-white/10 rounded-[28px] md:rounded-[32px] text-white text-sm outline-none focus:ring-4 focus:ring-blue-500/20 transition-all font-medium"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -255,7 +272,7 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
         
         <div className="relative group">
           <select 
-            className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none appearance-none cursor-pointer font-medium"
+            className="w-full px-6 py-4 md:py-5 bg-white/5 border border-white/10 rounded-[28px] md:rounded-[32px] text-white text-sm outline-none appearance-none cursor-pointer font-medium"
             value={selectedDomain}
             onChange={(e) => setSelectedDomain(e.target.value)}
           >
@@ -269,7 +286,7 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
 
         <div className="relative group">
           <select 
-            className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none appearance-none cursor-pointer font-medium"
+            className="w-full px-6 py-4 md:py-5 bg-white/5 border border-white/10 rounded-[28px] md:rounded-[32px] text-white text-sm outline-none appearance-none cursor-pointer font-medium"
             value={selectedSkill}
             onChange={(e) => setSelectedSkill(e.target.value)}
           >
@@ -281,24 +298,21 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
 
         <div className="relative group">
           <select 
-            className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[32px] text-white text-sm outline-none appearance-none cursor-pointer font-medium"
+            className="w-full px-6 py-4 md:py-5 bg-white/5 border border-white/10 rounded-[28px] md:rounded-[32px] text-white text-sm outline-none appearance-none cursor-pointer font-medium"
             value={selectedLevel}
             onChange={(e) => setSelectedLevel(e.target.value)}
           >
             <option value="All">Experience</option>
-            <option value="Intern">Intern</option>
-            <option value="Junior">Junior</option>
-            <option value="Senior">Senior</option>
-            <option value="Lead">Lead</option>
+            {['Intern', 'Junior', 'Senior', 'Lead'].map(l => <option key={l} value={l}>{l}</option>)}
           </select>
           <ChevronDown className="absolute right-6 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
         </div>
 
-        <div className="flex items-center gap-4 px-8 py-5 bg-white/5 border border-white/10 rounded-[32px]">
-          <Star className="w-5 h-5 text-amber-500" />
+        <div className="flex items-center gap-4 px-6 md:px-8 py-4 md:py-5 bg-white/5 border border-white/10 rounded-[28px] md:rounded-[32px]">
+          <Star className="w-4 h-4 md:w-5 md:h-5 text-amber-500 flex-shrink-0" />
           <div className="flex-1">
-            <div className="flex justify-between text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">
-              <span>Threshold XP</span>
+            <div className="flex justify-between text-[8px] md:text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">
+              <span>Threshold</span>
               <span className="text-white">{minXP}+</span>
             </div>
             <input 
@@ -313,7 +327,7 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
 
       <AnimatePresence>
         {showDataRequest && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6">
             <motion.div 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -325,33 +339,33 @@ export default function RecruiterDashboard({ user, onViewShowcase, userRole }: {
               initial={{ opacity: 0, y: 20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 20, scale: 0.95 }}
-              className="relative w-full max-w-2xl bg-[#0f172a] border border-white/10 rounded-[40px] p-10 overflow-hidden shadow-2xl"
+              className="relative w-full max-w-2xl bg-[#0f172a] border border-white/10 rounded-[32px] md:rounded-[40px] p-6 md:p-10 overflow-hidden shadow-2xl max-h-[95vh] overflow-y-auto"
             >
               <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/10 blur-[100px] pointer-events-none" />
               
               <button 
                 onClick={() => setShowDataRequest(false)}
-                className="absolute top-8 right-8 p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:text-white transition-all"
+                className="absolute top-6 md:top-8 right-6 md:right-8 p-2 md:p-3 rounded-xl bg-white/5 border border-white/10 text-slate-500 hover:text-white transition-all z-20"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4 md:w-5 md:h-5" />
               </button>
 
-              <div className="space-y-8 relative z-10">
+              <div className="space-y-6 md:space-y-8 relative z-10 p-2">
                 <div className="space-y-2">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-widest">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[8px] md:text-[10px] font-black uppercase tracking-widest">
                     <Shield className="w-3 h-3" /> Talent Acquisition Registry
                   </div>
-                  <h3 className="text-3xl font-bold text-white tracking-tight">Request Custom Talent Sheet</h3>
-                  <p className="text-slate-400 text-sm">Specify your mandatory requirements. Our team will verify the technical credentials and share a redacted Google Sheet/CSV with your security governance team.</p>
+                  <h3 className="text-2xl md:text-3xl font-bold text-white tracking-tight">Request Custom Talent Sheet</h3>
+                  <p className="text-slate-400 text-xs md:text-sm leading-relaxed">Specify your requirements. Our team will verify credentials and share a redacted report with your security governance team.</p>
                 </div>
 
-                <form onSubmit={handleBulkDataRequest} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <form onSubmit={handleBulkDataRequest} className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Minimum Technical XP</label>
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Min Technical XP</label>
                     <input 
                       type="number"
                       placeholder="e.g. 500"
-                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
                       value={dataRequestForm.xpThreshold}
                       onChange={(e) => setDataRequestForm(prev => ({ ...prev, xpThreshold: parseInt(e.target.value) || 0 }))}
                       required

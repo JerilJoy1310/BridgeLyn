@@ -24,13 +24,15 @@ import {
   Image as ImageIcon,
   Users as CommunityIcon,
   CheckCircle2,
-  CreditCard
+  CreditCard,
+  AlertCircle
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType, storage } from '../firebase';
 import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getProjectFeedback } from '../lib/gemini';
 import EmbedPlayer from './EmbedPlayer';
+import { Notification, NotificationType } from './Notification';
 
 interface Metric {
   label: string;
@@ -548,8 +550,9 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
   saving: boolean
 }) {
   const [formData, setFormData] = useState<ShowcaseData>(initialData);
-  const [skillInput, setSkillInput] = useState(initialData.skills.join(', '));
+  const [skillInput, setSkillInput] = useState(initialData?.skills ? initialData.skills.join(', ') : '');
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   const addProject = () => {
     setFormData({
@@ -603,7 +606,7 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
       updateProject(index, 'image', downloadURL);
     } catch (err) {
       console.error("Upload error:", err);
-      alert("Failed to upload image. Please try again.");
+      setNotification({ message: 'Request in queue', type: 'error' });
     } finally {
       setUploadingIndex(null);
     }
@@ -623,6 +626,15 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
       onSubmit={handleSubmit}
       className="space-y-8 md:space-y-12 max-w-4xl mx-auto"
     >
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       <div className="bg-white/5 p-6 md:p-10 rounded-[32px] md:rounded-[40px] border border-white/10 space-y-6 md:space-y-8">
         <div className="space-y-2 md:space-y-3">
           <label className="text-xs md:text-sm font-bold text-slate-500 uppercase tracking-widest">Short Bio</label>

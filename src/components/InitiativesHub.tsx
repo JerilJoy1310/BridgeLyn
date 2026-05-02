@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, getDocs, addDoc, serverTimestamp, onSnapshot, orderBy, where } from 'firebase/firestore';
+import { Notification, NotificationType } from './Notification';
 
 const PROJECT_CATEGORIES = [
   { id: 'ai', title: 'Artificial Intelligence', icon: Brain, color: 'blue' },
@@ -65,6 +66,7 @@ export default function InitiativesHub() {
   const [applicationMessage, setApplicationMessage] = useState('');
   const [activeView, setActiveView] = useState<'frontier' | 'management'>('frontier');
   const [incomingApplications, setIncomingApplications] = useState<any[]>([]);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   const [newProject, setNewProject] = useState({
     title: '',
@@ -109,8 +111,9 @@ export default function InitiativesHub() {
         status,
         updatedAt: serverTimestamp()
       });
-      alert(`Application ${status}`);
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
     } catch (err) {
+      setNotification({ message: 'Request in queue', type: 'error' });
       handleFirestoreError(err, OperationType.UPDATE, `project_applications/${appId}`);
     }
   };
@@ -129,6 +132,7 @@ export default function InitiativesHub() {
         status: 'open',
         createdAt: serverTimestamp()
       });
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
       setShowCreateModal(false);
       setNewProject({
         title: '',
@@ -138,6 +142,7 @@ export default function InitiativesHub() {
         openRoles: []
       });
     } catch (err) {
+      setNotification({ message: 'Request in queue', type: 'error' });
       handleFirestoreError(err, OperationType.WRITE, 'collaborative_projects');
     } finally {
       setIsSubmitting(false);
@@ -162,10 +167,11 @@ export default function InitiativesHub() {
         appliedAt: serverTimestamp()
       });
       
-      alert(`Application sent for ${role.title}! The project owner will review it.`);
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
       setApplyingRoleId(null);
       setApplicationMessage('');
     } catch (err) {
+      setNotification({ message: 'Request in queue', type: 'error' });
       handleFirestoreError(err, OperationType.WRITE, 'project_applications');
     } finally {
       setIsSubmitting(false);
@@ -185,37 +191,46 @@ export default function InitiativesHub() {
 
   return (
     <div className="space-y-12">
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       {/* Create Modal */}
       <AnimatePresence>
         {showCreateModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-[#020617]/90 backdrop-blur-md">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 bg-[#020617]/90 backdrop-blur-md">
             <motion.div 
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="bg-slate-900 border border-white/10 rounded-[48px] w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl shadow-indigo-500/10"
+              className="bg-slate-900 border border-white/10 rounded-[32px] md:rounded-[48px] w-full max-w-2xl max-h-[95vh] overflow-hidden flex flex-col shadow-2xl shadow-indigo-500/10"
             >
-              <div className="p-10 border-b border-white/5 flex justify-between items-center bg-white/5">
+              <div className="p-6 md:p-10 border-b border-white/5 flex justify-between items-center bg-white/5">
                 <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 flex items-center justify-center">
-                    <Rocket className="w-7 h-7 text-indigo-400" />
+                  <div className="w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-indigo-600/20 flex items-center justify-center">
+                    <Rocket className="w-5 h-5 md:w-7 md:h-7 text-indigo-400" />
                   </div>
                   <div>
-                    <h3 className="text-2xl font-bold text-white tracking-tight">Propose Initiative</h3>
-                    <p className="text-xs text-slate-400 font-medium uppercase tracking-[0.2em]">Scale your vision with a team</p>
+                    <h3 className="text-lg md:text-2xl font-bold text-white tracking-tight">Propose Initiative</h3>
+                    <p className="text-[8px] md:text-xs text-slate-400 font-medium uppercase tracking-[0.2em] line-clamp-1">Scale your vision</p>
                   </div>
                 </div>
                 <button 
                   onClick={() => setShowCreateModal(false)}
-                  className="p-3 hover:bg-white/10 rounded-2xl transition-colors"
+                  className="p-2 md:p-3 hover:bg-white/10 rounded-xl transition-colors"
                 >
-                  <X className="w-6 h-6 text-slate-500" />
+                  <X className="w-5 h-5 md:w-6 md:h-6 text-slate-500" />
                 </button>
               </div>
 
-              <form onSubmit={handleCreateProject} className="p-10 overflow-y-auto custom-scrollbar flex-1 space-y-8">
+              <form onSubmit={handleCreateProject} className="p-6 md:p-10 overflow-y-auto custom-scrollbar flex-1 space-y-6 md:space-y-8">
                 <div className="space-y-6">
-                  <div className="grid grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                     <div className="space-y-2">
                       <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Initiative Title</label>
                       <input 
@@ -261,9 +276,9 @@ export default function InitiativesHub() {
                           ...p, 
                           openRoles: [...p.openRoles, { id: Math.random().toString(36).substr(2, 9), title: '', skills: [], description: '' }] 
                         }))}
-                        className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest hover:text-indigo-300"
+                        className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest hover:text-indigo-300 flex items-center gap-1"
                       >
-                        + Define New Role
+                        <Plus className="w-3 h-3" /> Define New Role
                       </button>
                     </div>
                     
@@ -280,7 +295,7 @@ export default function InitiativesHub() {
                                 roles[idx].title = e.target.value;
                                 setNewProject(p => ({ ...p, openRoles: roles }));
                               }}
-                              className="flex-1 px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-xs"
+                              className="flex-1 px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-xs font-bold"
                             />
                             <button 
                               type="button"
@@ -289,22 +304,34 @@ export default function InitiativesHub() {
                                 roles.splice(idx, 1);
                                 setNewProject(p => ({ ...p, openRoles: roles }));
                               }}
-                              className="p-2 text-slate-600 hover:text-rose-500"
+                              className="p-2 text-slate-600 hover:text-rose-500 transition-colors"
                             >
                               <X className="w-4 h-4" />
                             </button>
                           </div>
-                          <input 
-                            type="text" required
-                            placeholder="Required Skills (Comma separated)"
-                            value={role.skills.join(', ')}
-                            onChange={(e) => {
-                              const roles = [...newProject.openRoles];
-                              roles[idx].skills = e.target.value.split(',').map(s => s.trim());
-                              setNewProject(p => ({ ...p, openRoles: roles }));
-                            }}
-                            className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-xs"
-                          />
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <input 
+                              type="text" required
+                              placeholder="Required Skills (Comma separated)"
+                              value={(role.skills || []).join(', ')}
+                              onChange={(e) => {
+                                const roles = [...newProject.openRoles];
+                                roles[idx].skills = e.target.value.split(',').map(s => s.trim());
+                                setNewProject(p => ({ ...p, openRoles: roles }));
+                              }}
+                              className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-xs"
+                            />
+                            <textarea 
+                              placeholder="Role responsibilities..."
+                              value={role.description}
+                              onChange={(e) => {
+                                const roles = [...newProject.openRoles];
+                                roles[idx].description = e.target.value;
+                                setNewProject(p => ({ ...p, openRoles: roles }));
+                              }}
+                              className="w-full px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-white text-xs resize-none h-10"
+                            />
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -335,35 +362,38 @@ export default function InitiativesHub() {
       {/* Role Application Modal */}
       <AnimatePresence>
         {selectedProject && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-[#020617]/95 backdrop-blur-xl">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 bg-[#020617]/95 backdrop-blur-xl">
              <motion.div 
                initial={{ opacity: 0, scale: 0.9 }}
                animate={{ opacity: 1, scale: 1 }}
                exit={{ opacity: 0, scale: 0.9 }}
-               className="bg-slate-900 border border-white/10 rounded-[48px] w-full max-w-3xl max-h-[85vh] overflow-hidden flex flex-col"
+               className="bg-slate-900 border border-white/10 rounded-[32px] md:rounded-[48px] w-full max-w-3xl max-h-[95vh] overflow-hidden flex flex-col"
              >
-                <div className="p-10 border-b border-white/5 flex justify-between items-start bg-white/5">
-                  <div className="space-y-4">
+                <div className="p-6 md:p-10 border-b border-white/5 flex justify-between items-start bg-white/5">
+                  <div className="space-y-2 md:space-y-4">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[8px] font-black uppercase tracking-widest">
                       Project Exploration
                     </div>
-                    <h3 className="text-3xl font-bold text-white tracking-tight">{selectedProject.title}</h3>
-                    <p className="text-slate-400 text-sm max-w-xl italic font-medium leading-relaxed">"{selectedProject.abstract}"</p>
+                    <h3 className="text-xl md:text-3xl font-bold text-white tracking-tight">{selectedProject.title}</h3>
+                    <p className="text-slate-400 text-[10px] md:text-sm max-w-xl italic font-medium leading-relaxed">"{selectedProject.abstract}"</p>
                   </div>
-                  <button onClick={() => setSelectedProject(null)} className="p-3 hover:bg-white/10 rounded-2xl transition-colors">
-                    <X className="w-6 h-6 text-slate-500" />
+                  <button onClick={() => setSelectedProject(null)} className="p-2 md:p-3 hover:bg-white/10 rounded-xl transition-colors">
+                    <X className="w-5 h-5 md:w-6 md:h-6 text-slate-500" />
                   </button>
                 </div>
 
-                <div className="p-10 overflow-y-auto custom-scrollbar flex-1 space-y-10">
+                <div className="p-6 md:p-10 overflow-y-auto custom-scrollbar flex-1 space-y-8 md:space-y-10">
                   <div className="space-y-6">
                     <h4 className="text-[10px] font-black text-indigo-500 uppercase tracking-widest px-2">Available Collaboration Slots</h4>
                     <div className="grid grid-cols-1 gap-4">
                       {selectedProject.openRoles.map((role) => (
-                        <div key={role.id} className="p-8 rounded-[32px] bg-white/5 border border-white/10 space-y-6 group/role hover:bg-white/10 transition-all">
-                           <div className="flex justify-between items-start">
-                             <div className="space-y-2">
-                               <h5 className="text-xl font-bold text-white group-hover:text-indigo-400 transition-colors uppercase tracking-tight">{role.title}</h5>
+                        <div key={role.id} className="p-6 md:p-8 rounded-[24px] md:rounded-[32px] bg-white/5 border border-white/10 space-y-6 group/role hover:bg-white/10 transition-all">
+                           <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+                             <div className="space-y-3">
+                               <h5 className="text-lg md:text-xl font-bold text-white group-hover:text-indigo-400 transition-colors uppercase tracking-tight">{role.title}</h5>
+                               {role.description && (
+                                 <p className="text-slate-400 text-[10px] italic leading-relaxed">"{role.description}"</p>
+                               )}
                                <div className="flex flex-wrap gap-2">
                                  {role.skills.map(s => (
                                    <span key={s} className="px-3 py-1 rounded-lg bg-indigo-500/10 text-indigo-400 text-[8px] font-bold uppercase tracking-wider">{s}</span>
@@ -372,7 +402,7 @@ export default function InitiativesHub() {
                              </div>
                              <button 
                                onClick={() => setApplyingRoleId(role.id === applyingRoleId ? null : role.id)}
-                               className="px-6 py-3 rounded-2xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 transition-all shadow-xl"
+                               className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 transition-all shadow-xl"
                              >
                                {applyingRoleId === role.id ? 'Cancel' : 'Select Role'}
                              </button>
@@ -420,37 +450,39 @@ export default function InitiativesHub() {
       </AnimatePresence>
 
       {/* Header */}
-      <div className="relative p-12 rounded-[50px] bg-gradient-to-br from-indigo-700 via-violet-800 to-fuchsia-900 overflow-hidden shadow-2xl">
+      <div className="relative p-6 md:p-12 rounded-[32px] md:rounded-[50px] bg-gradient-to-br from-indigo-700 via-violet-800 to-fuchsia-900 overflow-hidden shadow-2xl">
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20" />
-        <div className="absolute top-0 right-0 w-96 h-96 bg-fuchsia-500/20 rounded-full blur-[100px] -z-10" />
+        <div className="absolute top-0 right-0 w-64 md:w-96 h-64 md:h-96 bg-fuchsia-500/20 rounded-full blur-[100px] -z-10" />
         
-        <div className="relative z-10 space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex bg-white/10 p-1 rounded-2xl border border-white/20 backdrop-blur-md">
-               <button 
-                 onClick={() => setActiveView('frontier')}
-                 className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeView === 'frontier' ? 'bg-white text-indigo-950 shadow-lg' : 'text-indigo-100 hover:text-white'}`}
-               >
-                 Frontier
-               </button>
-               <button 
-                 onClick={() => setActiveView('management')}
-                 className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeView === 'management' ? 'bg-white text-indigo-950 shadow-lg' : 'text-indigo-100 hover:text-white'}`}
-               >
-                 My Console ({incomingApplications.filter(a => a.status === 'pending').length})
-               </button>
+        <div className="relative z-10 space-y-4 md:space-y-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex bg-white/10 p-1 rounded-2xl border border-white/20 backdrop-blur-md w-full sm:w-auto overflow-x-auto no-scrollbar">
+               <div className="flex min-w-max">
+                 <button 
+                   onClick={() => setActiveView('frontier')}
+                   className={`px-4 md:px-6 py-2 rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest transition-all ${activeView === 'frontier' ? 'bg-white text-indigo-950 shadow-lg' : 'text-indigo-100 hover:text-white'}`}
+                 >
+                   Frontier
+                 </button>
+                 <button 
+                   onClick={() => setActiveView('management')}
+                   className={`px-4 md:px-6 py-2 rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest transition-all ${activeView === 'management' ? 'bg-white text-indigo-950 shadow-lg' : 'text-indigo-100 hover:text-white'}`}
+                 >
+                   My Console ({incomingApplications.filter(a => a.status === 'pending').length})
+                 </button>
+               </div>
             </div>
             <button 
               onClick={() => setShowCreateModal(true)}
-              className="px-6 py-2.5 rounded-2xl bg-white text-indigo-950 text-[10px] font-black uppercase tracking-widest hover:scale-105 transition-all flex items-center gap-2 shadow-xl"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-white text-indigo-950 text-[9px] md:text-[10px] font-black uppercase tracking-widest hover:scale-105 transition-all flex items-center justify-center gap-2 shadow-xl"
             >
-              <Plus className="w-4 h-4" /> Propose Initiative
+              <Plus className="w-4 h-4 flex-shrink-0" /> Propose Initiative
             </button>
           </div>
-          <h2 className="text-5xl font-bold text-white font-display tracking-tight">
+          <h2 className="text-3xl md:text-5xl font-bold text-white font-display tracking-tight">
             {activeView === 'frontier' ? <>Initiatives <span className="text-fuchsia-300">& Projects</span> Hub</> : 'Initiative Command Center'}
           </h2>
-          <p className="text-indigo-100/70 max-w-2xl font-medium text-lg italic">
+          <p className="text-indigo-100/70 max-w-2xl font-medium text-sm md:text-lg italic line-clamp-2 sm:line-clamp-none">
             {activeView === 'frontier' 
               ? '"Connecting high-potential talent for the next generation of massive builds."'
               : '"Orchestrate your team and evaluate incoming talent for your strategic initiatives."'
@@ -469,31 +501,37 @@ export default function InitiativesHub() {
             className="space-y-12"
           >
             {/* Category Filter */}
-            <div className="flex flex-wrap gap-4 px-4 text-center justify-center">
-              <button 
-                onClick={() => setFilter('All')}
-                className={`px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${
-                  filter === 'All' ? 'bg-white text-slate-900 border-white' : 'bg-white/5 text-slate-500 border-white/10'
-                } border`}
-              >
-                All Domains
-              </button>
-              {PROJECT_CATEGORIES.map(cat => (
-                <button 
-                  key={cat.id}
-                  onClick={() => setFilter(cat.title)}
-                  className={`px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${
-                    filter === cat.title ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white/5 text-slate-500 border-white/10'
-                  } border`}
-                >
-                  <cat.icon className="w-3.5 h-3.5" />
-                  {cat.title}
-                </button>
-              ))}
+            <div className="w-full px-4 overflow-hidden relative group">
+              <div className="flex gap-3 md:gap-4 overflow-x-auto no-scrollbar scroll-smooth p-1 -mx-4 px-4">
+                <div className="flex gap-3 md:gap-4 min-w-max pb-2">
+                  <button 
+                    onClick={() => setFilter('All')}
+                    className={`px-6 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${
+                      filter === 'All' ? 'bg-white text-slate-900 border-white' : 'bg-white/5 text-slate-500 border-white/10'
+                    } border whitespace-nowrap active:scale-95`}
+                  >
+                    All Domains
+                  </button>
+                  {PROJECT_CATEGORIES.map(cat => (
+                    <button 
+                      key={cat.id}
+                      onClick={() => setFilter(cat.title)}
+                      className={`px-6 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${
+                        filter === cat.title ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white/5 text-slate-500 border-white/10'
+                      } border whitespace-nowrap active:scale-95`}
+                    >
+                      <cat.icon className="w-4 h-4" />
+                      {cat.title}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-[#020617] to-transparent pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
+              <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[#020617] to-transparent pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
 
             {/* Projects Mesh */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 md:gap-8 px-4 md:px-0">
               {filteredProjects.map((project, i) => {
                 const Icon = PROJECT_CATEGORIES.find(c => c.title === project.domain)?.icon || Brain;
                 return (
@@ -506,7 +544,7 @@ export default function InitiativesHub() {
                   >
                     <div className={`absolute top-0 right-0 w-24 h-24 bg-${project.color}-500/10 rounded-full blur-3xl -z-10 group-hover:scale-150 transition-transform`} />
                     
-                    <div className="space-y-6">
+                    <div className="flex-1 space-y-6">
                       <div className="flex items-center justify-between">
                         <div className={`w-14 h-14 rounded-2xl bg-${project.color}-500/10 flex items-center justify-center text-${project.color}-400 group-hover:scale-110 transition-transform`}>
                           <Icon className="w-7 h-7" />

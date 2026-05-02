@@ -44,6 +44,7 @@ import {
   orderBy
 } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
+import { Notification, NotificationType } from './Notification';
 
 interface User {
   id: string;
@@ -79,6 +80,7 @@ export default function AdminPortal() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
   const [newTask, setNewTask] = useState({
     title: '',
     description: '',
@@ -144,8 +146,11 @@ export default function AdminPortal() {
            ${status === 'approved' ? '<p>You can now view the restricted data layers in your dashboard.</p>' : ''}
          </div>`
       );
-      alert(`Request ${status}`);
-    } catch (err) { console.error(err); }
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
+    } catch (err) { 
+      setNotification({ message: 'Request in queue', type: 'error' });
+      console.error(err); 
+    }
   };
 
   const handleMentorAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
@@ -171,8 +176,11 @@ export default function AdminPortal() {
         `MENTOR APPLICATION STATUS: ${status.toUpperCase()}`,
         `<p>Your mentor application screening is complete. Result: <strong>${status}</strong></p>`
       );
-      alert(`Mentor application ${status}`);
-    } catch (err) { console.error(err); }
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
+    } catch (err) { 
+      setNotification({ message: 'Request in queue', type: 'error' });
+      console.error(err); 
+    }
   };
 
   const handleCreateTask = async (e: React.FormEvent) => {
@@ -187,8 +195,12 @@ export default function AdminPortal() {
         status: 'pending',
         createdAt: serverTimestamp(),
       });
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
       setNewTask({ title: '', description: '', userId: '', dueDate: '', type: 'student' });
-    } catch (err) { console.error(err); }
+    } catch (err) { 
+      setNotification({ message: 'Request in queue', type: 'error' });
+      console.error(err); 
+    }
     finally { setSubmitting(false); }
   };
 
@@ -199,6 +211,15 @@ export default function AdminPortal() {
 
   return (
     <div className="space-y-12 pb-20">
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       {/* Metrics Header */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
         {[
@@ -262,7 +283,7 @@ export default function AdminPortal() {
                          <button 
                           onClick={async () => {
                             await updateDoc(doc(db, 'bulk_data_requests', req.id), { status: 'processed', updatedAt: serverTimestamp() });
-                            alert("Request marked as processed. Ensure sheets are shared with the user.");
+                            setNotification({ message: 'Request submitted successfully', type: 'success' });
                           }}
                           className="px-8 py-3 rounded-2xl bg-white text-slate-900 font-bold uppercase text-[10px] tracking-widest hover:bg-emerald-500 hover:text-white transition-all shadow-xl"
                          >
@@ -312,7 +333,7 @@ export default function AdminPortal() {
                         <button 
                           onClick={async () => {
                             await updateDoc(doc(db, 'users', u.id), { isAuthorized: true });
-                            alert(`${u.role} authorized successfully.`);
+                            setNotification({ message: 'Request submitted successfully', type: 'success' });
                           }}
                           className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-black uppercase text-[9px] shadow-xl hover:scale-105 transition-all"
                         >
@@ -329,36 +350,57 @@ export default function AdminPortal() {
         {activeView === 'tasks' && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="grid grid-cols-1 lg:grid-cols-3 gap-12">
             <div className="lg:col-span-1 space-y-8">
-               <div className="p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl space-y-6 shadow-2xl">
+               <div className="p-6 md:p-8 rounded-[32px] md:rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl space-y-6 shadow-2xl">
                   <h3 className="text-xl font-bold text-white flex items-center gap-3">
                     <Plus className="w-5 h-5 text-indigo-400" /> New Assignment
                   </h3>
-                  <form onSubmit={handleCreateTask} className="space-y-4">
+                  <form onSubmit={handleCreateTask} className="space-y-4 md:space-y-6">
                      <div className="space-y-2">
                         <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Knowledge Node (User)</label>
                         <select 
-                          className="w-full px-5 py-3 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none appearance-none"
+                          className="w-full px-5 py-3 md:py-4 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none appearance-none focus:ring-2 focus:ring-indigo-500/50"
                           value={newTask.userId}
                           onChange={(e) => setNewTask(p => ({ ...p, userId: e.target.value }))}
                         >
-                          <option value="">Select Target...</option>
-                          {users.map(u => <option key={u.id} value={u.id}>{u.displayName || u.email}</option>)}
+                          <option value="" className="bg-slate-900">Select Target...</option>
+                          {users.map(u => <option key={u.id} value={u.id} className="bg-slate-900">{u.displayName || u.email}</option>)}
                         </select>
                      </div>
-                     <input 
-                       placeholder="Assignment Title"
-                       className="w-full px-5 py-3 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none"
-                       value={newTask.title}
-                       onChange={(e) => setNewTask(p => ({ ...p, title: e.target.value }))}
-                     />
-                     <textarea 
-                       placeholder="Instructions..."
-                       className="w-full px-5 py-3 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none h-24 resize-none"
-                       value={newTask.description}
-                       onChange={(e) => setNewTask(p => ({ ...p, description: e.target.value }))}
-                     />
-                     <input type="date" className="w-full px-5 py-3 bg-black/40 border border-white/10 rounded-2xl text-white" value={newTask.dueDate} onChange={(e) => setNewTask(p => ({ ...p, dueDate: e.target.value }))} />
-                     <button type="submit" disabled={submitting} className="w-full py-4 rounded-2xl bg-indigo-600 text-white font-black uppercase tracking-widest text-[10px] hover:scale-[1.02] transition-all">
+
+                     <div className="space-y-2">
+                        <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Task Title</label>
+                        <input 
+                          placeholder="Assignment Title"
+                          className="w-full px-5 py-3 md:py-4 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500/50"
+                          value={newTask.title}
+                          onChange={(e) => setNewTask(p => ({ ...p, title: e.target.value }))}
+                        />
+                     </div>
+
+                     <div className="space-y-2">
+                        <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Instructions</label>
+                        <textarea 
+                          placeholder="Instructions..."
+                          className="w-full px-5 py-3 md:py-4 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none h-24 resize-none focus:ring-2 focus:ring-indigo-500/50"
+                          value={newTask.description}
+                          onChange={(e) => setNewTask(p => ({ ...p, description: e.target.value }))}
+                        />
+                     </div>
+
+                     <div className="space-y-2">
+                        <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Due Date</label>
+                        <div className="relative group">
+                          <Calendar className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-hover:text-indigo-400 transition-colors pointer-events-none" />
+                          <input 
+                            type="date" 
+                            className="w-full px-5 py-3 md:py-4 bg-black/40 border border-white/10 rounded-2xl text-white text-sm outline-none focus:ring-2 focus:ring-indigo-500/50 [color-scheme:dark]" 
+                            value={newTask.dueDate} 
+                            onChange={(e) => setNewTask(p => ({ ...p, dueDate: e.target.value }))} 
+                          />
+                        </div>
+                     </div>
+
+                     <button type="submit" disabled={submitting} className="w-full py-4 mt-2 rounded-2xl bg-indigo-600 text-white font-black uppercase tracking-widest text-[10px] hover:scale-[1.02] active:scale-95 transition-all shadow-xl shadow-indigo-600/20 disabled:opacity-50">
                        {submitting ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Deploy Task'}
                      </button>
                   </form>

@@ -33,12 +33,29 @@ export const BADGES: Record<string, Badge> = {
 export const awardXP = async (userId: string, amount: number, reason: string) => {
   const userRef = doc(db, 'gamification', userId);
   const userDoc = await getDoc(userRef);
+  
+  // Try to fetch current user info from the 'users' collection to keep gamification doc synced for leaderboard
+  let userInfo = {};
+  try {
+    const mainUserDoc = await getDoc(doc(db, 'users', userId));
+    if (mainUserDoc.exists()) {
+      const uData = mainUserDoc.data();
+      userInfo = {
+        name: uData.displayName || 'Anonymous User',
+        photoURL: uData.photoURL || '',
+        role: uData.role || 'student'
+      };
+    }
+  } catch (e) {
+    console.error("Error fetching user info for gamification sync:", e);
+  }
 
   if (!userDoc.exists()) {
     // Initialize user gamification data
     await setDoc(userRef, {
       xp: amount,
       level: 1,
+      ...userInfo,
       history: [{
         amount,
         reason,
@@ -67,6 +84,7 @@ export const awardXP = async (userId: string, amount: number, reason: string) =>
     await updateDoc(userRef, {
       xp: increment(amount),
       level: newLevel,
+      ...userInfo, // Sync user info on every XP award to keep leaderboard fresh
       badges: badgeAwarded ? arrayUnion(badgeAwarded.id) : currentBadges,
       history: arrayUnion({
         amount,

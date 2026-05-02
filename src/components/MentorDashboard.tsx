@@ -26,6 +26,7 @@ import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
 import { awardXP, XP_VALUES } from '../services/gamification';
+import { Notification, NotificationType } from './Notification';
 
 interface ConnectionRequest {
   id: string;
@@ -33,6 +34,7 @@ interface ConnectionRequest {
   studentEmail: string;
   mentorId: string;
   status: string;
+  message?: string;
   requestedAt: any;
 }
 
@@ -67,6 +69,7 @@ export default function MentorDashboard({ user }: { user: any }) {
     recommendation: ''
   });
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   useEffect(() => {
     if (!auth.currentUser) return;
@@ -127,12 +130,12 @@ export default function MentorDashboard({ user }: { user: any }) {
         `
       );
 
-      alert('Feedback submitted and mentee notified!');
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
       setSelectedMentee(null);
       setFeedbackForm({ rating: 5, comment: '', recommendation: '' });
     } catch (err) {
       console.error(err);
-      alert('Failed to submit feedback.');
+      setNotification({ message: 'Request in queue', type: 'error' });
     } finally {
       setSubmittingFeedback(false);
     }
@@ -141,8 +144,9 @@ export default function MentorDashboard({ user }: { user: any }) {
   const handleUpdateStatus = async (collectionName: string, id: string, status: string) => {
     try {
       await updateDoc(doc(db, collectionName, id), { status });
-      alert(`Request has been ${status.toLowerCase()}.`);
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
     } catch (err) {
+      setNotification({ message: 'Request in queue', type: 'error' });
       handleFirestoreError(err, OperationType.UPDATE, collectionName);
     }
   };
@@ -179,14 +183,26 @@ export default function MentorDashboard({ user }: { user: any }) {
         `
       );
 
-      alert('Mentor requirement logged. Our team will contact you with mentee dossiers shortly.');
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
       setShowDataRequest(false);
-    } catch (err) { console.error(err); }
+    } catch (err) { 
+      setNotification({ message: 'Request in queue', type: 'error' });
+      console.error(err); 
+    }
     finally { setSubmittingRequest(false); }
   };
 
   return (
     <div className="space-y-10">
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       <div className="relative p-12 rounded-[50px] bg-gradient-to-br from-blue-900 to-indigo-950 overflow-hidden shadow-2xl border border-white/5">
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20" />
         <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
@@ -253,17 +269,24 @@ export default function MentorDashboard({ user }: { user: any }) {
             <div className="divide-y divide-white/5">
               {connections.map(conn => (
                 <div key={conn.id} className="p-8 group hover:bg-white/5 transition-all flex items-center justify-between">
-                  <div className="flex items-center gap-6">
-                    <div className="w-16 h-16 rounded-2xl bg-blue-600/10 border border-blue-600/20 flex items-center justify-center text-blue-400 font-bold text-2xl font-display">
-                      {conn.studentEmail?.charAt(0).toUpperCase()}
+                    <div className="flex flex-col gap-4">
+                      <div className="flex items-center gap-6">
+                        <div className="w-16 h-16 rounded-2xl bg-blue-600/10 border border-blue-600/20 flex items-center justify-center text-blue-400 font-bold text-2xl font-display">
+                          {conn.studentEmail?.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <h4 className="text-lg font-bold text-white mb-1">{conn.studentEmail}</h4>
+                          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                            <Clock className="w-3 h-3" /> Requested {conn.requestedAt?.toDate().toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                      {conn.message && (
+                        <div className="ml-22 p-4 rounded-2xl bg-black/40 border border-white/5 max-w-xl">
+                          <p className="text-xs text-slate-400 italic">"{conn.message}"</p>
+                        </div>
+                      )}
                     </div>
-                    <div>
-                      <h4 className="text-lg font-bold text-white mb-1">{conn.studentEmail}</h4>
-                      <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
-                        <Clock className="w-3 h-3" /> Requested {conn.requestedAt?.toDate().toLocaleDateString()}
-                      </p>
-                    </div>
-                  </div>
                   <div className="flex items-center gap-4">
                     {conn.status === 'pending' ? (
                       <>

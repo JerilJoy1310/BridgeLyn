@@ -6,37 +6,47 @@
  */
 
 export async function sendEmail(to: string, subject: string, html: string) {
-  const apiKey = (import.meta as any).env.VITE_RESEND_API_KEY || (import.meta as any).env.RESEND_API_KEY;
+  // Try to find the API key in various possible locations
+  // VITE_ prefix is required for client-side access in Vite
+  const env = (import.meta as any).env;
+  const apiKey = env.VITE_Send_API || env.VITE_RESEND_API_KEY || env.RESEND_API_KEY;
   
   if (!apiKey) {
-    console.warn("RESEND_API_KEY not found. Skipping email sending.");
+    console.error("[Email Service] CRITICAL ERROR: VITE_Send_API not found in environment.");
+    console.warn("[Email Service] To fix: Go to Settings -> Secrets and add VITE_Send_API with your Resend.com API key.");
     return { success: false, error: "API Key missing" };
   }
+
+  // Redacted log for developer feedback
+  console.log(`[Email Service] Relaying payload to ${to}...`);
 
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
+        'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        from: 'BridgeLyn Support <onboarding@resend.dev>',
+        from: 'Bridgelyn Team <onboarding@resend.dev>',
         to: [to],
         subject: subject,
-        html: html
-      })
+        html: html,
+      }),
     });
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || 'Failed to send email');
+      const errorData = await response.json();
+      console.error("[Email Service] Resend API Error:", errorData);
+      return { success: false, error: errorData.message || "Failed to send email" };
     }
 
-    return { success: true };
-  } catch (error: any) {
-    console.error("Resend Email Error:", error);
-    return { success: false, error: error.message };
+    const data = await response.json();
+    console.log("[Email Service] Transmission Successful:", data.id || 'OK');
+    return { success: true, data };
+  } catch (error) {
+    console.error("[Email Service] Relay Error:", error);
+    return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
   }
 }
 
