@@ -133,7 +133,24 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
     setError(null);
     setUsingFallback(false);
     try {
-      const data = await getLiveJobFeeds(selectedLevel.query, selectedTime.query, searchQuery);
+      const response = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          experienceLevel: selectedLevel.query,
+          timeFilter: selectedTime.query,
+          customQuery: searchQuery,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      
       if (!data || data.length === 0) {
         setJobs(FALLBACK_JOBS);
         setUsingFallback(true);

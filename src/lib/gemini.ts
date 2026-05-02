@@ -4,6 +4,7 @@ import { GoogleGenAI, Type, ThinkingLevel, Modality, GenerateContentResponse } f
 const getApiKey = () => {
   // 1. Try Vite's browser-safe environment variable (Vercel)
   // 2. Try Node's process.env (AI Studio Preview)
+  // @ts-ignore
   return import.meta.env?.VITE_GEMINI_API_KEY || process.env.GEMINI_API_KEY || "";
 };
 
