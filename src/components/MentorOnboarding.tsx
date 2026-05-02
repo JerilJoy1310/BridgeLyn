@@ -70,6 +70,8 @@ export default function MentorOnboarding() {
       await addDoc(collection(db, 'system_notifications'), {
         type: 'mentor_interest',
         fromEmail: auth.currentUser.email,
+        fromName: auth.currentUser.displayName || 'Wizard Applicant',
+        subject: 'New Mentor Application',
         message: `WIZARD-SCREEN: ${auth.currentUser.email} applied as ${formData.category} mentor. Experience: ${formData.experience}.`,
         status: 'unread',
         createdAt: serverTimestamp()

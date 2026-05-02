@@ -19,6 +19,8 @@ import { auth, db } from '../firebase';
 import { collection, query, where, onSnapshot, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { awardXP } from '../services/gamification';
 
+import { useAuthState } from 'react-firebase-hooks/auth';
+
 interface Task {
   id: string;
   title: string;
@@ -30,17 +32,22 @@ interface Task {
 }
 
 export default function MyTasks() {
+  const [user] = useAuthState(auth);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [completing, setCompleting] = useState<string | null>(null);
   const [celebrations, setCelebrations] = useState<{ id: number, amount: number, title: string }[]>([]);
 
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
 
+    setLoading(true);
     const q = query(
       collection(db, 'tasks'),
-      where('userId', '==', auth.currentUser.uid)
+      where('userId', '==', user.uid)
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -54,10 +61,13 @@ export default function MyTasks() {
         return bTime - aTime;
       }));
       setLoading(false);
+    }, (err) => {
+      console.error("Task sync error:", err);
+      setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [user]);
 
   const triggerCelebration = (amount: number, title: string) => {
     const id = Date.now();

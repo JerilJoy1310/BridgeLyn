@@ -76,6 +76,8 @@ export default function EscalationSystem() {
       await addDoc(collection(db, 'system_notifications'), {
         type: 'system_alert',
         fromEmail: auth.currentUser.email,
+        fromName: auth.currentUser.displayName || 'Discovery Talent',
+        subject: ticket.subject,
         message: `ESC-ACT-MNTR: ${ticket.subject} from ${auth.currentUser.email}. Shield Protocol priority ${ticket.urgency.toUpperCase()}.`,
         status: 'unread',
         createdAt: serverTimestamp()

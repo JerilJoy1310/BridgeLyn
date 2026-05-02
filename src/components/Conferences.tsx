@@ -544,7 +544,7 @@ export default function Conferences() {
               </div>
               <div className="overflow-y-auto flex-1 no-scrollbar pt-2">
                 <table className="w-full text-left">
-                  <thead className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur-md shadow-sm">
+                  <thead className="sticky top-9 z-10 bg-slate-900/95 backdrop-blur-md shadow-sm">
                     <tr className="text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-white/5">
                       <th className="px-8 py-6">Conference</th>
                       <th className="px-8 py-6">Date</th>

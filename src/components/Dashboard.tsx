@@ -126,6 +126,20 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
   }, [user]);
 
   const [notification, setNotification] = useState<{ type: 'level' | 'badge', value: any } | null>(null);
+  const [pendingTasksCount, setPendingTasksCount] = useState(0);
+
+  React.useEffect(() => {
+    if (!user) return;
+    const q = query(
+      collection(db, 'tasks'),
+      where('userId', '==', user.uid),
+      where('status', '==', 'pending')
+    );
+    const unsubTasks = onSnapshot(q, (snap) => {
+      setPendingTasksCount(snap.size);
+    });
+    return () => unsubTasks();
+  }, [user]);
 
   const handleAwardXP = async (uid: string, amount: number, reason: string) => {
     const result = await awardXP(uid, amount, reason);
@@ -268,7 +282,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
         )}
       </AnimatePresence>
 
-      <header className="sticky top-0 z-30 bg-black/80 backdrop-blur-xl border-b border-white/5 px-4 md:px-8 py-3 md:py-6">
+      <header className="sticky top-9 z-30 bg-black/80 backdrop-blur-xl border-b border-white/5 px-4 md:px-8 py-3 md:py-6">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div className="flex items-center gap-3 md:gap-6">
             <button onClick={onBack} className="p-2 md:p-3 hover:bg-white/5 rounded-xl md:rounded-2xl transition-all border border-white/5 group flex-shrink-0">
@@ -315,9 +329,15 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                 {(userRole === 'student' || userRole === 'mentor') && (
                   <button 
                     onClick={() => setActiveTab('tasks')}
-                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'tasks' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-1 ${activeTab === 'tasks' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
-                    <ListTodo className="w-3 h-3 inline mr-1" /> {userRole === 'student' ? 'Student Dash' : 'Tasks'}
+                    <ListTodo className="w-3 h-3 inline" /> 
+                    {userRole === 'student' ? 'Student Dash' : 'Tasks'}
+                    {pendingTasksCount > 0 && (
+                      <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[8px] animate-pulse">
+                        {pendingTasksCount}
+                      </span>
+                    )}
                   </button>
                 )}
                 {userRole === 'student' && (

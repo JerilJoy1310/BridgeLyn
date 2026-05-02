@@ -27,7 +27,8 @@ import {
   Award,
   ArrowUpRight,
   GraduationCap,
-  User as UserIcon
+  User as UserIcon,
+  Bell
 } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { 
@@ -71,12 +72,13 @@ interface Task {
 }
 
 export default function AdminPortal() {
-  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests' | 'student_apps'>('tasks');
+  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests' | 'student_apps' | 'notifications'>('tasks');
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accessRequests, setAccessRequests] = useState<any[]>([]);
   const [mentorApps, setMentorApps] = useState<any[]>([]);
   const [escalations, setEscalations] = useState<any[]>([]);
+  const [systemNotifications, setSystemNotifications] = useState<any[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState<User[]>([]);
   const [dataRequests, setDataRequests] = useState<any[]>([]);
   const [studentApps, setStudentApps] = useState<any[]>([]);
@@ -124,6 +126,10 @@ export default function AdminPortal() {
       setEscalations(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'escalations'));
 
+    const unsubSystemNotifs = onSnapshot(query(collection(db, 'system_notifications'), orderBy('createdAt', 'desc'), limit(50)), (snap) => {
+      setSystemNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'system_notifications'));
+
     const unsubDataRequests = onSnapshot(query(collection(db, 'bulk_data_requests'), where('status', '==', 'pending')), (snap) => {
       setDataRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLoading(false);
@@ -136,6 +142,7 @@ export default function AdminPortal() {
       unsubAccess();
       unsubMentors();
       unsubEscalations();
+      unsubSystemNotifs();
       unsubDataRequests();
     };
   }, []);
@@ -203,10 +210,22 @@ export default function AdminPortal() {
         status: 'pending',
         createdAt: serverTimestamp(),
       });
-      setNotification({ message: 'Request submitted successfully', type: 'success' });
+
+      // Push to system_notifications for visibility
+      await addDoc(collection(db, 'system_notifications'), {
+        type: 'system_alert',
+        fromEmail: auth.currentUser?.email || 'Admin',
+        fromName: auth.currentUser?.displayName || 'Brigelyn Admin',
+        subject: 'Task Deployment',
+        message: `TASK-DEPLOY: "${newTask.title}" assigned to ${selectedUser?.displayName || selectedUser?.email}. Status: ACTIVE.`,
+        status: 'unread',
+        createdAt: serverTimestamp()
+      });
+
+      setNotification({ message: 'Task deployed successfully to student grid', type: 'success' });
       setNewTask({ title: '', description: '', userId: '', dueDate: '', type: 'student' });
     } catch (err) { 
-      setNotification({ message: 'Request in queue', type: 'error' });
+      setNotification({ message: 'Deployment failed. Intervention required.', type: 'error' });
       console.error(err); 
     }
     finally { setSubmitting(false); }
@@ -229,12 +248,13 @@ export default function AdminPortal() {
         )}
       </AnimatePresence>
       {/* Metrics Header */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-6">
         {[
           { label: 'Inductions', count: pendingApprovals.length, icon: UserIcon, color: 'emerald', view: 'approvals' },
           { label: 'Talent Apps', count: studentApps.length, icon: GraduationCap, color: 'blue', view: 'student_apps' },
           { label: 'Security', count: accessRequests.length, icon: Lock, color: 'amber', view: 'access' },
-          { label: 'Data Requests', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' },
+          { label: 'Alerts', count: systemNotifications.filter(n => n.status === 'unread').length, icon: Bell, color: 'indigo', view: 'notifications' },
+          { label: 'Data', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' },
           { label: 'Mentors', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
           { label: 'Shield', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' }
         ].map(stat => (
@@ -574,6 +594,36 @@ export default function AdminPortal() {
                       <button onClick={() => handleMentorAction(app.id, 'approved', app.email, app.userId)} className="px-8 py-3 rounded-2xl bg-white text-slate-900 font-bold uppercase text-[10px] tracking-widest hover:bg-blue-500 hover:text-white transition-all shadow-xl">Approve Induction</button>
                       <button onClick={() => handleMentorAction(app.id, 'rejected', app.email, app.userId)} className="px-8 py-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 font-bold uppercase text-[10px] tracking-widest hover:bg-red-500/10 hover:text-red-500 transition-all">Decline</button>
                    </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {activeView === 'notifications' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Central Intelligence Feed</h3>
+            <div className="grid grid-cols-1 gap-4">
+              {systemNotifications.map(notif => (
+                <div key={notif.id} className={`p-6 rounded-[32px] border flex items-center justify-between gap-6 transition-all ${notif.status === 'unread' ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-white/5 border-white/10 opacity-60'}`}>
+                  <div className="flex items-center gap-4 flex-1">
+                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${notif.status === 'unread' ? 'bg-indigo-500 text-white' : 'bg-white/10 text-slate-400'}`}>
+                      <Bell className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="text-[8px] font-black uppercase text-indigo-400 tracking-widest">{notif.subject}</div>
+                      <h4 className="font-bold text-white text-sm mt-0.5">{notif.message}</h4>
+                      <p className="text-[10px] text-slate-500 mt-1">{notif.fromEmail} • {notif.createdAt?.toDate().toLocaleString() || 'Just now'}</p>
+                    </div>
+                  </div>
+                  {notif.status === 'unread' && (
+                    <button 
+                      onClick={async () => await updateDoc(doc(db, 'system_notifications', notif.id), { status: 'handled' })}
+                      className="px-6 py-2 rounded-xl bg-white/10 text-white text-[9px] font-bold uppercase hover:bg-white/20 transition-all"
+                    >
+                      Acknowledge
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

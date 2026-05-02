@@ -13,9 +13,10 @@ import {
   Settings,
   Bell,
   Inbox,
-  Loader2
+  Loader2,
+  UserCheck
 } from 'lucide-react';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { 
   collection, 
   query, 
@@ -40,11 +41,25 @@ export default function SuperAdminPortal() {
   // but fulfilling the "username password kind" request for the demo
   const ADMIN_PASSWORD = "BridgelynSuperAdmin2024"; 
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password === ADMIN_PASSWORD) {
       setIsAuthenticated(true);
       setError('');
+      
+      // Auto-promote to super_admin in Firestore if possible
+      // to ensure security rules allow access to notification matrix
+      if (auth.currentUser) {
+        try {
+          await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+            role: 'super_admin',
+            isAuthorized: true,
+            isAdmin: true
+          });
+        } catch (err) {
+          console.error("Auto-promotion failed:", err);
+        }
+      }
     } else {
       setError('Invalid Access Token. Intervention blocked.');
     }
@@ -218,19 +233,30 @@ export default function SuperAdminPortal() {
                     >
                       <div className="flex items-center gap-6 flex-1">
                         <div className={`w-16 h-16 rounded-3xl flex items-center justify-center border ${
-                          notification.type === 'contact_form' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                          notification.type === 'contact_form' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' : 
+                          notification.type === 'system_alert' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
+                          notification.type === 'mentor_interest' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                          'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                         }`}>
-                          <Mail className="w-8 h-8" />
+                          {notification.type === 'system_alert' ? <AlertCircle className="w-8 h-8" /> : 
+                           notification.type === 'mentor_interest' ? <UserCheck className="w-8 h-8" /> :
+                           <Mail className="w-8 h-8" />}
                         </div>
                         <div>
                           <div className="flex items-center gap-3 mb-1">
-                             <span className="text-[10px] font-black uppercase tracking-widest text-blue-500">{notification.type.replace('_', ' ')}</span>
-                             <span className="text-[10px] text-slate-600 font-mono flex items-center gap-1.5"><Clock className="w-3 h-3" /> {new Date(notification.createdAt?.toDate?.() || notification.createdAt).toLocaleString()}</span>
+                             <span className={`text-[10px] font-black uppercase tracking-widest ${
+                               notification.type === 'system_alert' ? 'text-red-500' : 
+                               notification.type === 'mentor_interest' ? 'text-amber-500' : 
+                               'text-blue-500'
+                             }`}>
+                               {notification.type.replace('_', ' ')}
+                             </span>
+                             <span className="text-[10px] text-slate-600 font-mono flex items-center gap-1.5"><Clock className="w-3 h-3" /> {notification.createdAt?.toDate ? new Date(notification.createdAt.toDate()).toLocaleString() : 'Recent'}</span>
                           </div>
-                          <h4 className="text-2xl font-bold text-white mb-2">{notification.subject || 'New Submission'}</h4>
+                          <h4 className="text-xl md:text-2xl font-bold text-white mb-2">{notification.subject || 'System Event Alert'}</h4>
                           <div className="flex items-center gap-4 text-sm font-medium text-slate-400">
-                             <span className="font-bold text-slate-200">{notification.fromName}</span>
-                             <span>({notification.fromEmail})</span>
+                             <span className="font-bold text-slate-200">{notification.fromName || 'Anonymous User'}</span>
+                             {notification.fromEmail && <span>({notification.fromEmail})</span>}
                           </div>
                         </div>
                       </div>

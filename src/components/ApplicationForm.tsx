@@ -109,6 +109,8 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
       await addDoc(collection(db, 'system_notifications'), {
         type: 'contact_form',
         fromEmail: formData.email,
+        fromName: formData.name,
+        subject: `New ${type} Application`,
         message: `APP-NEW: ${formData.name} applied for ${type}. Organization: ${formData.organization}.`,
         status: 'unread',
         createdAt: serverTimestamp()
