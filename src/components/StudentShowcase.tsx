@@ -58,9 +58,10 @@ interface ShowcaseData {
 interface StudentShowcaseProps {
   userId: string;
   onBack: () => void;
+  userRole?: string | null;
 }
 
-export default function StudentShowcase({ userId, onBack }: StudentShowcaseProps) {
+export default function StudentShowcase({ userId, onBack, userRole }: StudentShowcaseProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -201,6 +202,7 @@ export default function StudentShowcase({ userId, onBack }: StudentShowcaseProps
               data={showcase!} 
               userData={userData} 
               isOwner={isOwner}
+              userRole={userRole}
             />
           )}
         </AnimatePresence>
@@ -323,7 +325,7 @@ function CommunityTab() {
   );
 }
 
-function ShowcaseDisplay({ data, userData, isOwner }: { data: ShowcaseData, userData: any, isOwner: boolean }) {
+function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: ShowcaseData, userData: any, isOwner: boolean, userRole?: string | null }) {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -517,7 +519,7 @@ function ShowcaseDisplay({ data, userData, isOwner }: { data: ShowcaseData, user
                   </a>
                 )}
                 
-                {isOwner && (
+                {(isOwner || userRole === 'mentor' || userRole === 'admin') && (
                   <button 
                     onClick={() => handleRequestFeedback(project)}
                     className="mt-4 md:mt-6 w-full py-2.5 md:py-3 rounded-xl md:rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 font-bold text-xs md:text-sm hover:bg-blue-500/20 transition-all flex items-center justify-center gap-2"

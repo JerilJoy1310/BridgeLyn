@@ -53,12 +53,12 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
       setUserRole(role);
 
       // 2. Head admin check
-      if (auth.currentUser.email === 'veugenixtech@gmail.com' || role === 'admin') {
+      if (auth.currentUser.email === 'vuegenixtech@gmail.com' || role === 'admin') {
         setHasAccess(true);
       }
 
       // 3. Fetch data if owner
-      if (isOwner || auth.currentUser.email === 'veugenixtech@gmail.com') {
+      if (isOwner || auth.currentUser.email === 'vuegenixtech@gmail.com') {
         const snap = await getDoc(doc(db, 'private_insight', targetUserId));
         if (snap.exists()) setData(snap.data() as BackgroundData);
       }

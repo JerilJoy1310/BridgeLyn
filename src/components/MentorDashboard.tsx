@@ -17,11 +17,15 @@ import {
   ChevronRight,
   UserCheck,
   Ban,
-  Loader2
+  Loader2,
+  Heart,
+  Star,
+  Zap
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
+import { awardXP, XP_VALUES } from '../services/gamification';
 
 interface ConnectionRequest {
   id: string;
@@ -56,6 +60,13 @@ export default function MentorDashboard({ user }: { user: any }) {
   const [loading, setLoading] = useState(true);
   const [connections, setConnections] = useState<ConnectionRequest[]>([]);
   const [applications, setApplications] = useState<ProjectApplication[]>([]);
+  const [selectedMentee, setSelectedMentee] = useState<any | null>(null);
+  const [feedbackForm, setFeedbackForm] = useState({
+    rating: 5,
+    comment: '',
+    recommendation: ''
+  });
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
   useEffect(() => {
     if (!auth.currentUser) return;
@@ -78,6 +89,54 @@ export default function MentorDashboard({ user }: { user: any }) {
       unsubApp();
     };
   }, []);
+
+  const handleSubmitFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMentee) return;
+    setSubmittingFeedback(true);
+    try {
+      await addDoc(collection(db, 'mentor_feedback'), {
+        mentorId: auth.currentUser?.uid,
+        mentorEmail: auth.currentUser?.email,
+        studentId: selectedMentee.studentId,
+        studentEmail: selectedMentee.studentEmail,
+        ...feedbackForm,
+        createdAt: serverTimestamp()
+      });
+
+      // Award XP to student
+      await awardXP(selectedMentee.studentId, XP_VALUES.FEEDBACK_RECEIVED, 'Received Outstanding Mentor Feedback');
+
+      // Send Email to Student
+      await sendEmail(
+        selectedMentee.studentEmail,
+        '🌟 Strategic Feedback Received From Your Mentor!',
+        `
+        <div style="font-family: sans-serif; max-width: 600px; padding: 20px; border: 2px solid #3b82f6; border-radius: 24px;">
+          <h2 style="color: #3b82f6;">BridgeLyn Achievement Unlocked</h2>
+          <p>Hello,</p>
+          <p>Your mentor has just logged strategic feedback for your latest sync.</p>
+          <div style="background: #f8fafc; padding: 15px; border-radius: 12px; margin: 20px 0;">
+            <p><strong>Rating:</strong> ${feedbackForm.rating}/5 ⭐</p>
+            <p><strong>Feedback:</strong> "${feedbackForm.comment}"</p>
+            <p><strong>Next Steps:</strong> ${feedbackForm.recommendation}</p>
+          </div>
+          <p><strong>Account Update:</strong> +${XP_VALUES.FEEDBACK_RECEIVED} XP Awarded to your profile.</p>
+          <p style="font-size: 12px; color: #64748b;">Keep building. Keep bridging.</p>
+        </div>
+        `
+      );
+
+      alert('Feedback submitted and mentee notified!');
+      setSelectedMentee(null);
+      setFeedbackForm({ rating: 5, comment: '', recommendation: '' });
+    } catch (err) {
+      console.error(err);
+      alert('Failed to submit feedback.');
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
 
   const handleUpdateStatus = async (collectionName: string, id: string, status: string) => {
     try {
@@ -222,9 +281,19 @@ export default function MentorDashboard({ user }: { user: any }) {
                         </button>
                       </>
                     ) : (
-                      <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest border ${conn.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'}`}>
-                        {conn.status}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest border ${conn.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'}`}>
+                          {conn.status}
+                        </span>
+                        {conn.status === 'approved' && (
+                          <button 
+                            onClick={() => setSelectedMentee(conn)}
+                            className="px-6 py-2 rounded-full bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-600 transition-all shadow-lg shadow-indigo-600/20 flex items-center gap-2"
+                          >
+                            <MessageSquare className="w-3 h-3" /> Give Feedback
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -289,6 +358,95 @@ export default function MentorDashboard({ user }: { user: any }) {
           )}
         </div>
       </div>
+
+      <AnimatePresence>
+        {selectedMentee && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedMentee(null)}
+              className="absolute inset-0 bg-black/80 backdrop-blur-md"
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-xl bg-slate-900 border border-white/10 rounded-[40px] p-10 overflow-hidden shadow-2xl"
+            >
+               <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-600/10 blur-[100px] pointer-events-none" />
+               
+               <button 
+                 onClick={() => setSelectedMentee(null)}
+                 className="absolute top-8 right-8 p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:text-white transition-all"
+               >
+                 <X className="w-5 h-5" />
+               </button>
+
+               <div className="space-y-8 relative z-10">
+                  <div className="space-y-2">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-black uppercase tracking-widest">
+                      <Zap className="w-3 h-3" /> Mentee Sync Report
+                    </div>
+                    <h3 className="text-3xl font-bold text-white tracking-tight">Constructive Feedback</h3>
+                    <p className="text-slate-400 text-sm">Provide strategic guidance for {selectedMentee.studentEmail}. Your feedback awards them 450 XP.</p>
+                  </div>
+
+                  <form onSubmit={handleSubmitFeedback} className="space-y-6">
+                    <div className="space-y-3">
+                      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Performance Rating</label>
+                      <div className="flex items-center gap-4 bg-white/5 p-4 rounded-2xl border border-white/10">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setFeedbackForm(prev => ({ ...prev, rating: star }))}
+                            className="focus:outline-none transition-transform active:scale-95"
+                          >
+                            <Star 
+                              className={`w-8 h-8 ${feedbackForm.rating >= star ? 'text-yellow-400 fill-yellow-400' : 'text-slate-700'}`} 
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Observations & Feedback</label>
+                      <textarea 
+                        required
+                        placeholder="What insights did you gather during the sync? Where can they improve?"
+                        className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all h-28 resize-none"
+                        value={feedbackForm.comment}
+                        onChange={(e) => setFeedbackForm(prev => ({ ...prev, comment: e.target.value }))}
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Strategic Recommendations</label>
+                      <textarea 
+                        required
+                        placeholder="Actionable steps for the next 30 days..."
+                        className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all h-24 resize-none"
+                        value={feedbackForm.recommendation}
+                        onChange={(e) => setFeedbackForm(prev => ({ ...prev, recommendation: e.target.value }))}
+                      />
+                    </div>
+
+                    <button 
+                      type="submit"
+                      disabled={submittingFeedback}
+                      className="w-full py-5 rounded-[40px] bg-indigo-600 text-white font-black uppercase tracking-widest hover:bg-indigo-500 transition-all flex items-center justify-center gap-3 shadow-xl shadow-indigo-600/30 disabled:opacity-50"
+                    >
+                      {submittingFeedback ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Log Strategic Feedback <CheckCircle2 className="w-4 h-4" /></>}
+                    </button>
+                  </form>
+               </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showDataRequest && (

@@ -103,35 +103,31 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
         whyBridgelyn: formData.whyBridgelyn
       }).catch(err => console.error("Sheets sync failed:", err));
 
-      const emailResponse = await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: ["vuegenixtech@gmail.com"],
-          subject: `New ${type?.toUpperCase()} Application: ${formData.name}`,
-          html: `
-            <div style="font-family: sans-serif; padding: 20px; color: #333;">
-              <h2 style="color: #2563eb;">New ${type} Application Received</h2>
-              <p><strong>Name:</strong> ${formData.name}</p>
-              <p><strong>Email:</strong> ${formData.email}</p>
-              <p><strong>Phone:</strong> ${formData.phone}</p>
-              <p><strong>Organization/College:</strong> ${formData.organization}</p>
-              <p><strong>Role/Title:</strong> ${formData.role}</p>
-              <p><strong>Portfolio/LinkedIn:</strong> <a href="${formData.portfolio}">${formData.portfolio}</a></p>
-              <p><strong>Why Bridgelyn:</strong></p>
-              <blockquote style="border-left: 4px solid #e5e7eb; padding-left: 15px; margin-left: 0;">
-                ${formData.whyBridgelyn}
-              </blockquote>
-              <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
-              <p style="font-size: 12px; color: #666;">This is an automated notification from Bridgelyn Platform.</p>
-            </div>
-          `
-        })
-      });
+      const { sendEmail } = await import('../services/emailService');
+      const emailResult = await sendEmail(
+        "vuegenixtech@gmail.com",
+        `New ${type?.toUpperCase()} Application: ${formData.name}`,
+        `
+          <div style="font-family: sans-serif; padding: 20px; color: #333;">
+            <h2 style="color: #2563eb;">New ${type} Application Received</h2>
+            <p><strong>Name:</strong> ${formData.name}</p>
+            <p><strong>Email:</strong> ${formData.email}</p>
+            <p><strong>Phone:</strong> ${formData.phone}</p>
+            <p><strong>Organization/College:</strong> ${formData.organization}</p>
+            <p><strong>Role/Title:</strong> ${formData.role}</p>
+            <p><strong>Portfolio/LinkedIn:</strong> <a href="${formData.portfolio}">${formData.portfolio}</a></p>
+            <p><strong>Why Bridgelyn:</strong></p>
+            <blockquote style="border-left: 4px solid #e5e7eb; padding-left: 15px; margin-left: 0;">
+              ${formData.whyBridgelyn}
+            </blockquote>
+            <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
+            <p style="font-size: 12px; color: #666;">This is an automated notification from Bridgelyn Platform.</p>
+          </div>
+        `
+      );
 
-      if (!emailResponse.ok) {
-        const errorData = await emailResponse.json();
-        console.error("Email notification failed:", errorData);
+      if (!emailResult.success) {
+        console.error("Email notification failed:", emailResult.error);
       } else {
         console.log("Email notification sent successfully to vuegenixtech@gmail.com");
       }

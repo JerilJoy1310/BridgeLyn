@@ -14,7 +14,8 @@ import {
   Zap,
   Globe,
   ExternalLink,
-  ShieldCheck
+  ShieldCheck,
+  Video
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -32,6 +33,7 @@ interface MentorMatch {
   matchReasons: string[];
   photoURL?: string;
   experience?: string;
+  videoIntro?: string;
 }
 
 export default function MentorMatching() {
@@ -116,7 +118,8 @@ export default function MentorMatching() {
             experience: mentorData.experience,
             communicationStyle: mentorData.communicationStyle || [],
             availability: mentorData.availability,
-            projectDomains: mentorData.projectDomains || []
+            projectDomains: mentorData.projectDomains || [],
+            videoIntro: mentorData.videoIntro
           };
         });
 
@@ -326,6 +329,14 @@ export default function MentorMatching() {
               </div>
 
               <div className="flex gap-3 pt-2">
+                {mentor.videoIntro && (
+                  <button 
+                    onClick={() => window.open(mentor.videoIntro, '_blank')}
+                    className="flex-1 h-14 rounded-2xl bg-indigo-600/10 border border-indigo-600/20 text-indigo-400 text-[10px] font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2"
+                  >
+                    <Video className="w-4 h-4" /> Watch Intro
+                  </button>
+                )}
                 <button className="flex-1 h-14 rounded-2xl bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center justify-center gap-3">
                   <Globe className="w-4 h-4" /> View Showcase
                 </button>

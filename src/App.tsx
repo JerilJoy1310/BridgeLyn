@@ -67,7 +67,7 @@ import { AboutCreator } from './components/AboutCreator';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { ADMIN_EMAIL } from './services/emailService';
 import { useAuthState } from 'react-firebase-hooks/auth';
-import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc, onSnapshot } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { syncToSheets } from './lib/sheets';
 
 export default function App() {
@@ -91,9 +91,11 @@ export default function App() {
       // 1. Sync User Document
       const userRef = doc(db, 'users', user.uid);
       const unsubUser = onSnapshot(userRef, async (snap) => {
+        const isSpecialAdmin = user.email === ADMIN_EMAIL;
+        
         if (!snap.exists()) {
           const pendingRole = localStorage.getItem('pending_role') || 'student';
-          const role = user.email === ADMIN_EMAIL ? 'admin' : pendingRole;
+          const role = isSpecialAdmin ? 'admin' : pendingRole;
           
           localStorage.removeItem('pending_role');
 
@@ -104,14 +106,19 @@ export default function App() {
             photoURL: user.photoURL,
             role, 
             createdAt: serverTimestamp(),
-            isAuthorized: (role === 'student' || role === 'admin') ? true : false // Recruiters and Mentors need manual auth
+            isAuthorized: (role === 'student' || role === 'admin' || isSpecialAdmin) ? true : false
           };
           await setDoc(userRef, newUser);
           setUserRole(role);
-          
-          // If recruiter or mentor, show access pending if useful, otherwise just dashboard
         } else {
-          setUserRole(snap.data().role);
+          const data = snap.data();
+          // If special admin is somehow not admin or not authorized, fix it
+          if (isSpecialAdmin && (data.role !== 'admin' || !data.isAuthorized)) {
+            await updateDoc(userRef, { role: 'admin', isAuthorized: true });
+            setUserRole('admin');
+          } else {
+            setUserRole(data.role);
+          }
         }
       }, (err) => {
         handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);

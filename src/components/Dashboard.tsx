@@ -14,7 +14,14 @@ import {
   LayoutDashboard,
   User as UserIcon,
   Trophy,
-  Lock as LockIcon
+  Lock as LockIcon,
+  Briefcase,
+  Shield,
+  Rocket,
+  ShieldAlert,
+  Award,
+  ListTodo,
+  FileText
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where } from 'firebase/firestore';
@@ -32,7 +39,6 @@ import MentorOnboarding from './MentorOnboarding';
 import AdminPortal from './AdminPortal';
 import MyTasks from './MyTasks';
 import MyApplications from './MyApplications';
-import { Rocket, ShieldAlert, Award, Search as LucideSearch, Shield, ListTodo, FileText } from 'lucide-react';
 
 export default function Dashboard({ onBack, userRole, onViewShowcase, user }: { 
   onBack: () => void, 
@@ -42,7 +48,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
 }) {
   const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
   const isRecruiter = userRole === 'recruiter' || userRole === 'company';
-  const isSpecialAdmin = user?.email === 'veugenixtech@gmail.com';
+  const isSpecialAdmin = user?.email === 'vuegenixtech@gmail.com';
   const [searchTerm, setSearchTerm] = useState('');
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
 
@@ -132,7 +138,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     if (isAdmin) {
       return query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50));
     } else {
-      return query(collection(db, 'applications'), where('userId', '==', user.uid));
+      return query(collection(db, 'applications'), where('uid', '==', user.uid));
     }
   }, [user, isAdmin]);
 
@@ -277,6 +283,14 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                   <Shield className="w-3 h-3 inline mr-1" /> Portal
                 </button>
               )}
+              {userRole === 'mentor' && (
+                <button 
+                  onClick={() => setActiveTab('mentor_dashboard')}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_dashboard' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  <Briefcase className="w-3 h-3 inline mr-1" /> Dashboard
+                </button>
+              )}
               {(userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor' || userRole === 'mentor') && (
                 <button 
                   onClick={() => setActiveTab('applications')}
@@ -290,7 +304,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                   onClick={() => setActiveTab('tasks')}
                   className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'tasks' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
-                  <ListTodo className="w-3 h-3 inline mr-1" /> My Tasks
+                  <ListTodo className="w-3 h-3 inline mr-1" /> {userRole === 'student' ? 'Student Dash' : 'Tasks'}
                 </button>
               )}
               {userRole === 'student' && (
@@ -323,12 +337,6 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
               </button>
               {userRole === 'mentor' && (
                 <>
-                  <button 
-                    onClick={() => setActiveTab('mentor_dashboard')}
-                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_dashboard' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  >
-                    Console
-                  </button>
                   <button 
                     onClick={() => setActiveTab('mentor_apply')}
                     className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_apply' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
@@ -508,7 +516,11 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
             transition={{ duration: 0.3 }}
           >
             {activeTab === 'profile' ? (
-              <ProfileForm user={user} onClose={() => setActiveTab('tasks')} userRole={userRole} />
+              <ProfileForm 
+                user={user} 
+                onClose={() => setActiveTab(isRecruiter ? 'recruiter_explorer' : userRole === 'mentor' ? 'mentor_dashboard' : isSpecialAdmin ? 'admin_portal' : 'tasks')} 
+                userRole={userRole} 
+              />
             ) : activeTab === 'leaderboard' ? (
               <Leaderboard />
             ) : activeTab === 'recruiter_explorer' ? (

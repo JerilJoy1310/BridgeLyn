@@ -9,7 +9,8 @@ export const XP_VALUES = {
   SECTION_EXPLORE: 25,
   EVENT_PARTICIPATION: 400,
   PROFILE_ADVANCED: 750,
-  SUBMIT_APPLICATION: 150
+  SUBMIT_APPLICATION: 150,
+  FEEDBACK_RECEIVED: 450
 };
 
 export interface Badge {
@@ -25,6 +26,7 @@ export const BADGES: Record<string, Badge> = {
   PROJECT_MASTER: { id: 'project_master', title: 'Project Master', description: 'Showcased 5+ high-quality projects.', icon: 'Briefcase', color: 'blue' },
   SOCIAL_BRIDGE: { id: 'social_bridge', title: 'Social Bridge', description: 'Connected with 3+ industry mentors.', icon: 'Users', color: 'indigo' },
   TECH_WIZARD: { id: 'tech_wizard', title: 'Tech Wizard', description: 'Maintains a CGPA above 9.0.', icon: 'BrainCircuit', color: 'fuchsia' },
+  MENTOR_FAVORITE: { id: 'mentor_favorite', title: 'Mentor Favorite', description: 'Received outstanding feedback from industry mentors.', icon: 'Heart', color: 'rose' },
   TALENT_CORE: { id: 'talent_core', title: 'Talent Core', description: 'Achieved an AI score above 85.', icon: 'ShieldCheck', color: 'emerald' }
 };
 

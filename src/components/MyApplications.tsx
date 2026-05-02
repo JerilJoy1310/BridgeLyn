@@ -75,7 +75,7 @@ export default function MyApplications() {
 
     // 3. Listen for Talent Induction (Main Site Applications)
     const unsubInductions = onSnapshot(
-      query(collection(db, 'applications'), where('userId', '==', auth.currentUser.uid)),
+      query(collection(db, 'applications'), where('uid', '==', auth.currentUser.uid)),
       (snap) => {
         const inds = snap.docs.map(doc => ({
           id: doc.id,

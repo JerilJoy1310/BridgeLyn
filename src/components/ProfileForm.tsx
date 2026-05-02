@@ -40,6 +40,7 @@ interface ProfileData {
   cgpa: string;
   photoURL: string;
   interests: string[];
+  expertise?: string[];
   communicationStyle?: string[];
   availability?: string;
   projectDomains: string[];
@@ -73,6 +74,7 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
     cgpa: '',
     photoURL: user?.photoURL || '',
     interests: [],
+    expertise: [],
     communicationStyle: ['Weekly Syncs', 'Detailed Docs'],
     availability: 'medium',
     projectDomains: []
@@ -154,6 +156,12 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
         displayName: formData.name,
         photoURL: formData.photoURL,
         profileComplete: true,
+        // Sync matching factors
+        expertise: formData.expertise || [],
+        interests: formData.interests || [],
+        availability: formData.availability || 'medium',
+        communicationStyle: formData.communicationStyle || [],
+        projectDomains: formData.projectDomains || [],
         updatedAt: serverTimestamp()
       }, { merge: true });
 

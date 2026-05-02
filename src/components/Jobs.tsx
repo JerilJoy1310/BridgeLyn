@@ -122,6 +122,8 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
           return;
         }
       }
+    } else {
+      localStorage.removeItem(cacheKey); // Explicitly clear on force refresh
     }
 
     setLoading(true);
@@ -142,7 +144,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
       localStorage.setItem(cacheKey, JSON.stringify({ data: jobsWithScores, timestamp: now }));
       
       if (force) {
-        setRefreshCooldown(30);
+        setRefreshCooldown(10); // Reduced to 10s
       }
     } catch (err: any) {
       console.error("Error fetching jobs:", err);

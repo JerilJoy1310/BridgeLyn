@@ -317,9 +317,14 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
   const ai = getAI();
   const currentDate = new Date().toISOString().split('T')[0];
   
+  const randomSeed = Math.random().toString(36).substring(7);
   const basePrompt = customQuery 
-    ? `Find 5-7 current, LIVE, and ACTIVE job openings in India for "${customQuery}" specifically for ${experienceLevel} candidates.`
-    : `Find 5-7 current, LIVE, and ACTIVE job openings in India for ${experienceLevel} (e.g., software engineering, product management, data science, marketing, finance).`;
+    ? `Find 5-7 distinct, current, LIVE, and ACTIVE job openings in India for "${customQuery}" specifically for ${experienceLevel} candidates. 
+       RANDOMIZATION SEED: ${randomSeed}. 
+       SHUFFLE RESULTS: Priority for different listings than typical search.`
+    : `Find 5-7 distinct, current, LIVE, and ACTIVE job openings in India for ${experienceLevel} (e.g., software engineering, product management, data science, marketing, finance). 
+       RANDOMIZATION SEED: ${randomSeed}. 
+       SHUFFLE RESULTS: Priority for different listings than typical search.`;
 
   const prompt = `${basePrompt}
   
@@ -332,29 +337,18 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
   - Naukri: https://www.naukri.com/
   
   STRICT ACCURACY REQUIREMENTS:
-  1. ONLY return jobs that are currently accepting applications. DO NOT return expired, archived, or closed job postings.
-  2. Verify that the job posting is recent (${timeFilter}). Use the current date (${currentDate}) to validate "recent".
-  3. Double-check that the application link is a direct, functional link to the specific job posting on the source platform.
-  4. If a job listing mentions "expired", "no longer accepting applications", or "closed" in the search snippet or page content, DISCARD IT IMMEDIATELY.
-  5. Prioritize jobs posted in the last 24-72 hours for maximum accuracy.
-  6. Ensure the job is relevant to the ${experienceLevel} criteria and the search query "${customQuery}".
-  
-  For each job, provide:
-  1. Job Title
-  2. Company Name
-  3. Location
-  4. Experience Required (must match the ${experienceLevel} criteria)
-  5. A short Job Description (JD) - 2-3 sentences highlighting key responsibilities and required skills.
-  6. A direct application link to the specific job posting on LinkedIn, Naukri, Monster, or Foundit.
-  
-  Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.
+  1. ONLY return jobs that were posted TODAY or in the LAST 24 HOURS. DO NOT return older jobs if possible.
+  2. Verify that the job posting is extremely recent. Use the current date (${currentDate}) as the reference for "TODAY".
+  3. Ensure that on each request, you look for DIFFERENT sets of jobs than typical results.
+  4. Double-check that the application link is a direct, functional link to the specific job posting on the source platform.
+  5. Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.
   Only return the JSON array. Do not include any other text.`;
 
   const fetchWithRetry = async (attempt: number): Promise<any> => {
     try {
       console.log(`Fetching jobs (Attempt ${attempt + 1})...`);
       const response = await ai.models.generateContent({
-        model: "gemini-1.5-flash", // Using 1.5 Flash for higher availability/quota during spikes
+        model: "gemini-2.0-flash", 
         contents: prompt,
         config: {
           tools: [{ googleSearch: {} }],
