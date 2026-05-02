@@ -24,6 +24,7 @@ import Leaderboard from './Leaderboard';
 import { awardXP, XP_VALUES } from '../services/gamification';
 import RecruiterDashboard from './RecruiterDashboard';
 import MentorDashboard from './MentorDashboard';
+import MentorMatching from './MentorMatching';
 import InitiativesHub from './InitiativesHub';
 import EventParticipation from './EventParticipation';
 import EscalationSystem from './EscalationSystem';
@@ -66,14 +67,17 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     }
   };
 
-  const [activeTab, setActiveTab] = useState<string>(
-    isSpecialAdmin ? 'admin_portal' :
-    userRole === 'recruiter' ? 'recruiter_explorer' :
-    userRole === 'mentor' ? 'mentor_dashboard' :
-    isAdmin ? 'applications' : 'tasks'
-  );
+  const [activeTab, setActiveTab] = useState<string>('tasks');
   const [userXP, setUserXP] = useState<any>(null);
   const [userData, setUserData] = useState<any>(null);
+
+  React.useEffect(() => {
+    if (isSpecialAdmin) setActiveTab('admin_portal');
+    else if (userRole === 'recruiter') setActiveTab('recruiter_explorer');
+    else if (userRole === 'mentor') setActiveTab('mentor_dashboard');
+    else if (isAdmin) setActiveTab('applications');
+    else setActiveTab('tasks');
+  }, [userRole, isSpecialAdmin, isAdmin]);
 
   React.useEffect(() => {
     if (!user) return;
@@ -217,7 +221,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                   onClick={() => setActiveTab('recruiter_explorer')}
                   className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'recruiter_explorer' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
-                  Explorer
+                  Intelligence Node
                 </button>
               )}
               <button 
@@ -257,6 +261,12 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                     Initiatives
                   </button>
                   <button 
+                    onClick={() => setActiveTab('mentor_matching')}
+                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'mentor_matching' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                  >
+                    Mentor Sync
+                  </button>
+                  <button 
                     onClick={() => setActiveTab('events')}
                     className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'events' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
@@ -264,9 +274,9 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                   </button>
                   <button 
                     onClick={() => setActiveTab('escalate')}
-                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'escalate' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'escalate' ? 'bg-red-600 text-white shadow-lg shadow-red-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
-                    Support
+                    <ShieldAlert className="w-3 h-3 inline mr-1" /> Escalation Matrix
                   </button>
                 </>
               )}
@@ -385,6 +395,8 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
           <RecruiterDashboard user={user} onViewShowcase={onViewShowcase} />
         ) : activeTab === 'mentor_dashboard' ? (
           <MentorDashboard user={user} />
+        ) : activeTab === 'mentor_matching' ? (
+          <MentorMatching />
         ) : activeTab === 'projects' ? (
           <InitiativesHub />
         ) : activeTab === 'events' ? (

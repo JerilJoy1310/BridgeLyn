@@ -73,7 +73,7 @@ const STAGES = [
   }
 ];
 
-export default function BridgelynStreet() {
+export default function BridgelynStreet({ onStart }: { onStart?: () => void }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   return (
@@ -233,7 +233,10 @@ export default function BridgelynStreet() {
               <h4 className="text-3xl font-bold text-white font-display">We build your <span className="text-indigo-400 italic">future.</span></h4>
             </div>
 
-            <button className="group relative px-12 py-5 rounded-[24px] bg-white text-indigo-950 font-black uppercase tracking-[0.2em] text-xs hover:scale-110 active:scale-95 transition-all shadow-2xl flex items-center justify-center gap-4 mx-auto overflow-hidden">
+            <button 
+              onClick={onStart}
+              className="group relative px-12 py-5 rounded-[24px] bg-white text-indigo-950 font-black uppercase tracking-[0.2em] text-xs hover:scale-110 active:scale-95 transition-all shadow-2xl flex items-center justify-center gap-4 mx-auto overflow-hidden"
+            >
                <div className="absolute inset-0 bg-blue-600 translate-y-full group-hover:translate-y-0 transition-transform duration-500 -z-10" />
                <span className="group-hover:text-white transition-colors">Start Your Journey</span>
                <ArrowRight className="w-5 h-5 group-hover:text-white transition-colors" />

@@ -348,18 +348,33 @@ export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: strin
     try {
       console.log(`Fetching jobs (Attempt ${attempt + 1})...`);
       const response = await ai.models.generateContent({
-        model: "gemini-2.0-flash", // Upgraded to 2.0 Flash for speed + search
+        model: "gemini-1.5-flash", // Using 1.5 Flash for higher availability/quota during spikes
         contents: prompt,
         config: {
           tools: [{ googleSearch: {} }],
-          includeServerSideToolInvocations: true, // Enable hybrid tool mode for better grounding reliability
+          includeServerSideToolInvocations: true,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                company: { type: Type.STRING },
+                location: { type: Type.STRING },
+                experience: { type: Type.STRING },
+                description: { type: Type.STRING },
+                link: { type: Type.STRING }
+              },
+              required: ["title", "company", "location", "experience", "description", "link"]
+            }
+          }
         } as any,
       });
 
       const text = response.text || "[]";
       console.log("Raw job feed response:", text);
-      const cleanedText = text.replace(/```json\n?|```/g, '').trim();
-      return JSON.parse(cleanedText);
+      return JSON.parse(text);
     } catch (err: any) {
       console.error(`Job fetch error (Attempt ${attempt + 1}):`, err);
       if (attempt < retries && (err.message?.includes('429') || err.message?.includes('RESOURCE_EXHAUSTED'))) {

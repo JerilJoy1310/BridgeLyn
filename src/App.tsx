@@ -756,8 +756,10 @@ export default function App() {
         </div>
       </section>
 
-      {/* Bridgelyn Street Experience */}
-      <BridgelynStreet />
+      {/* Bridgelyn Street Journey (Moved) */}
+      <section id="journey">
+        <BridgelynStreet onStart={() => handleFeatureAccess('apply')} />
+      </section>
 
       {/* Audience Section */}
       <section id="audience" className="py-16 px-6 bg-blue-600 rounded-[40px] md:rounded-[60px] mx-4 md:mx-6 my-12 overflow-hidden relative">
@@ -788,59 +790,6 @@ export default function App() {
                 </button>
               </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Application Section */}
-      <section id="apply" className="py-16 md:py-24 px-4 md:px-6 bg-slate-900/30">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-12 md:mb-16">
-            <h2 className="text-4xl md:text-6xl font-bold text-white mb-6 tracking-tight font-display">Apply to Bridgelyn</h2>
-            <p className="text-lg md:text-xl text-slate-400 font-medium max-w-2xl mx-auto px-4 md:px-0">
-              Bridgelyn is a curated network of high-potential talent and industry experts. Submit your application to join our exclusive ecosystem.
-            </p>
-          </div>
-
-          <div className="p-8 md:p-16 rounded-[40px] md:rounded-[60px] bg-gradient-to-br from-blue-600/10 to-indigo-600/10 border border-white/10 backdrop-blur-xl relative overflow-hidden group">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.1),transparent_70%)]" />
-            <div className="relative z-10 text-center space-y-8 md:space-y-10">
-              <div className="w-20 h-20 md:w-24 md:h-24 rounded-[24px] md:rounded-[32px] bg-blue-600 text-white flex items-center justify-center mx-auto shadow-2xl shadow-blue-600/20 group-hover:scale-110 transition-transform">
-                <Send className="w-10 h-10 md:w-12 md:h-12" />
-              </div>
-              
-              <div className="space-y-4 md:space-y-6">
-                <h3 className="text-2xl md:text-3xl font-bold text-white">Start Your Application</h3>
-                <p className="text-base md:text-lg text-slate-300 leading-relaxed">
-                  Fill out our simple application form with your details, portfolio, and intent. Our team reviews every application manually.
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-4 md:gap-6 pt-4">
-                <button 
-                  onClick={() => handleFeatureAccess('apply')}
-                  className="px-8 md:px-12 py-5 md:py-6 rounded-2xl md:rounded-3xl bg-white text-slate-900 font-bold text-xl md:text-2xl hover:bg-slate-100 transition-all shadow-2xl shadow-white/10 flex items-center justify-center gap-4 active:scale-95"
-                >
-                  <Send className="w-6 h-6 md:w-8 md:h-8" /> Apply Now
-                </button>
-                <p className="text-slate-500 font-bold tracking-widest uppercase text-[10px] md:text-xs">
-                  Response time: 24-48 hours
-                </p>
-              </div>
-
-              <div className="pt-8 md:pt-12 grid grid-cols-1 sm:grid-cols-3 gap-6 md:gap-8 border-t border-white/10">
-                {[
-                  { label: 'Step 1', text: 'Sign In with Google' },
-                  { label: 'Step 2', text: 'Fill Application' },
-                  { label: 'Step 3', text: 'Manual Review' },
-                ].map((step, i) => (
-                  <div key={i} className="space-y-1 md:space-y-2">
-                    <p className="text-blue-400 text-[10px] md:text-xs font-bold uppercase tracking-widest">{step.label}</p>
-                    <p className="text-white font-bold text-sm md:text-base">{step.text}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       </section>

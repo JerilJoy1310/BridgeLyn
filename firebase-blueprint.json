@@ -63,7 +63,18 @@
               "title": { "type": "string" },
               "description": { "type": "string" },
               "link": { "type": "string", "format": "uri" },
-              "image": { "type": "string", "format": "uri" }
+              "image": { "type": "string", "format": "uri" },
+              "metrics": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": { "type": "string" },
+                    "value": { "type": "string" }
+                  }
+                },
+                "description": "Quantifiable achievements e.g. 'Improved performance by 15%'"
+              }
             },
             "required": ["title", "description"]
           },
@@ -181,6 +192,18 @@
         "domain": { "type": "string" },
         "abstract": { "type": "string" },
         "requiredSkills": { "type": "array", "items": { "type": "string" } },
+        "openRoles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "skills": { "type": "array", "items": { "type": "string" } },
+              "description": { "type": "string" }
+            }
+          }
+        },
         "totalSlots": { "type": "number" },
         "filledSlots": { "type": "number" },
         "members": { "type": "array", "items": { "type": "string" } },
@@ -189,6 +212,21 @@
       },
       "required": ["creatorId", "title", "domain", "totalSlots"]
     },
+    "ProjectApplication": {
+      "title": "Project Application",
+      "description": "Stores applications for specific roles in collaborative projects.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "applicantId": { "type": "string" },
+        "roleId": { "type": "string" },
+        "roleTitle": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "appliedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "applicantId", "roleId", "status"]
+    },
     "MentorApplication": {
       "title": "Mentor Application",
       "description": "Stores applications for becoming a mentor.",
@@ -196,14 +234,30 @@
       "properties": {
         "uid": { "type": "string" },
         "category": { "type": "string", "enum": ["Industry Professional", "Other"] },
-        "proactiveness": { "type": "number" },
-        "technicalExpertise": { "type": "number" },
-        "leadershipSkills": { "type": "number" },
-        "communication": { "type": "number" },
+        "company": { "type": "string" },
+        "designation": { "type": "string" },
+        "experience": { "type": "string" },
+        "linkedin": { "type": "string" },
+        "expertise": { "type": "array", "items": { "type": "string" } },
+        "interests": { "type": "array", "items": { "type": "string" } },
+        "projects": { "type": "array", "items": { "type": "string" } },
+        "motivation": { "type": "string" },
         "status": { "type": "string", "enum": ["pending", "reviewing", "approved", "rejected"] },
         "submittedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "category", "status"]
+    },
+    "ConnectionRequest": {
+      "title": "Mentor Connection Request",
+      "description": "Stores requests from students to connect with a mentor.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "mentorId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "requestedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "mentorId", "status"]
     },
     "EscalationTicket": {
       "title": "Escalation Ticket",
@@ -285,6 +339,14 @@
     "/escalation_tickets/{ticketId}": {
       "schema": "EscalationTicket",
       "description": "Issue tracking tickets."
+    },
+    "/connection_requests/{requestId}": {
+      "schema": "ConnectionRequest",
+      "description": "Manual connection requests to mentors."
+    },
+    "/project_applications/{applicationId}": {
+      "schema": "ProjectApplication",
+      "description": "Applications for project roles."
     },
     "/tasks/{taskId}": {
       "schema": "Task",

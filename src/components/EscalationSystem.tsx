@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   AlertTriangle, 
@@ -11,10 +11,13 @@ import {
   AlertCircle,
   Hash,
   Search,
-  ArrowRight
+  ArrowRight,
+  User,
+  Users,
+  ChevronDown
 } from 'lucide-react';
-import { auth, db } from '../firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { collection, addDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
 
 const ESCALATION_LEVELS = [
   { level: 1, title: 'Assigned Mentor', desc: 'Direct resolution with your personal guide.' },
@@ -26,11 +29,32 @@ export default function EscalationSystem() {
   const [ticket, setTicket] = useState({
     subject: '',
     targetName: '',
+    targetId: '',
     description: '',
-    urgency: 'medium'
+    urgency: 'medium',
+    category: 'mentor'
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [mentors, setMentors] = useState<any[]>([]);
+  const [loadingMentors, setLoadingMentors] = useState(false);
+  const [showMentorDropdown, setShowMentorDropdown] = useState(false);
+
+  useEffect(() => {
+    const fetchMentors = async () => {
+      setLoadingMentors(true);
+      try {
+        const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
+        const snap = await getDocs(q);
+        setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      } catch (err) {
+        console.error("Failed to fetch mentors for escalation:", err);
+      } finally {
+        setLoadingMentors(false);
+      }
+    };
+    fetchMentors();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,24 +76,33 @@ export default function EscalationSystem() {
       const { sendEmail } = await import('../services/emailService');
       await sendEmail(
         'vuegenixtech@gmail.com',
-        `URGENT ESCALATION: ${ticket.subject}`,
+        `URGENT MENTOR ESCALATION: ${ticket.subject}`,
         `
-          <div style="font-family: sans-serif; padding: 20px; border-left: 5px solid #ef4444; background: #fef2f2;">
-            <h2 style="color: #ef4444;">Shield Protocol Activated</h2>
-            <p><strong>Student:</strong> ${auth.currentUser.email}</p>
-            <p><strong>Target:</strong> ${ticket.targetName}</p>
-            <p><strong>Issue:</strong> ${ticket.subject}</p>
-            <p style="padding: 15px; background: white; border-radius: 8px;">${ticket.description}</p>
-            <p><strong>Urgency:</strong> ${ticket.urgency.toUpperCase()}</p>
-            <hr>
-            <p style="font-size: 12px; color: #64748b;">BridgeLyn Internal Governance Engine</p>
+          <div style="font-family: sans-serif; padding: 20px; border-left: 5px solid #ef4444; background: #fef2f2; border-radius: 0 20px 20px 0;">
+            <h2 style="color: #ef4444; font-weight: 900; letter-spacing: -1px;">SHIELD PROTOCOL ACTIVATED</h2>
+            <p style="color: #64748b; font-size: 14px;">A formal escalation has been initiated by a student.</p>
+            
+            <div style="margin: 20px 0; padding: 15px; background: white; border-radius: 12px; border: 1px solid #fee2e2;">
+              <p><strong>Initiator (Student):</strong> ${auth.currentUser.email}</p>
+              <p><strong>Escalated Mentor:</strong> ${ticket.targetName} (${ticket.targetId || 'Manual Entry'})</p>
+              <p><strong>Subject:</strong> ${ticket.subject}</p>
+              <p><strong>Urgency:</strong> <span style="color: #ef4444; font-weight: bold;">${ticket.urgency.toUpperCase()}</span></p>
+            </div>
+
+            <div style="margin: 20px 0; padding: 15px; background: #fff1f2; border-radius: 12px; border-left: 4px solid #ef4444;">
+              <h4 style="margin: 0 0 10px 0; color: #991b1b;">Conflict Description</h4>
+              <p style="color: #451a1a; line-height: 1.6;">${ticket.description}</p>
+            </div>
+
+            <hr style="border: none; border-top: 1px solid #fee2e2; margin: 20px 0;">
+            <p style="font-size: 10px; color: #94a3b8; font-weight: bold; text-transform: uppercase; letter-spacing: 2px;">BridgeLyn Internal Governance & Safety Engine</p>
           </div>
         `
       );
 
       setSuccess(true);
     } catch (err) {
-      console.error(err);
+      handleFirestoreError(err, OperationType.WRITE, 'escalations');
     } finally {
       setIsSubmitting(false);
     }
@@ -150,15 +183,66 @@ export default function EscalationSystem() {
                   onChange={(e) => setTicket(p => ({ ...p, subject: e.target.value }))}
                 />
               </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Target Personnel</label>
-                <input 
-                  type="text" required
-                  className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white text-sm outline-none focus:ring-2 focus:ring-red-500"
-                  placeholder="Name of Mentor/Officer"
-                  value={ticket.targetName}
-                  onChange={(e) => setTicket(p => ({ ...p, targetName: e.target.value }))}
-                />
+              <div className="space-y-2 relative">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Target Mentor</label>
+                <div 
+                  onClick={() => setShowMentorDropdown(!showMentorDropdown)}
+                  className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white text-sm outline-none focus:ring-2 focus:ring-red-500 flex justify-between items-center cursor-pointer"
+                >
+                  <span className={ticket.targetName ? 'text-white' : 'text-slate-500'}>
+                    {ticket.targetName || 'Select Mentor for Escalation'}
+                  </span>
+                  <ChevronDown className={`w-4 h-4 transition-transform ${showMentorDropdown ? 'rotate-180' : ''}`} />
+                </div>
+                
+                <AnimatePresence>
+                  {showMentorDropdown && (
+                    <motion.div 
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 10 }}
+                      className="absolute z-50 top-full left-0 right-0 mt-2 bg-slate-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden max-h-60 overflow-y-auto custom-scrollbar"
+                    >
+                      {loadingMentors ? (
+                        <div className="p-4 text-center text-xs text-slate-500 font-bold uppercase tracking-widest">Scanning Nodes...</div>
+                      ) : mentors.length > 0 ? (
+                        mentors.map(m => (
+                          <div 
+                            key={m.id}
+                            onClick={() => {
+                              setTicket(p => ({ ...p, targetName: m.name, targetId: m.id }));
+                              setShowMentorDropdown(false);
+                            }}
+                            className="p-4 hover:bg-white/5 cursor-pointer border-b border-white/5 last:border-0 flex items-center gap-3 group"
+                          >
+                            <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:bg-blue-600 group-hover:text-white transition-all text-xs font-bold">
+                              {m.name?.charAt(0)}
+                            </div>
+                            <div>
+                              <div className="text-white text-xs font-bold">{m.name}</div>
+                              <div className="text-[8px] text-slate-500 font-bold uppercase tracking-widest">{m.company}</div>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="p-4 text-center text-xs text-slate-500">No active mentors found in grid.</div>
+                      )}
+                      <div className="p-4 bg-white/5 border-t border-white/5">
+                        <input 
+                          type="text"
+                          placeholder="Or type manual name..."
+                          className="w-full bg-transparent text-[10px] text-white outline-none"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              setTicket(p => ({ ...p, targetName: (e.target as HTMLInputElement).value, targetId: '' }));
+                              setShowMentorDropdown(false);
+                            }
+                          }}
+                        />
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
            </div>
 

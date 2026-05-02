@@ -234,7 +234,7 @@ export default function RecruiterDashboard({ user, onViewShowcase }: { user: any
                </button>
             </div>
           </div>
-          <h2 className="text-5xl font-bold text-white font-display tracking-tight">Talent <span className="text-blue-400">Intelligence</span> Matrix</h2>
+          <h2 className="text-5xl font-bold text-white font-display tracking-tight">Recruiter <span className="text-blue-400">Intelligence Node</span></h2>
           <p className="text-slate-400 max-w-2xl font-medium">Student identities are masked by default. Request access to decrypt PII and view full verification logs.</p>
         </div>
       </div>

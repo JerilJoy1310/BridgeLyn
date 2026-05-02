@@ -23,11 +23,14 @@ export default function MentorOnboarding() {
   const [success, setSuccess] = useState(false);
   const [formData, setFormData] = useState({
     category: 'Industry Professional',
+    industry: '',
     company: '',
     experience: '',
     linkedin: '',
     motivation: '',
-    expertise: [] as string[]
+    expertise: [] as string[],
+    interests: [] as string[],
+    projects: [] as string[]
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -142,6 +145,19 @@ export default function MentorOnboarding() {
                 </div>
               </div>
               <div className="space-y-2">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Professional Industry</label>
+                <div className="relative group">
+                  <Target className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input 
+                    type="text" required
+                    className="w-full pl-12 pr-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                    placeholder="e.g. Aerospace, DeepTech, EdTech"
+                    value={formData.industry}
+                    onChange={(e) => setFormData(p => ({ ...p, industry: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Experience (Years)</label>
                 <div className="relative group">
                   <Award className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
@@ -155,6 +171,19 @@ export default function MentorOnboarding() {
                 </div>
               </div>
               <div className="space-y-2">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">LinkedIn Portfolio</label>
+                <div className="relative group">
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input 
+                    type="url" required
+                    className="w-full pl-12 pr-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                    placeholder="https://linkedin.com/in/username"
+                    value={formData.linkedin}
+                    onChange={(e) => setFormData(p => ({ ...p, linkedin: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Areas of Expertise</label>
                 <input 
                   type="text" required
@@ -162,6 +191,26 @@ export default function MentorOnboarding() {
                   placeholder="AI, FinTech, SpaceTech..."
                   value={formData.expertise.join(', ')}
                   onChange={(e) => setFormData(p => ({ ...p, expertise: e.target.value.split(',').map(s => s.trim()) }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Shared Interests (Hobbies)</label>
+                <input 
+                  type="text" required
+                  className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                  placeholder="Photography, Chess, Trekking..."
+                  value={formData.interests.join(', ')}
+                  onChange={(e) => setFormData(p => ({ ...p, interests: e.target.value.split(',').map(s => s.trim()) }))}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Notable Projects (Titles)</label>
+                <input 
+                  type="text" required
+                  className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                  placeholder="OpenSource Lib, Mars Rover, BioTech Patent..."
+                  value={formData.projects.join(', ')}
+                  onChange={(e) => setFormData(p => ({ ...p, projects: e.target.value.split(',').map(s => s.trim()) }))}
                 />
               </div>
             </div>

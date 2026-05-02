@@ -33,6 +33,7 @@ import {
   query, 
   where, 
   getDocs, 
+  getDoc,
   addDoc, 
   serverTimestamp, 
   onSnapshot,
@@ -151,7 +152,18 @@ export default function AdminPortal() {
     try {
       await updateDoc(doc(db, 'mentor_applications', appId), { status, updatedAt: serverTimestamp() });
       if (status === 'approved') {
-        await updateDoc(doc(db, 'users', userId), { role: 'mentor' });
+        const appSnap = await getDoc(doc(db, 'mentor_applications', appId));
+        const appData = appSnap.exists() ? appSnap.data() : {};
+        
+        await updateDoc(doc(db, 'users', userId), { 
+          role: 'mentor',
+          isAuthorized: true,
+          expertise: appData.expertise || [],
+          interests: appData.interests || [],
+          projects: appData.projects || [],
+          company: appData.company || '',
+          experience: appData.experience || ''
+        });
       }
       
       await sendEmail(
@@ -419,6 +431,14 @@ export default function AdminPortal() {
                         <div className="flex items-center gap-4 text-xs font-medium text-slate-500">
                            <span className="flex items-center gap-1.5"><Briefcase className="w-4 h-4 text-blue-400" /> {app.company}</span>
                            <span className="flex items-center gap-1.5"><Award className="w-4 h-4 text-amber-400" /> {app.experience} EXP</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                           {app.expertise?.slice(0, 3).map((e: string, i: number) => (
+                             <span key={i} className="px-2 py-0.5 rounded-lg bg-blue-500/10 text-blue-400 text-[8px] font-bold uppercase tracking-wider">{e}</span>
+                           ))}
+                           {app.interests?.slice(0, 2).map((e: string, i: number) => (
+                             <span key={i} className="px-2 py-0.5 rounded-lg bg-pink-500/10 text-pink-400 text-[8px] font-bold uppercase tracking-wider">{e}</span>
+                           ))}
                         </div>
                       </div>
                    </div>

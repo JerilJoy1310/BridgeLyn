@@ -31,11 +31,17 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getProjectFeedback } from '../lib/gemini';
 
+interface Metric {
+  label: string;
+  value: string;
+}
+
 interface Project {
   title: string;
   description: string;
   link: string;
   image: string;
+  metrics?: Metric[];
 }
 
 interface ShowcaseData {
@@ -465,6 +471,18 @@ function ShowcaseDisplay({ data, userData, isOwner }: { data: ShowcaseData, user
               <div className="p-6 md:p-8">
                 <h4 className="text-lg md:text-xl font-bold text-white mb-2 md:mb-3 group-hover:text-blue-400 transition-colors">{project.title}</h4>
                 <p className="text-slate-400 text-xs md:text-sm leading-relaxed mb-4 md:mb-6 line-clamp-3">{project.description}</p>
+                
+                {project.metrics && project.metrics.length > 0 && (
+                  <div className="grid grid-cols-2 gap-3 mb-6">
+                    {project.metrics.map((metric, idx) => (
+                      <div key={idx} className="p-3 rounded-xl bg-white/5 border border-white/5">
+                        <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mb-1">{metric.label}</div>
+                        <div className="text-sm font-bold text-blue-400 tracking-tight">{metric.value}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {project.link && (
                   <a 
                     href={project.link} 
@@ -521,9 +539,32 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
     setFormData({ ...formData, projects: newProjects });
   };
 
-  const updateProject = (index: number, field: keyof Project, value: string) => {
+  const updateProject = (index: number, field: keyof Project, value: any) => {
     const newProjects = [...formData.projects];
     newProjects[index] = { ...newProjects[index], [field]: value };
+    setFormData({ ...formData, projects: newProjects });
+  };
+
+  const addMetric = (projectIndex: number) => {
+    const newProjects = [...formData.projects];
+    const metrics = [...(newProjects[projectIndex].metrics || []), { label: '', value: '' }];
+    newProjects[projectIndex] = { ...newProjects[projectIndex], metrics };
+    setFormData({ ...formData, projects: newProjects });
+  };
+
+  const updateMetric = (projectIndex: number, metricIndex: number, field: keyof Metric, value: string) => {
+    const newProjects = [...formData.projects];
+    const metrics = [...(newProjects[projectIndex].metrics || [])];
+    metrics[metricIndex] = { ...metrics[metricIndex], [field]: value };
+    newProjects[projectIndex] = { ...newProjects[projectIndex], metrics };
+    setFormData({ ...formData, projects: newProjects });
+  };
+
+  const removeMetric = (projectIndex: number, metricIndex: number) => {
+    const newProjects = [...formData.projects];
+    const metrics = [...(newProjects[projectIndex].metrics || [])];
+    metrics.splice(metricIndex, 1);
+    newProjects[projectIndex] = { ...newProjects[projectIndex], metrics };
     setFormData({ ...formData, projects: newProjects });
   };
 
@@ -673,6 +714,45 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
                       <img src={project.image} alt="Preview" className="w-full h-full object-cover" />
                     </div>
                   )}
+                </div>
+                <div className="md:col-span-2 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Quantifiable Metrics</label>
+                    <button 
+                      type="button" 
+                      onClick={() => addMetric(i)}
+                      className="text-[10px] font-bold text-blue-400 uppercase tracking-widest hover:text-blue-300"
+                    >
+                      + Add Metric
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {project.metrics?.map((metric, mIdx) => (
+                      <div key={mIdx} className="flex items-center gap-3 bg-white/5 p-3 rounded-xl border border-white/10 group/metric">
+                        <input 
+                          type="text"
+                          value={metric.label}
+                          onChange={(e) => updateMetric(i, mIdx, 'label', e.target.value)}
+                          className="flex-1 bg-transparent border-b border-white/10 text-[10px] font-bold text-white uppercase outline-none focus:border-blue-500"
+                          placeholder="e.g. PERFORMANCE"
+                        />
+                        <input 
+                          type="text"
+                          value={metric.value}
+                          onChange={(e) => updateMetric(i, mIdx, 'value', e.target.value)}
+                          className="flex-1 bg-transparent border-b border-white/10 text-[10px] font-bold text-blue-400 outline-none focus:border-blue-500"
+                          placeholder="e.g. + 15%"
+                        />
+                        <button 
+                          type="button" 
+                          onClick={() => removeMetric(i, mIdx)}
+                          className="p-1 text-slate-600 hover:text-rose-500 opacity-0 group-hover/metric:opacity-100 transition-opacity"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
