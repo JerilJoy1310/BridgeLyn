@@ -48,15 +48,18 @@ export default async function handler(req: any, res: any) {
     6. Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.
     Only return the JSON array. Do not include any other text.`;
 
-    const result = await ai.models.generateContent({
-      model: "gemini-2.0-flash",
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       config: {
         tools: [{ googleSearch: {} }],
+        toolConfig: {
+          includeServerSideToolInvocations: true,
+        },
       } as any,
     });
 
-    const text = result.text || "[]";
+    const text = response.text || "[]";
     const cleanedText = text.replace(/```json\n?|```/g, "").trim();
     
     try {

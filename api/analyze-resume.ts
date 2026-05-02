@@ -42,7 +42,7 @@ export default async function handler(req: any, res: any) {
         - "summary": "string"
       `;
 
-      const result = await ai.models.generateContent({
+      const response = await ai.models.generateContent({
         model: modelName,
         contents: [{
           role: "user",
@@ -77,16 +77,16 @@ export default async function handler(req: any, res: any) {
         } as any,
       });
 
-      const text = result.text || "{}";
+      const text = response.text || "{}";
       return JSON.parse(text.replace(/```json\n?|```/g, "").trim());
     };
 
     try {
-      const analysis = await runAnalysis("gemini-1.5-pro");
+      const analysis = await runAnalysis("gemini-3.1-pro-preview");
       res.status(200).json(analysis);
     } catch (proErr) {
       console.warn("Pro model failed, trying Flash:", proErr);
-      const analysis = await runAnalysis("gemini-1.5-flash"); // or 2.0-flash
+      const analysis = await runAnalysis("gemini-3-flash-preview");
       res.status(200).json(analysis);
     }
   } catch (err: any) {
