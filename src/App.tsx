@@ -65,6 +65,8 @@ import ResumeChecker from './components/ResumeChecker';
 import Conferences from './components/Conferences';
 import SecurityLayer from './components/SecurityLayer';
 import { AboutCreator } from './components/AboutCreator';
+import SuperAdminPortal from './components/SuperAdminPortal';
+import ContactModal from './components/ContactModal';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { ADMIN_EMAIL } from './services/emailService';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -75,13 +77,22 @@ export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeMegaMenu, setActiveMegaMenu] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker'>('landing');
+  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker' | 'admin_portal'>('landing');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [user, loading, error] = useAuthState(auth);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
+  const [isContactModalOpen, setIsContactModalOpen] = useState(false);
 
   useEffect(() => {
+    // Secret Route Detection
+    const path = window.location.pathname;
+    if (path === '/Bridgelyn-portal') {
+      setView('admin_portal');
+      // Clean URL
+      window.history.replaceState({}, document.title, '/');
+    }
+
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
@@ -234,8 +245,8 @@ export default function App() {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="min-h-screen bg-[#020617]"
           >
-            <nav className={`fixed top-9 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
-              <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+            <nav className={`fixed top-0 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
+              <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center">
                 <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
                   <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
                 </button>
@@ -258,8 +269,8 @@ export default function App() {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="min-h-screen bg-[#020617]"
           >
-            <nav className={`fixed top-9 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
-              <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+            <nav className={`fixed top-0 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
+              <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center">
                 <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
                   <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
                 </button>
@@ -282,8 +293,8 @@ export default function App() {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="min-h-screen bg-[#020617]"
           >
-            <nav className={`fixed top-9 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
-              <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+            <nav className={`fixed top-0 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
+              <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center">
                 <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
                   <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
                 </button>
@@ -326,6 +337,15 @@ export default function App() {
               onBack={() => setView('landing')} 
               onSuccess={() => setView('landing')} 
             />
+          </motion.div>
+        ) : view === 'admin_portal' ? (
+          <motion.div
+            key="admin_portal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <SuperAdminPortal />
           </motion.div>
         ) : (
           <motion.div
@@ -373,8 +393,8 @@ export default function App() {
       )}
 
       {/* Navigation */}
-      <nav className={`fixed top-9 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3' : 'bg-transparent py-4'}`}>
-        <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+      <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3' : 'bg-transparent py-4'}`}>
+        <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center">
           <div className="flex items-center gap-2 text-lg md:text-xl font-bold tracking-tight text-white font-display">
             <Globe className="w-5 h-5 md:w-6 md:h-6 text-blue-500" /> Bridgelyn
           </div>
@@ -580,12 +600,12 @@ export default function App() {
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-              className="text-5xl sm:text-7xl md:text-9xl font-bold text-white tracking-tight mb-8 leading-[1.1] md:leading-[1.05] font-display"
+              className="text-4xl sm:text-7xl md:text-9xl font-bold text-white tracking-tight mb-8 leading-[1.1] md:leading-[1.05] font-display"
             >
               Connecting <span className="text-gradient-blue">Ambition</span> <br className="hidden sm:block" />
               with <span className="text-gradient-silver">Experience</span>
             </motion.h1>
-            <p className="text-lg md:text-2xl text-slate-400 max-w-3xl mx-auto mb-12 leading-relaxed font-medium px-4 md:px-0">
+            <p className="text-base md:text-2xl text-slate-400 max-w-3xl mx-auto mb-12 leading-relaxed font-medium px-4 md:px-0">
               A curated network connecting high-potential students with industry professionals — through trust, not noise.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-6 px-6 sm:px-0">
@@ -680,9 +700,9 @@ export default function App() {
       <CommunityLinks />
 
       {/* The Problem Section */}
-      <section id="problem" className="py-16 px-6 bg-slate-900/30">
+      <section id="problem" className="py-20 md:py-32 px-6 bg-slate-900/30">
         <div className="max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
+          <div className="grid lg:grid-cols-2 gap-12 md:gap-24 items-center">
             <div className="order-2 lg:order-1">
               <img 
                 src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=2070" 
@@ -692,8 +712,8 @@ export default function App() {
               />
             </div>
             <div className="order-1 lg:order-2">
-              <h2 className="text-4xl md:text-6xl font-bold text-white mb-8 md:mb-10 tracking-tight leading-[1.1] font-display">
-                Today, access is <br />
+              <h2 className="text-4xl md:text-6xl font-bold text-white mb-6 md:mb-10 tracking-tight leading-[1.1] font-display">
+                Today, access is <br className="hidden md:block" />
                 <span className="text-red-400">broken.</span>
               </h2>
               <div className="space-y-6 md:space-y-8">
@@ -839,12 +859,12 @@ export default function App() {
             >
               <Send className="w-5 h-5" /> Start Application
             </button>
-            <a 
-              href="mailto:vuegenixtech@gmail.com" 
+            <button 
+              onClick={() => setIsContactModalOpen(true)}
               className="px-6 md:px-8 py-4 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-base md:text-lg hover:bg-white/10 transition-all flex items-center gap-3 w-full md:w-auto justify-center"
             >
-              <Mail className="w-5 h-5" /> vuegenixtech@gmail.com
-            </a>
+              <Mail className="w-5 h-5" /> Send a Message
+            </button>
           </div>
         </div>
       </section>
@@ -936,6 +956,8 @@ export default function App() {
       
       {/* Chatbot Overlay */}
       <Chatbot />
+      
+      <ContactModal isOpen={isContactModalOpen} onClose={() => setIsContactModalOpen(false)} />
     </div>
   );
 }

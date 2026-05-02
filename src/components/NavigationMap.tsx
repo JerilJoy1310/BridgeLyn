@@ -89,9 +89,9 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
         </div>
 
         {/* The Street Layout */}
-        <div className="relative py-20">
+        <div className="relative py-20 px-4 md:px-0">
           {/* The Road (Central Rail) */}
-          <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-2 md:w-4 z-0">
+          <div className="absolute left-6 md:left-1/2 -translate-x-1/2 top-0 bottom-0 w-1 md:w-4 z-0">
             {/* The main road track */}
             <div className="absolute inset-0 bg-slate-800/30 rounded-full border border-white/5" />
             
@@ -151,13 +151,13 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
               
               return (
                 <div key={item.label} className="flex items-center justify-center w-full">
-                  <div className={`flex items-center w-full max-w-6xl ${isLeft ? 'flex-row' : 'flex-row-reverse'}`}>
+                  <div className={`flex items-center w-full max-w-6xl flex-row md:${isLeft ? 'flex-row' : 'flex-row-reverse'} md:justify-center pl-10 md:pl-0`}>
                     {/* Building Side */}
                     <motion.div 
-                      initial={{ opacity: 0, x: isLeft ? -50 : 50 }}
+                      initial={{ opacity: 0, x: 50 }}
                       whileInView={{ opacity: 1, x: 0 }}
                       viewport={{ once: true, margin: "-100px" }}
-                      className={`w-[80%] md:w-[45%] ${isLeft ? 'text-right pr-8 md:pr-24' : 'text-left pl-8 md:pl-24'}`}
+                      className={`w-full md:w-[45%] text-left ${isLeft ? 'md:text-right md:pr-24' : 'md:text-left md:pl-24'}`}
                     >
                       <button 
                         onClick={() => {

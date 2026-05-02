@@ -362,6 +362,21 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // System Notifications
+    match /system_notifications/{notificationId} {
+      function isValidNotification(data) {
+        return data.type in ['contact_form', 'feedback', 'mentor_interest', 'system_alert'] &&
+               data.fromEmail is string &&
+               data.message is string &&
+               data.status in ['unread', 'handled', 'archived'] &&
+               data.createdAt is timestamp;
+      }
+      
+      allow read: if isSuperAdmin();
+      allow create: if true; // Allow anonymous submissions (e.g. contact form)
+      allow update, delete: if isSuperAdmin();
+    }
+
     // Default deny
     match /{path=**} {
       allow read, write: if false;

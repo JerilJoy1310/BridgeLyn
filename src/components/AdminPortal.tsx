@@ -25,6 +25,8 @@ import {
   ChevronRight,
   XCircle,
   Award,
+  ArrowUpRight,
+  GraduationCap,
   User as UserIcon
 } from 'lucide-react';
 import { auth, db } from '../firebase';
@@ -69,7 +71,7 @@ interface Task {
 }
 
 export default function AdminPortal() {
-  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests'>('tasks');
+  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests' | 'student_apps'>('tasks');
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accessRequests, setAccessRequests] = useState<any[]>([]);
@@ -77,6 +79,7 @@ export default function AdminPortal() {
   const [escalations, setEscalations] = useState<any[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState<User[]>([]);
   const [dataRequests, setDataRequests] = useState<any[]>([]);
+  const [studentApps, setStudentApps] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -98,6 +101,10 @@ export default function AdminPortal() {
       })) as User[];
       setUsers(userList);
       setPendingApprovals(userList.filter(u => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
+    });
+
+    const unsubApps = onSnapshot(query(collection(db, 'applications'), orderBy('createdAt', 'desc')), (snap) => {
+      setStudentApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     });
 
     // 2. Real-time Listeners
@@ -124,6 +131,7 @@ export default function AdminPortal() {
 
     return () => {
       unsubUsers();
+      unsubApps();
       unsubTasks();
       unsubAccess();
       unsubMentors();
@@ -221,9 +229,10 @@ export default function AdminPortal() {
         )}
       </AnimatePresence>
       {/* Metrics Header */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-6">
         {[
           { label: 'Inductions', count: pendingApprovals.length, icon: UserIcon, color: 'emerald', view: 'approvals' },
+          { label: 'Talent Apps', count: studentApps.length, icon: GraduationCap, color: 'blue', view: 'student_apps' },
           { label: 'Security', count: accessRequests.length, icon: Lock, color: 'amber', view: 'access' },
           { label: 'Data Requests', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' },
           { label: 'Mentors', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
@@ -344,6 +353,79 @@ export default function AdminPortal() {
                 ))}
               </div>
             )}
+          </motion.div>
+        )}
+
+        {activeView === 'student_apps' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+             <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Talent Discovery Queue</h3>
+             {studentApps.length === 0 ? <p className="text-slate-500 text-center py-20">Zero talent applications in pipeline.</p> : (
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                 {studentApps.map(app => (
+                   <div key={app.id} className="p-8 rounded-[40px] bg-slate-900 border border-white/10 space-y-6 group hover:border-blue-500/30 transition-all relative overflow-hidden">
+                      <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 blur-3xl -z-10" />
+                      <div className="flex items-center justify-between">
+                         <div className="flex items-center gap-4">
+                           <div className="w-14 h-14 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20">
+                             {app.type === 'Student' ? <GraduationCap className="w-7 h-7" /> : <Briefcase className="w-7 h-7" />}
+                           </div>
+                           <div>
+                             <div className="text-[8px] font-black text-blue-500 uppercase tracking-widest">{app.type} Application</div>
+                             <h4 className="text-xl font-bold text-white mt-1">{app.name}</h4>
+                             <p className="text-[10px] text-slate-500 font-mono">{app.email}</p>
+                           </div>
+                         </div>
+                         <div className="text-right">
+                            <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-[8px] font-black uppercase tracking-widest">{app.status}</span>
+                         </div>
+                      </div>
+                      <div className="grid md:grid-cols-2 gap-4">
+                         <div className="space-y-1">
+                            <p className="text-[8px] font-bold text-slate-500 uppercase tracking-wider">Organization / Domain</p>
+                            <p className="text-xs text-slate-300 font-medium">{app.organization || 'N/A'}</p>
+                         </div>
+                         <div className="space-y-1">
+                            <p className="text-[8px] font-bold text-slate-500 uppercase tracking-wider">Target Title</p>
+                            <p className="text-xs text-slate-300 font-medium">{app.role || 'N/A'}</p>
+                         </div>
+                         <div className="space-y-1">
+                            <p className="text-[8px] font-bold text-slate-500 uppercase tracking-wider">Communication Channel</p>
+                            <p className="text-xs text-slate-300 font-medium">{app.phone || 'N/A'}</p>
+                         </div>
+                         <div className="space-y-1">
+                            <p className="text-[8px] font-bold text-slate-500 uppercase tracking-wider">Verification Link</p>
+                            <a href={app.portfolio} target="_blank" rel="noreferrer" className="text-xs text-blue-400 hover:underline flex items-center gap-1 group/link">
+                               Profile Access <ArrowUpRight className="w-3 h-3 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5 transition-transform" />
+                            </a>
+                         </div>
+                      </div>
+                      <div className="p-5 rounded-3xl bg-black/40 border border-white/5">
+                         <p className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mb-2">Intent Statement</p>
+                         <p className="text-xs text-slate-400 leading-relaxed italic line-clamp-3">"{app.whyBridgelyn}"</p>
+                      </div>
+                      <div className="flex gap-3">
+                         <button 
+                           onClick={async () => {
+                             if(window.confirm('Archive this application?')) await deleteDoc(doc(db, 'applications', app.id));
+                           }}
+                           className="flex-1 py-4 rounded-2xl bg-white/5 border border-white/10 text-slate-500 font-bold uppercase text-[9px] hover:bg-red-500/10 hover:text-red-500 transition-all"
+                         >
+                           Archive
+                         </button>
+                         <button 
+                           onClick={async () => {
+                             await updateDoc(doc(db, 'applications', app.id), { status: 'reviewed' });
+                             setNotification({ message: 'Marked as reviewed', type: 'success' });
+                           }}
+                           className="flex-1 py-4 rounded-2xl bg-blue-600 text-white font-black uppercase text-[9px] shadow-xl hover:bg-blue-500 transition-all"
+                         >
+                           Mark Reviewed
+                         </button>
+                      </div>
+                   </div>
+                 ))}
+               </div>
+             )}
           </motion.div>
         )}
 

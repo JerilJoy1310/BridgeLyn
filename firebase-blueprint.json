@@ -289,6 +289,22 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "title", "status", "type"]
+    },
+    "SystemNotification": {
+      "title": "System Notification",
+      "description": "Stores general inquiries, contact form submissions, and system-wide admin alerts.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["contact_form", "feedback", "mentor_interest", "system_alert"] },
+        "fromName": { "type": "string" },
+        "fromEmail": { "type": "string", "format": "email" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "metadata": { "type": "object" },
+        "status": { "type": "string", "enum": ["unread", "replied", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "fromEmail", "message", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -351,6 +367,10 @@
     "/tasks/{taskId}": {
       "schema": "Task",
       "description": "Assignments and tasks for users."
+    },
+    "/system_notifications/{notificationId}": {
+      "schema": "SystemNotification",
+      "description": "General inbox for admin notifications."
     }
   }
 }
