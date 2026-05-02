@@ -21,7 +21,7 @@ import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapsho
 import { useCollection } from 'react-firebase-hooks/firestore';
 import ProfileForm from './ProfileForm';
 import Leaderboard from './Leaderboard';
-import { awardXP, XP_VALUES } from '../services/gamification';
+import { awardXP, XP_VALUES, BADGES } from '../services/gamification';
 import RecruiterDashboard from './RecruiterDashboard';
 import MentorDashboard from './MentorDashboard';
 import MentorMatching from './MentorMatching';
@@ -31,7 +31,8 @@ import EscalationSystem from './EscalationSystem';
 import MentorOnboarding from './MentorOnboarding';
 import AdminPortal from './AdminPortal';
 import MyTasks from './MyTasks';
-import { Rocket, ShieldAlert, Award, Search as LucideSearch, Shield, ListTodo } from 'lucide-react';
+import MyApplications from './MyApplications';
+import { Rocket, ShieldAlert, Award, Search as LucideSearch, Shield, ListTodo, FileText } from 'lucide-react';
 
 export default function Dashboard({ onBack, userRole, onViewShowcase, user }: { 
   onBack: () => void, 
@@ -67,16 +68,23 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     }
   };
 
-  const [activeTab, setActiveTab] = useState<string>('tasks');
+  const [activeTab, setActiveTab] = useState<string>('');
+  const initialRoleSet = React.useRef(false);
   const [userXP, setUserXP] = useState<any>(null);
   const [userData, setUserData] = useState<any>(null);
 
   React.useEffect(() => {
-    if (isSpecialAdmin) setActiveTab('admin_portal');
-    else if (userRole === 'recruiter') setActiveTab('recruiter_explorer');
-    else if (userRole === 'mentor') setActiveTab('mentor_dashboard');
-    else if (isAdmin) setActiveTab('applications');
-    else setActiveTab('tasks');
+    if (!userRole) return;
+    
+    // Only set default tab if it hasn't been set yet
+    if (!initialRoleSet.current || !activeTab) {
+      if (isSpecialAdmin) setActiveTab('admin_portal');
+      else if (userRole === 'recruiter') setActiveTab('recruiter_explorer');
+      else if (userRole === 'mentor') setActiveTab('mentor_dashboard');
+      else if (isAdmin) setActiveTab('applications');
+      else setActiveTab('tasks');
+      initialRoleSet.current = true;
+    }
   }, [userRole, isSpecialAdmin, isAdmin]);
 
   React.useEffect(() => {
@@ -97,7 +105,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     const lastSession = localStorage.getItem('last_session_xp');
     const today = new Date().toDateString();
     if (lastSession !== today) {
-      awardXP(user.uid, XP_VALUES.DAILY_USAGE, 'Daily Reward');
+      handleAwardXP(user.uid, XP_VALUES.DAILY_USAGE, 'Daily Reward');
       localStorage.setItem('last_session_xp', today);
     }
 
@@ -106,6 +114,17 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
       unsubXP();
     };
   }, [user]);
+
+  const [notification, setNotification] = useState<{ type: 'level' | 'badge', value: any } | null>(null);
+
+  const handleAwardXP = async (uid: string, amount: number, reason: string) => {
+    const result = await awardXP(uid, amount, reason);
+    if (result.levelUp) {
+      setNotification({ type: 'level', value: result.newLevel });
+    } else if (result.badgeAwarded) {
+      setNotification({ type: 'badge', value: result.badgeAwarded });
+    }
+  };
 
   const applicationsQuery = React.useMemo(() => {
     if (!user) return null;
@@ -173,6 +192,63 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
 
   return (
     <div className="min-h-screen bg-black text-zinc-200 font-sans">
+      {/* Gamification Notifications */}
+      <AnimatePresence>
+        {notification && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-black/80 backdrop-blur-md">
+            <motion.div 
+              initial={{ scale: 0.5, opacity: 0, rotate: -10 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              exit={{ scale: 0.5, opacity: 0, rotate: 10 }}
+              className="bg-zinc-900 border-4 border-blue-600 rounded-[48px] p-12 text-center space-y-8 relative overflow-hidden shadow-[0_0_100px_rgba(37,99,235,0.3)]"
+            >
+              <div className="absolute top-0 left-0 w-full h-full bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20" />
+              
+              <div className="relative z-10">
+                <div className="w-32 h-32 rounded-3xl bg-blue-600 flex items-center justify-center mx-auto shadow-2xl animate-bounce mb-8">
+                  {notification.type === 'level' ? (
+                    <Trophy className="w-16 h-16 text-white" />
+                  ) : (
+                    <Award className="w-16 h-16 text-white" />
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-4xl font-black text-white uppercase tracking-tighter italic">
+                    {notification.type === 'level' ? 'System Evolution!' : 'Commendation Target!'}
+                  </h3>
+                  <p className="text-blue-400 font-black uppercase tracking-[0.3em] text-xs">
+                    {notification.type === 'level' ? 'Level Increased' : 'New Badge Unlocked'}
+                  </p>
+                </div>
+
+                <div className="py-8">
+                  {notification.type === 'level' ? (
+                    <div className="text-8xl font-black text-white shadow-sm">L{notification.value}</div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="text-2xl font-bold text-white mb-2">
+                        {BADGES[notification.value as keyof typeof BADGES]?.title || notification.value}
+                      </div>
+                      <p className="text-slate-400 text-sm max-w-xs mx-auto italic">
+                        "{BADGES[notification.value as keyof typeof BADGES]?.description}"
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <button 
+                  onClick={() => setNotification(null)}
+                  className="w-full py-5 rounded-3xl bg-white text-zinc-950 font-black uppercase tracking-widest text-[10px] hover:scale-105 active:scale-95 transition-all shadow-xl"
+                >
+                  Continue Build
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       <header className="sticky top-0 z-30 bg-black/80 backdrop-blur-xl border-b border-white/5 px-4 md:px-8 py-4 md:py-6">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-3 md:gap-6">
@@ -214,6 +290,14 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                   className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'tasks' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
                   <ListTodo className="w-3 h-3 inline mr-1" /> My Tasks
+                </button>
+              )}
+              {userRole === 'student' && (
+                <button 
+                  onClick={() => setActiveTab('my_applications')}
+                  className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'my_applications' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  <FileText className="w-3 h-3 inline mr-1" /> My Apps
                 </button>
               )}
               {userRole === 'recruiter' && (
@@ -328,34 +412,61 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
         )}
 
         {userXP && (
-          <div className="mb-12 p-6 md:p-8 rounded-[32px] bg-gradient-to-br from-blue-600/10 to-indigo-600/5 border border-blue-500/20 backdrop-blur-xl flex flex-col md:flex-row items-center justify-between gap-8">
-            <div className="flex items-center gap-6">
-              <div className="w-20 h-20 rounded-2xl bg-blue-600 flex items-center justify-center shadow-2xl shadow-blue-600/20">
-                <div className="text-3xl font-black text-white">L{userXP.level}</div>
+          <div className="mb-12 space-y-6">
+            <div className="p-6 md:p-8 rounded-[32px] bg-gradient-to-br from-blue-600/10 to-indigo-600/5 border border-blue-500/20 backdrop-blur-xl flex flex-col md:flex-row items-center justify-between gap-8">
+              <div className="flex items-center gap-6">
+                <div className="w-20 h-20 rounded-2xl bg-blue-600 flex items-center justify-center shadow-2xl shadow-blue-600/20">
+                  <div className="text-3xl font-black text-white">L{userXP.level}</div>
+                </div>
+                <div>
+                  <h3 className="text-2xl font-bold text-white mb-1">XP Progression</h3>
+                  <p className="text-slate-400 text-sm font-medium">You are in the top 15% of active users this month!</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-2xl font-bold text-white mb-1">XP Progression</h3>
-                <p className="text-slate-400 text-sm font-medium">You are in the top 15% of active users this month!</p>
+              
+              <div className="flex-1 w-full max-w-xl space-y-4">
+                <div className="flex justify-between items-end">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Level {userXP.level} Mastery</span>
+                  <span className="text-lg font-bold text-blue-400">{userXP.xp} <span className="text-[10px] text-slate-500 uppercase">Points</span></span>
+                </div>
+                <div className="h-3 w-full bg-slate-800 rounded-full overflow-hidden border border-white/5">
+                  <motion.div 
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(userXP.xp % 1000) / 10}%` }}
+                    className="h-full bg-blue-600 shadow-[0_0_20px_rgba(37,99,235,0.4)]"
+                  />
+                </div>
+                <div className="flex justify-between text-[10px] font-bold text-slate-600 uppercase tracking-widest">
+                  <span>Current Level</span>
+                  <span>Next Milestone: {(userXP.level) * 1000} XP</span>
+                </div>
               </div>
             </div>
-            
-            <div className="flex-1 w-full max-w-xl space-y-4">
-              <div className="flex justify-between items-end">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Level {userXP.level} Mastery</span>
-                <span className="text-lg font-bold text-blue-400">{userXP.xp} <span className="text-[10px] text-slate-500 uppercase">Points</span></span>
+
+            {userXP.badges && userXP.badges.length > 0 && (
+              <div className="flex flex-wrap gap-4">
+                {userXP.badges.map((badgeId: string) => {
+                  const badge = BADGES[badgeId.toUpperCase() as keyof typeof BADGES];
+                  if (!badge) return null;
+                  return (
+                    <motion.div 
+                      key={badgeId}
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="px-4 py-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3 group hover:border-blue-500/50 transition-all cursor-help"
+                    >
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center bg-${badge.color}-500/20 text-${badge.color}-400`}>
+                        <Award className="w-5 h-5" />
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold text-white">{badge.title}</span>
+                        <span className="text-[10px] text-slate-500 line-clamp-1">{badge.description}</span>
+                      </div>
+                    </motion.div>
+                  );
+                })}
               </div>
-              <div className="h-3 w-full bg-slate-800 rounded-full overflow-hidden border border-white/5">
-                <motion.div 
-                  initial={{ width: 0 }}
-                  animate={{ width: `${(userXP.xp % 100)}%` }}
-                  className="h-full bg-blue-600 shadow-[0_0_20px_rgba(37,99,235,0.4)]"
-                />
-              </div>
-              <div className="flex justify-between text-[10px] font-bold text-slate-600 uppercase tracking-widest">
-                <span>Current Level</span>
-                <span>Next Milestone: {Math.ceil(userXP.xp / 100) * 100} XP</span>
-              </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -387,163 +498,175 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
           </div>
         )}
 
-        {activeTab === 'profile' ? (
-          <ProfileForm user={user} onClose={() => setActiveTab('tasks')} userRole={userRole} />
-        ) : activeTab === 'leaderboard' ? (
-          <Leaderboard />
-        ) : activeTab === 'recruiter_explorer' ? (
-          <RecruiterDashboard user={user} onViewShowcase={onViewShowcase} />
-        ) : activeTab === 'mentor_dashboard' ? (
-          <MentorDashboard user={user} />
-        ) : activeTab === 'mentor_matching' ? (
-          <MentorMatching />
-        ) : activeTab === 'projects' ? (
-          <InitiativesHub />
-        ) : activeTab === 'events' ? (
-          <EventParticipation />
-        ) : activeTab === 'escalate' ? (
-          <EscalationSystem />
-        ) : activeTab === 'mentor_apply' ? (
-          <MentorOnboarding />
-        ) : activeTab === 'admin_portal' ? (
-          <AdminPortal />
-        ) : activeTab === 'tasks' ? (
-          <MyTasks />
-        ) : loading ? (
-          <div className="flex flex-col items-center justify-center py-20 md:py-32">
-            <Loader2 className="w-12 h-12 md:w-16 md:h-16 animate-spin text-blue-500 mb-4 md:mb-6" />
-            <p className="text-zinc-500 font-bold text-lg md:text-xl">Synchronizing applications...</p>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-8 md:mb-12">
-              {[
-                { label: 'Total Applications', value: stats.total, icon: Users, color: 'text-blue-400', bg: 'bg-blue-600/10', border: 'border-blue-600/20' },
-                { label: 'Selected Talent', value: stats.selected, icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20' },
-                { label: 'Pending Review', value: stats.pending, icon: Clock, color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/20' },
-              ].map((stat, i) => (
-                <div key={i} className={`bg-white/5 p-6 md:p-8 rounded-[24px] md:rounded-[32px] border ${stat.border} shadow-2xl backdrop-blur-xl`}>
-                  <div className={`w-12 h-12 md:w-14 md:h-14 rounded-xl md:rounded-2xl ${stat.bg} flex items-center justify-center mb-4 md:mb-6`}>
-                    <stat.icon className={`w-6 h-6 md:w-7 md:h-7 ${stat.color}`} />
-                  </div>
-                  <div className="text-3xl md:text-4xl font-bold mb-1 md:mb-2 text-white font-display">{stat.value}</div>
-                  <div className="text-[10px] md:text-sm text-zinc-500 font-bold uppercase tracking-widest">{stat.label}</div>
-                </div>
-              ))}
-            </div>
-
-            <div className="bg-white/5 rounded-[24px] md:rounded-[40px] border border-white/5 shadow-2xl overflow-hidden backdrop-blur-xl">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left min-w-[800px]">
-                  <thead>
-                    <tr className="border-b border-white/5 bg-white/5">
-                      <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest">Student Profile</th>
-                      <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest">Status</th>
-                      <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest text-center">AI Score</th>
-                      <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest">AI Feedback</th>
-                      <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {filteredApplications.map((app: any) => (
-                      <tr key={app.id} className="hover:bg-white/5 transition-colors group">
-                        <td className="px-6 md:px-8 py-4 md:py-6">
-                          <button 
-                            onClick={() => onViewShowcase(app.uid)}
-                            className="text-left group/name"
-                          >
-                            <div className="font-bold text-white text-base md:text-lg mb-0.5 md:mb-1 group-hover/name:text-blue-400 transition-colors flex items-center gap-2">
-                              {app.name}
-                              <ExternalLink className="w-3.5 h-3.5 md:w-4 md:h-4 opacity-0 group-hover/name:opacity-100 transition-opacity" />
-                            </div>
-                            <div className="text-xs md:text-sm text-zinc-500 font-medium">
-                              {app.organization || app.college} • {app.role || app.degree}
-                            </div>
-                          </button>
-                        </td>
-                        <td className="px-6 md:px-8 py-4 md:py-6">
-                          <span className={`px-3 md:px-4 py-1 md:py-1.5 rounded-full text-[8px] md:text-[10px] font-bold uppercase tracking-widest border ${
-                            app.status === 'Selected' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
-                            app.status === 'pending' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
-                            'bg-slate-500/10 text-slate-400 border-slate-500/20'
-                          }`}>
-                            {app.status}
-                          </span>
-                        </td>
-                        <td className="px-6 md:px-8 py-4 md:py-6 text-center">
-                          <div className="flex flex-col items-center gap-1">
-                            <div className="inline-flex items-center justify-center w-10 h-10 md:w-12 md:h-12 rounded-lg md:rounded-xl bg-blue-600/10 border border-blue-600/20 text-blue-400 font-bold text-sm md:text-base relative group/score">
-                              {app.score}%
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 md:px-8 py-4 md:py-6 max-w-xs">
-                          <div className="group/feedback relative cursor-help">
-                            <p className="text-xs md:text-sm text-zinc-400 line-clamp-2 leading-relaxed">
-                              {app.aiReasoning || 'No feedback available'}
-                            </p>
-                            {app.aiReasoning && (
-                              <div className="absolute bottom-full left-0 mb-2 w-64 md:w-80 p-3 md:p-4 bg-zinc-800 border border-white/10 rounded-xl md:rounded-2xl text-[10px] md:text-xs text-zinc-300 opacity-0 group-hover/feedback:opacity-100 transition-all pointer-events-none z-50 shadow-2xl translate-y-2 group-hover/feedback:translate-y-0">
-                                <div className="font-bold text-blue-400 mb-1 md:mb-2 uppercase tracking-widest text-[8px] md:text-[10px]">Full AI Analysis</div>
-                                {app.aiReasoning}
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-6 md:px-8 py-4 md:py-6">
-                          <div className="flex items-center justify-end gap-2 md:gap-3">
-                            <button 
-                              onClick={() => handleStatusUpdate(app.id, 'Selected')}
-                              className="p-2 md:p-3 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded-lg md:rounded-xl transition-all border border-emerald-500/10"
-                              title="Select"
-                            >
-                              <CheckCircle2 className="w-4 h-4 md:w-5 md:h-5" />
-                            </button>
-                            <button 
-                              onClick={() => handleStatusUpdate(app.id, 'Rejected')}
-                              className="p-2 md:p-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg md:rounded-xl transition-all border border-red-500/10"
-                              title="Reject"
-                            >
-                              <X className="w-4 h-4 md:w-5 md:h-5" />
-                            </button>
-                            {canDelete && (
-                              <button 
-                                onClick={() => handleDelete(app.id)}
-                                className="p-2 md:p-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-lg md:rounded-xl transition-all border border-rose-500/10"
-                                title="Delete"
-                              >
-                                <Trash2 className="w-4 h-4 md:w-5 md:h-5" />
-                              </button>
-                            )}
-                            <a 
-                              href={app.portfolio} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="p-2 md:p-3 bg-white/5 hover:bg-white/10 text-slate-400 rounded-lg md:rounded-xl transition-all border border-white/5"
-                            >
-                              <ExternalLink className="w-4 h-4 md:w-5 md:h-5" />
-                            </a>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                    {filteredApplications.length === 0 && (
-                      <tr>
-                        <td colSpan={5} className="px-6 md:px-8 py-20 md:py-32 text-center">
-                          <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl md:rounded-3xl bg-white/5 flex items-center justify-center mx-auto mb-4 md:mb-6">
-                            <Search className="w-8 h-8 md:w-10 md:h-10 text-slate-700" />
-                          </div>
-                          <p className="text-slate-500 font-bold text-lg md:text-xl">No applications found.</p>
-                          <p className="text-slate-600 text-xs md:text-sm mt-2">Try adjusting your search terms.</p>
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.3 }}
+          >
+            {activeTab === 'profile' ? (
+              <ProfileForm user={user} onClose={() => setActiveTab('tasks')} userRole={userRole} />
+            ) : activeTab === 'leaderboard' ? (
+              <Leaderboard />
+            ) : activeTab === 'recruiter_explorer' ? (
+              <RecruiterDashboard user={user} onViewShowcase={onViewShowcase} />
+            ) : activeTab === 'mentor_dashboard' ? (
+              <MentorDashboard user={user} />
+            ) : activeTab === 'mentor_matching' ? (
+              <MentorMatching />
+            ) : activeTab === 'projects' ? (
+              <InitiativesHub />
+            ) : activeTab === 'events' ? (
+              <EventParticipation />
+            ) : activeTab === 'escalate' ? (
+              <EscalationSystem />
+            ) : activeTab === 'mentor_apply' ? (
+              <MentorOnboarding />
+            ) : activeTab === 'admin_portal' ? (
+              <AdminPortal />
+            ) : activeTab === 'tasks' ? (
+              <MyTasks />
+            ) : activeTab === 'my_applications' ? (
+              <MyApplications />
+            ) : loading ? (
+              <div className="flex flex-col items-center justify-center py-20 md:py-32">
+                <Loader2 className="w-12 h-12 md:w-16 md:h-16 animate-spin text-blue-500 mb-4 md:mb-6" />
+                <p className="text-zinc-500 font-bold text-lg md:text-xl">Synchronizing applications...</p>
               </div>
-            </div>
-          </>
-        )}
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-8 md:mb-12">
+                  {[
+                    { label: 'Total Applications', value: stats.total, icon: Users, color: 'text-blue-400', bg: 'bg-blue-600/10', border: 'border-blue-600/20' },
+                    { label: 'Selected Talent', value: stats.selected, icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20' },
+                    { label: 'Pending Review', value: stats.pending, icon: Clock, color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/20' },
+                  ].map((stat, i) => (
+                    <div key={i} className={`bg-white/5 p-6 md:p-8 rounded-[24px] md:rounded-[32px] border ${stat.border} shadow-2xl backdrop-blur-xl`}>
+                      <div className={`w-12 h-12 md:w-14 md:h-14 rounded-xl md:rounded-2xl ${stat.bg} flex items-center justify-center mb-4 md:mb-6`}>
+                        <stat.icon className={`w-6 h-6 md:w-7 md:h-7 ${stat.color}`} />
+                      </div>
+                      <div className="text-3xl md:text-4xl font-bold mb-1 md:mb-2 text-white font-display">{stat.value}</div>
+                      <div className="text-[10px] md:text-sm text-zinc-500 font-bold uppercase tracking-widest">{stat.label}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-white/5 rounded-[24px] md:rounded-[40px] border border-white/5 shadow-2xl overflow-hidden backdrop-blur-xl">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left min-w-[800px]">
+                      <thead>
+                        <tr className="border-b border-white/5 bg-white/5">
+                          <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest">Student Profile</th>
+                          <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest">Status</th>
+                          <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest text-center">AI Score</th>
+                          <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest">AI Feedback</th>
+                          <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {filteredApplications.map((app: any) => (
+                          <tr key={app.id} className="hover:bg-white/5 transition-colors group">
+                            <td className="px-6 md:px-8 py-4 md:py-6">
+                              <button 
+                                onClick={() => onViewShowcase(app.uid)}
+                                className="text-left group/name"
+                              >
+                                <div className="font-bold text-white text-base md:text-lg mb-0.5 md:mb-1 group-hover/name:text-blue-400 transition-colors flex items-center gap-2">
+                                  {app.name}
+                                  <ExternalLink className="w-3.5 h-3.5 md:w-4 md:h-4 opacity-0 group-hover/name:opacity-100 transition-opacity" />
+                                </div>
+                                <div className="text-xs md:text-sm text-zinc-500 font-medium">
+                                  {app.organization || app.college} • {app.role || app.degree}
+                                </div>
+                              </button>
+                            </td>
+                            <td className="px-6 md:px-8 py-4 md:py-6">
+                              <span className={`px-3 md:px-4 py-1 md:py-1.5 rounded-full text-[8px] md:text-[10px] font-bold uppercase tracking-widest border ${
+                                app.status === 'Selected' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
+                                app.status === 'pending' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                                'bg-slate-500/10 text-slate-400 border-slate-500/20'
+                              }`}>
+                                {app.status}
+                              </span>
+                            </td>
+                            <td className="px-6 md:px-8 py-4 md:py-6 text-center">
+                              <div className="flex flex-col items-center gap-1">
+                                <div className="inline-flex items-center justify-center w-10 h-10 md:w-12 md:h-12 rounded-lg md:rounded-xl bg-blue-600/10 border border-blue-600/20 text-blue-400 font-bold text-sm md:text-base relative group/score">
+                                  {app.score}%
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-6 md:px-8 py-4 md:py-6 max-w-xs">
+                              <div className="group/feedback relative cursor-help">
+                                <p className="text-xs md:text-sm text-zinc-400 line-clamp-2 leading-relaxed">
+                                  {app.aiReasoning || 'No feedback available'}
+                                </p>
+                                {app.aiReasoning && (
+                                  <div className="absolute bottom-full left-0 mb-2 w-64 md:w-80 p-3 md:p-4 bg-zinc-800 border border-white/10 rounded-xl md:rounded-2xl text-[10px] md:text-xs text-zinc-300 opacity-0 group-hover/feedback:opacity-100 transition-all pointer-events-none z-50 shadow-2xl translate-y-2 group-hover/feedback:translate-y-0">
+                                    <div className="font-bold text-blue-400 mb-1 md:mb-2 uppercase tracking-widest text-[8px] md:text-[10px]">Full AI Analysis</div>
+                                    {app.aiReasoning}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-6 md:px-8 py-4 md:py-6">
+                              <div className="flex items-center justify-end gap-2 md:gap-3">
+                                <button 
+                                  onClick={() => handleStatusUpdate(app.id, 'Selected')}
+                                  className="p-2 md:p-3 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded-lg md:rounded-xl transition-all border border-emerald-500/10"
+                                  title="Select"
+                                >
+                                  <CheckCircle2 className="w-4 h-4 md:w-5 md:h-5" />
+                                </button>
+                                <button 
+                                  onClick={() => handleStatusUpdate(app.id, 'Rejected')}
+                                  className="p-2 md:p-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg md:rounded-xl transition-all border border-red-500/10"
+                                  title="Reject"
+                                >
+                                  <X className="w-4 h-4 md:w-5 md:h-5" />
+                                </button>
+                                {canDelete && (
+                                  <button 
+                                    onClick={() => handleDelete(app.id)}
+                                    className="p-2 md:p-3 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 rounded-lg md:rounded-xl transition-all border border-rose-500/10"
+                                    title="Delete"
+                                  >
+                                    <Trash2 className="w-4 h-4 md:w-5 md:h-5" />
+                                  </button>
+                                )}
+                                <a 
+                                  href={app.portfolio} 
+                                  target="_blank" 
+                                  rel="noopener noreferrer"
+                                  className="p-2 md:p-3 bg-white/5 hover:bg-white/10 text-slate-400 rounded-lg md:rounded-xl transition-all border border-white/5"
+                                >
+                                  <ExternalLink className="w-4 h-4 md:w-5 md:h-5" />
+                                </a>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                        {filteredApplications.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="px-6 md:px-8 py-20 md:py-32 text-center">
+                              <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl md:rounded-3xl bg-white/5 flex items-center justify-center mx-auto mb-4 md:mb-6">
+                                <Search className="w-8 h-8 md:w-10 md:h-10 text-slate-700" />
+                              </div>
+                              <p className="text-slate-500 font-bold text-lg md:text-xl">No applications found.</p>
+                              <p className="text-slate-600 text-xs md:text-sm mt-2">Try adjusting your search terms.</p>
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       {/* Delete Confirmation Modal */}

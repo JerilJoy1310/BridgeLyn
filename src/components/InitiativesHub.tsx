@@ -21,7 +21,7 @@ import {
   FileText
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, getDocs, addDoc, serverTimestamp, onSnapshot, orderBy } from 'firebase/firestore';
+import { collection, query, getDocs, addDoc, serverTimestamp, onSnapshot, orderBy, where } from 'firebase/firestore';
 
 const PROJECT_CATEGORIES = [
   { id: 'ai', title: 'Artificial Intelligence', icon: Brain, color: 'blue' },
@@ -63,6 +63,8 @@ export default function InitiativesHub() {
   const [selectedProject, setSelectedProject] = useState<Initiative | null>(null);
   const [applyingRoleId, setApplyingRoleId] = useState<string | null>(null);
   const [applicationMessage, setApplicationMessage] = useState('');
+  const [activeView, setActiveView] = useState<'frontier' | 'management'>('frontier');
+  const [incomingApplications, setIncomingApplications] = useState<any[]>([]);
 
   const [newProject, setNewProject] = useState({
     title: '',
@@ -73,6 +75,8 @@ export default function InitiativesHub() {
   });
 
   useEffect(() => {
+    if (!auth.currentUser) return;
+
     const q = query(collection(db, 'collaborative_projects'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const projs = snapshot.docs.map(doc => ({
@@ -87,8 +91,29 @@ export default function InitiativesHub() {
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    const qApps = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser.uid));
+    const unsubApps = onSnapshot(qApps, (snap) => {
+      setIncomingApplications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+
+    return () => {
+      unsubscribe();
+      unsubApps();
+    };
   }, []);
+
+  const handleUpdateAppStatus = async (appId: string, status: 'approved' | 'rejected') => {
+    const { doc, updateDoc, serverTimestamp } = await import('firebase/firestore');
+    try {
+      await updateDoc(doc(db, 'project_applications', appId), {
+        status,
+        updatedAt: serverTimestamp()
+      });
+      alert(`Application ${status}`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `project_applications/${appId}`);
+    }
+  };
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -401,8 +426,19 @@ export default function InitiativesHub() {
         
         <div className="relative z-10 space-y-6">
           <div className="flex items-center justify-between">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 text-white text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
-              <Rocket className="w-4 h-4 text-fuchsia-400" /> Collaborative Frontier
+            <div className="flex bg-white/10 p-1 rounded-2xl border border-white/20 backdrop-blur-md">
+               <button 
+                 onClick={() => setActiveView('frontier')}
+                 className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeView === 'frontier' ? 'bg-white text-indigo-950 shadow-lg' : 'text-indigo-100 hover:text-white'}`}
+               >
+                 Frontier
+               </button>
+               <button 
+                 onClick={() => setActiveView('management')}
+                 className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeView === 'management' ? 'bg-white text-indigo-950 shadow-lg' : 'text-indigo-100 hover:text-white'}`}
+               >
+                 My Console ({incomingApplications.filter(a => a.status === 'pending').length})
+               </button>
             </div>
             <button 
               onClick={() => setShowCreateModal(true)}
@@ -411,119 +447,221 @@ export default function InitiativesHub() {
               <Plus className="w-4 h-4" /> Propose Initiative
             </button>
           </div>
-          <h2 className="text-5xl font-bold text-white font-display tracking-tight">Initiatives <span className="text-fuchsia-300">& Projects</span> Hub</h2>
-          <p className="text-indigo-100/70 max-w-2xl font-medium text-lg italic">"Connecting high-potential talent for the next generation of massive builds."</p>
+          <h2 className="text-5xl font-bold text-white font-display tracking-tight">
+            {activeView === 'frontier' ? <>Initiatives <span className="text-fuchsia-300">& Projects</span> Hub</> : 'Initiative Command Center'}
+          </h2>
+          <p className="text-indigo-100/70 max-w-2xl font-medium text-lg italic">
+            {activeView === 'frontier' 
+              ? '"Connecting high-potential talent for the next generation of massive builds."'
+              : '"Orchestrate your team and evaluate incoming talent for your strategic initiatives."'
+            }
+          </p>
         </div>
       </div>
 
-      {/* Category Filter */}
-      <div className="flex flex-wrap gap-4 px-4 text-center justify-center">
-        <button 
-          onClick={() => setFilter('All')}
-          className={`px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${
-            filter === 'All' ? 'bg-white text-slate-900 border-white' : 'bg-white/5 text-slate-500 border-white/10'
-          } border`}
-        >
-          All Domains
-        </button>
-        {PROJECT_CATEGORIES.map(cat => (
-          <button 
-            key={cat.id}
-            onClick={() => setFilter(cat.title)}
-            className={`px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${
-              filter === cat.title ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white/5 text-slate-500 border-white/10'
-            } border`}
+      <AnimatePresence mode="wait">
+        {activeView === 'frontier' ? (
+          <motion.div 
+            key="frontier"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="space-y-12"
           >
-            <cat.icon className="w-3.5 h-3.5" />
-            {cat.title}
-          </button>
-        ))}
-      </div>
+            {/* Category Filter */}
+            <div className="flex flex-wrap gap-4 px-4 text-center justify-center">
+              <button 
+                onClick={() => setFilter('All')}
+                className={`px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${
+                  filter === 'All' ? 'bg-white text-slate-900 border-white' : 'bg-white/5 text-slate-500 border-white/10'
+                } border`}
+              >
+                All Domains
+              </button>
+              {PROJECT_CATEGORIES.map(cat => (
+                <button 
+                  key={cat.id}
+                  onClick={() => setFilter(cat.title)}
+                  className={`px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${
+                    filter === cat.title ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white/5 text-slate-500 border-white/10'
+                  } border`}
+                >
+                  <cat.icon className="w-3.5 h-3.5" />
+                  {cat.title}
+                </button>
+              ))}
+            </div>
 
-      {/* Projects Mesh */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-        {filteredProjects.map((project, i) => {
-          const Icon = PROJECT_CATEGORIES.find(c => c.title === project.domain)?.icon || Brain;
-          return (
-            <motion.div
-              key={project.id}
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: i * 0.02 }}
-              className={`group p-8 rounded-[40px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all flex flex-col justify-between h-[450px] relative overflow-hidden`}
-            >
-              <div className={`absolute top-0 right-0 w-24 h-24 bg-${project.color}-500/10 rounded-full blur-3xl -z-10 group-hover:scale-150 transition-transform`} />
-              
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <div className={`w-14 h-14 rounded-2xl bg-${project.color}-500/10 flex items-center justify-center text-${project.color}-400 group-hover:scale-110 transition-transform`}>
-                    <Icon className="w-7 h-7" />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[8px] font-black text-slate-500 uppercase tracking-widest">
-                      {project.status.toUpperCase()}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="text-xl font-bold text-white leading-tight group-hover:text-fuchsia-400 transition-colors uppercase tracking-tight line-clamp-2">{project.title}</h4>
-                  <div className="inline-flex items-center gap-1.5 text-[9px] font-black text-slate-500 uppercase tracking-[0.15em]">
-                    <Globe className="w-3 h-3" /> {project.domain}
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-400 line-clamp-3 font-medium leading-relaxed italic">"{project.abstract}"</p>
-
-                <div className="space-y-4 pt-4 border-t border-white/5">
-                  <div className="flex items-center justify-between">
-                    <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2"><Users className="w-3 h-3" /> Talent Slots</div>
-                    <div className="flex -space-x-2">
-                      {Array.from({ length: 3 }).map((_, j) => (
-                        <div key={j} className="w-7 h-7 rounded-full bg-slate-800 border-2 border-[#020617] flex items-center justify-center">
-                          <Users className="w-3 h-3 text-slate-600" />
+            {/* Projects Mesh */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+              {filteredProjects.map((project, i) => {
+                const Icon = PROJECT_CATEGORIES.find(c => c.title === project.domain)?.icon || Brain;
+                return (
+                  <motion.div
+                    key={project.id}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: i * 0.02 }}
+                    className={`group p-8 rounded-[40px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all flex flex-col justify-between h-[450px] relative overflow-hidden`}
+                  >
+                    <div className={`absolute top-0 right-0 w-24 h-24 bg-${project.color}-500/10 rounded-full blur-3xl -z-10 group-hover:scale-150 transition-transform`} />
+                    
+                    <div className="space-y-6">
+                      <div className="flex items-center justify-between">
+                        <div className={`w-14 h-14 rounded-2xl bg-${project.color}-500/10 flex items-center justify-center text-${project.color}-400 group-hover:scale-110 transition-transform`}>
+                          <Icon className="w-7 h-7" />
                         </div>
-                      ))}
-                      <div className="w-7 h-7 rounded-full bg-indigo-600 border-2 border-[#020617] flex items-center justify-center text-[8px] font-bold text-white">
-                        {project.openRoles.length}
+                        <div className="flex items-center gap-2">
+                          <div className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[8px] font-black text-slate-500 uppercase tracking-widest">
+                            {project.status.toUpperCase()}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <h4 className="text-xl font-bold text-white leading-tight group-hover:text-fuchsia-400 transition-colors uppercase tracking-tight line-clamp-2">{project.title}</h4>
+                        <div className="inline-flex items-center gap-1.5 text-[9px] font-black text-slate-500 uppercase tracking-[0.15em]">
+                          <Globe className="w-3 h-3" /> {project.domain}
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-slate-400 line-clamp-3 font-medium leading-relaxed italic">"{project.abstract}"</p>
+
+                      <div className="space-y-4 pt-4 border-t border-white/5">
+                        <div className="flex items-center justify-between">
+                          <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2"><Users className="w-3 h-3" /> Talent Slots</div>
+                          <div className="flex -space-x-2">
+                            {Array.from({ length: 3 }).map((_, j) => (
+                              <div key={j} className="w-7 h-7 rounded-full bg-slate-800 border-2 border-[#020617] flex items-center justify-center">
+                                <Users className="w-3 h-3 text-slate-600" />
+                              </div>
+                            ))}
+                            <div className="w-7 h-7 rounded-full bg-indigo-600 border-2 border-[#020617] flex items-center justify-center text-[8px] font-bold text-white">
+                              {project.openRoles.length}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {project.openRoles.slice(0, 3).map((role, idx) => (
+                            <span key={idx} className="px-3 py-1 rounded-lg bg-white/5 text-[9px] font-black text-slate-400 uppercase tracking-widest border border-white/5">
+                              {role.title}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     </div>
+
+                    <button 
+                      onClick={() => setSelectedProject(project)}
+                      className="mt-8 w-full py-4 rounded-2xl bg-white text-indigo-950 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-fuchsia-500 hover:text-white transition-all shadow-xl group/btn"
+                    >
+                      Inspect Initiative <ChevronRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+                    </button>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div 
+            key="management"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="space-y-12"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+               <div className="lg:col-span-1 space-y-8">
+                  <div className="p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl">
+                     <h3 className="text-xl font-bold text-white mb-6 flex items-center gap-3">
+                        <Rocket className="w-6 h-6 text-indigo-400" /> My Initiatives
+                     </h3>
+                     {initiatives.filter(p => p.creatorId === auth.currentUser?.uid).length === 0 ? (
+                       <p className="text-slate-500 text-sm italic">You haven't proposed any initiatives yet.</p>
+                     ) : (
+                       <div className="space-y-4">
+                         {initiatives.filter(p => p.creatorId === auth.currentUser?.uid).map(p => (
+                           <div key={p.id} className="p-4 rounded-2xl bg-white/5 border border-white/5 hover:border-indigo-500/5 transition-all">
+                              <h4 className="font-bold text-white text-sm">{p.title}</h4>
+                              <p className="text-[10px] text-slate-500 uppercase font-black">{p.domain} • {p.status}</p>
+                           </div>
+                         ))}
+                       </div>
+                     )}
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {project.openRoles.slice(0, 3).map((role, idx) => (
-                      <span key={idx} className="px-3 py-1 rounded-lg bg-white/5 text-[9px] font-black text-slate-400 uppercase tracking-widest border border-white/5">
-                        {role.title}
-                      </span>
-                    ))}
-                    {project.openRoles.length > 3 && (
-                      <span className="text-[9px] font-black text-indigo-400 uppercase tracking-widest mt-1">+{project.openRoles.length - 3} More</span>
+               </div>
+
+               <div className="lg:col-span-2 space-y-8">
+                  <div className="flex items-center justify-between px-4">
+                    <h3 className="text-xl font-bold text-white flex items-center gap-3">
+                      <Users className="w-6 h-6 text-fuchsia-400" /> Incoming Talent
+                    </h3>
+                  </div>
+
+                  <div className="space-y-4">
+                    {incomingApplications.length === 0 ? (
+                      <div className="p-20 text-center bg-white/5 rounded-[40px] border border-dashed border-white/10">
+                         <p className="text-slate-500 font-medium italic">No applications pending review.</p>
+                      </div>
+                    ) : (
+                      incomingApplications.map(app => (
+                        <div key={app.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 flex flex-col md:flex-row gap-8 items-center group">
+                           <div className="flex items-center gap-6 flex-1">
+                              <div className="w-16 h-16 rounded-2xl bg-indigo-500/10 flex items-center justify-center text-indigo-400 border border-indigo-500/20 shadow-xl">
+                                <FileText className="w-8 h-8" />
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-3">
+                                  <span className="text-[8px] font-black text-indigo-500 uppercase tracking-widest">{app.roleTitle}</span>
+                                  <span className={`px-2 py-0.5 rounded-full text-[7px] font-black uppercase tracking-widest border ${
+                                    app.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                                    app.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
+                                    'bg-red-500/10 text-red-500 border-red-500/20'
+                                  }`}>
+                                    {app.status}
+                                  </span>
+                                </div>
+                                <h4 className="text-xl font-bold text-white mt-1">{app.applicantEmail}</h4>
+                                <p className="text-[10px] text-zinc-500 font-medium uppercase tracking-[0.2em] mt-1 italic">"{app.projectTitle}"</p>
+                              </div>
+                           </div>
+
+                           <div className="w-full md:w-1/3 p-6 rounded-3xl bg-black/40 border border-white/5">
+                              <p className="text-xs text-slate-400 italic font-medium">"{app.message || 'No memo provided.'}"</p>
+                           </div>
+
+                           <div className="flex gap-3">
+                             {app.status === 'pending' && (
+                               <>
+                                 <button 
+                                   onClick={() => handleUpdateAppStatus(app.id, 'rejected')}
+                                   className="p-4 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:text-red-500 transition-colors"
+                                 >
+                                   <X className="w-5 h-5" />
+                                 </button>
+                                 <button 
+                                   onClick={() => handleUpdateAppStatus(app.id, 'approved')}
+                                   className="px-8 py-3 rounded-2xl bg-white text-indigo-950 font-black uppercase text-[10px] tracking-widest hover:bg-emerald-500 hover:text-white transition-all shadow-xl"
+                                 >
+                                   Approve
+                                 </button>
+                               </>
+                             )}
+                             {app.status !== 'pending' && (
+                               <div className="flex items-center gap-2 text-slate-500 text-[10px] font-black uppercase tracking-widest px-6">
+                                 Action Recorded
+                               </div>
+                             )}
+                           </div>
+                        </div>
+                      ))
                     )}
                   </div>
-                </div>
-              </div>
-
-              <button 
-                onClick={() => setSelectedProject(project)}
-                className="mt-8 w-full py-4 rounded-2xl bg-white text-indigo-950 text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-fuchsia-500 hover:text-white transition-all shadow-xl group/btn"
-              >
-                Inspect Initiative <ChevronRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
-              </button>
-            </motion.div>
-          );
-        })}
-        
-        {filteredProjects.length === 0 && !loading && (
-          <div className="col-span-full py-24 text-center space-y-6 bg-white/5 rounded-[60px] border border-dashed border-white/10">
-             <div className="w-20 h-20 rounded-[2.5rem] bg-white/5 flex items-center justify-center mx-auto">
-               <FileText className="w-10 h-10 text-slate-700" />
-             </div>
-             <div>
-               <h3 className="text-xl font-bold text-white">No Initiatives in this domain</h3>
-               <p className="text-slate-500 font-medium">Be the first to propose a build in {filter}!</p>
-             </div>
-          </div>
+               </div>
+            </div>
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
     </div>
   );
 }

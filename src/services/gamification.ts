@@ -8,7 +8,24 @@ export const XP_VALUES = {
   DAILY_USAGE: 50,
   SECTION_EXPLORE: 25,
   EVENT_PARTICIPATION: 400,
-  PROFILE_ADVANCED: 750
+  PROFILE_ADVANCED: 750,
+  SUBMIT_APPLICATION: 150
+};
+
+export interface Badge {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  color: string;
+}
+
+export const BADGES: Record<string, Badge> = {
+  PIONEER: { id: 'pioneer', title: 'Early Pioneer', description: 'One of the first 100 students on Bridgelyn.', icon: 'Zap', color: 'yellow' },
+  PROJECT_MASTER: { id: 'project_master', title: 'Project Master', description: 'Showcased 5+ high-quality projects.', icon: 'Briefcase', color: 'blue' },
+  SOCIAL_BRIDGE: { id: 'social_bridge', title: 'Social Bridge', description: 'Connected with 3+ industry mentors.', icon: 'Users', color: 'indigo' },
+  TECH_WIZARD: { id: 'tech_wizard', title: 'Tech Wizard', description: 'Maintains a CGPA above 9.0.', icon: 'BrainCircuit', color: 'fuchsia' },
+  TALENT_CORE: { id: 'talent_core', title: 'Talent Core', description: 'Achieved an AI score above 85.', icon: 'ShieldCheck', color: 'emerald' }
 };
 
 export const awardXP = async (userId: string, amount: number, reason: string) => {
@@ -28,15 +45,27 @@ export const awardXP = async (userId: string, amount: number, reason: string) =>
       badges: [],
       lastActive: serverTimestamp()
     });
+    return { levelUp: false, badgeAwarded: null };
   } else {
     // Update existing user data
-    const currentXP = userDoc.data().xp || 0;
+    const data = userDoc.data();
+    const currentXP = data.xp || 0;
+    const currentBadges = data.badges || [];
     const newXP = currentXP + amount;
     const newLevel = Math.floor(newXP / 1000) + 1;
+    const oldLevel = data.level || 1;
+    
+    let badgeAwarded: Badge | null = null;
+    
+    // Check for badges (Example logic)
+    if (newLevel >= 5 && !currentBadges.includes('talent_core')) {
+      badgeAwarded = BADGES.TALENT_CORE;
+    }
 
     await updateDoc(userRef, {
       xp: increment(amount),
       level: newLevel,
+      badges: badgeAwarded ? arrayUnion(badgeAwarded.id) : currentBadges,
       history: arrayUnion({
         amount,
         reason,
@@ -44,6 +73,12 @@ export const awardXP = async (userId: string, amount: number, reason: string) =>
       }),
       lastActive: serverTimestamp()
     });
+
+    return { 
+      levelUp: newLevel > oldLevel, 
+      newLevel,
+      badgeAwarded 
+    };
   }
 };
 

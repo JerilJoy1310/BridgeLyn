@@ -41,6 +41,8 @@ interface Project {
   description: string;
   link: string;
   image: string;
+  codeSnippet?: string;
+  demoUrl?: string;
   metrics?: Metric[];
 }
 
@@ -104,6 +106,9 @@ export default function StudentShowcase({ userId, onBack }: StudentShowcaseProps
   const handleSave = async (updatedData: ShowcaseData) => {
     setSaving(true);
     try {
+      const { awardXP, XP_VALUES } = await import('../services/gamification');
+      await awardXP(userId, XP_VALUES.ADD_PROJECT, `Showcase: ${updatedData.projects.length} Projects`);
+      
       await setDoc(doc(db, 'showcases', userId), {
         ...updatedData,
         updatedAt: serverTimestamp()
@@ -472,6 +477,27 @@ function ShowcaseDisplay({ data, userData, isOwner }: { data: ShowcaseData, user
                 <h4 className="text-lg md:text-xl font-bold text-white mb-2 md:mb-3 group-hover:text-blue-400 transition-colors">{project.title}</h4>
                 <p className="text-slate-400 text-xs md:text-sm leading-relaxed mb-4 md:mb-6 line-clamp-3">{project.description}</p>
                 
+                {project.codeSnippet && (
+                  <div className="mb-6 rounded-xl bg-black/50 border border-white/10 p-4 overflow-hidden">
+                    <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 border-b border-white/5 pb-2">
+                      <Code2 className="w-3 h-3" /> Code Insight
+                    </div>
+                    <pre className="text-[10px] text-blue-400 font-mono overflow-x-auto whitespace-pre-wrap max-h-32 overflow-y-auto">
+                      {project.codeSnippet}
+                    </pre>
+                  </div>
+                )}
+
+                {project.demoUrl && (
+                  <div className="mb-6 rounded-xl border border-white/10 overflow-hidden aspect-video bg-black/20">
+                    <iframe 
+                      src={project.demoUrl} 
+                      className="w-full h-full border-none"
+                      title={`${project.title} Demo`}
+                    />
+                  </div>
+                )}
+
                 {project.metrics && project.metrics.length > 0 && (
                   <div className="grid grid-cols-2 gap-3 mb-6">
                     {project.metrics.map((metric, idx) => (
@@ -677,6 +703,28 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
                     placeholder="What did you build?"
                     required
                   />
+                </div>
+                <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Interactive Demo / Embed URL</label>
+                    <input 
+                      type="url"
+                      value={project.demoUrl || ''}
+                      onChange={(e) => updateProject(i, 'demoUrl', e.target.value)}
+                      className="w-full px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-xs"
+                      placeholder="YouTube, Figma, or CodePen link"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Code Snippet (Optional)</label>
+                    <textarea 
+                      value={project.codeSnippet || ''}
+                      onChange={(e) => updateProject(i, 'codeSnippet', e.target.value)}
+                      className="w-full px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-xs font-mono"
+                      rows={1}
+                      placeholder="Paste critical logic snippet..."
+                    />
+                  </div>
                 </div>
                 <div className="md:col-span-2 space-y-2 md:space-y-3">
                   <label className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Project Image</label>

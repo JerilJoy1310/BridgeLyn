@@ -277,25 +277,31 @@ export const scoreApplication = async (applicationData: any) => {
 };
 
 // 10. Project Feedback
-export const getProjectFeedback = async (project: { title: string; description: string; link: string; image?: string }) => {
+export const getProjectFeedback = async (project: { title: string; description: string; link: string; codeSnippet?: string }) => {
   const ai = getAI();
   const prompt = `
-    You are an expert technical mentor and talent scout for Bridgelyn. 
-    Analyze the following student project and provide detailed, constructive feedback.
+    You are an expert technical mentor and industry talent scout for Bridgelyn. 
+    Analyze the following student project carefully.
     
     PROJECT DETAILS:
     Title: ${project.title}
     Description: ${project.description}
     Link: ${project.link || 'No link provided'}
+    ${project.codeSnippet ? `Code Snippet: ${project.codeSnippet}` : ''}
     
-    FEEDBACK CRITERIA (Align with the 10 Key Human Quotients):
-    1. Technical Implementation (IQ & DQ): Evaluate the technical depth and use of digital tools.
-    2. Problem Solving (IQ & XQ): How well does it solve the stated problem? Is the execution clear?
-    3. Creativity & Innovation (CQ): Is there something unique or "outside the box" about this?
-    4. Potential Improvements: Suggest 2-3 specific ways to take this project to the next level.
-    5. Overall Quotient Impact: Briefly mention which quotients this project demonstrates most strongly (e.g., high XQ for completion, high CQ for idea).
+    EVALUATION CRITERIA:
+    1. Industry Relevance: How does this project align with current industry standards and best practices?
+    2. Technical Execution: Based on the description (and snippet if provided), evaluate the architecture, tool choice, and implementation logic.
+    3. UX/UI & Product Thinking: Is the problem well-defined? Is the solution intuitive?
+    4. Code Quality & Scalability: (If snippet provided) Review for readability, efficiency, and edge case handling.
+    
+    OUTPUT STRUCTURE (Markdown):
+    - ### 🚀 Executive Summary
+    - ### 🛠 Technical Deep Dive
+    - ### 💡 Areas for Strategic Improvement (2-3 items)
+    - ### 📈 Industry Quotient (Score out of 10 for IQ, CQ, XQ)
  
-    Provide the feedback in a friendly, encouraging, yet professional tone. Use Markdown for formatting.
+    Tone: Constructive, professional, and intellectually stimulating. Focus on high-potential growth.
   `;
 
   const response = await ai.models.generateContent({

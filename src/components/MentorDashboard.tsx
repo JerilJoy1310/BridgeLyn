@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Users, 
@@ -11,20 +11,82 @@ import {
   Shield,
   BookOpen,
   MessageSquare,
-  GraduationCap
+  GraduationCap,
+  Clock,
+  ExternalLink,
+  ChevronRight,
+  UserCheck,
+  Ban,
+  Loader2
 } from 'lucide-react';
-import { db } from '../firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db, auth, handleFirestoreError, OperationType } from '../firebase';
+import { collection, query, where, getDocs, addDoc, serverTimestamp, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
+
+interface ConnectionRequest {
+  id: string;
+  studentId: string;
+  studentEmail: string;
+  mentorId: string;
+  status: string;
+  requestedAt: any;
+}
+
+interface ProjectApplication {
+  id: string;
+  projectId: string;
+  projectTitle: string;
+  applicantId: string;
+  applicantEmail: string;
+  roleTitle: string;
+  message: string;
+  status: string;
+  appliedAt: any;
+}
 
 export default function MentorDashboard({ user }: { user: any }) {
   const [showDataRequest, setShowDataRequest] = useState(false);
+  const [activeView, setActiveView] = useState<'requests' | 'applications' | 'data'>('requests');
   const [dataRequestForm, setDataRequestForm] = useState({
     menteeType: 'All',
     specialization: '',
     rationale: ''
   });
   const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [connections, setConnections] = useState<ConnectionRequest[]>([]);
+  const [applications, setApplications] = useState<ProjectApplication[]>([]);
+
+  useEffect(() => {
+    if (!auth.currentUser) return;
+
+    // Listen to connection requests
+    const qConn = query(collection(db, 'connection_requests'), where('mentorId', '==', auth.currentUser.uid));
+    const unsubConn = onSnapshot(qConn, (snap) => {
+      setConnections(snap.docs.map(d => ({ id: d.id, ...d.data() } as ConnectionRequest)));
+      setLoading(false);
+    });
+
+    // Listen to project applications (where current mentor is the creator)
+    const qApp = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser.uid));
+    const unsubApp = onSnapshot(qApp, (snap) => {
+      setApplications(snap.docs.map(d => ({ id: d.id, ...d.data() } as ProjectApplication)));
+    });
+
+    return () => {
+      unsubConn();
+      unsubApp();
+    };
+  }, []);
+
+  const handleUpdateStatus = async (collectionName: string, id: string, status: string) => {
+    try {
+      await updateDoc(doc(db, collectionName, id), { status });
+      alert(`Request has been ${status.toLowerCase()}.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, collectionName);
+    }
+  };
 
   const handleMenteeDataRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,14 +152,14 @@ export default function MentorDashboard({ user }: { user: any }) {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
         {[
-          { label: 'Active Mentees', value: '12', icon: Users, color: 'text-blue-400' },
-          { label: 'Pending Reviews', value: '05', icon: BookOpen, color: 'text-emerald-400' },
-          { label: 'Community XP', value: '1,240', icon: GraduationCap, color: 'text-indigo-400' }
+          { label: 'Connection Requests', value: connections.filter(c => c.status === 'pending').length, icon: Users, color: 'text-blue-400' },
+          { label: 'Project Applications', value: applications.filter(a => a.status === 'pending').length, icon: BookOpen, color: 'text-emerald-400' },
+          { label: 'Verified Status', value: 'Active', icon: UserCheck, color: 'text-indigo-400' }
         ].map((stat, i) => (
           <div key={i} className="p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl">
              <div className="flex items-center gap-4 mb-4">
                 <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
-                  <stat.icon className={`w-6 h-6 ${stat.color}`} />
+                   <stat.icon className={`w-6 h-6 ${stat.color}`} />
                 </div>
                 <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{stat.label}</span>
              </div>
@@ -106,12 +168,126 @@ export default function MentorDashboard({ user }: { user: any }) {
         ))}
       </div>
 
-      <div className="p-12 rounded-[50px] bg-white/5 border border-white/10 text-center space-y-6">
-        <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-4">
-          <MessageSquare className="w-8 h-8 text-slate-600" />
+      <div className="space-y-6">
+        <div className="flex gap-4 p-2 rounded-3xl bg-white/5 border border-white/10 w-fit">
+          <button 
+            onClick={() => setActiveView('requests')}
+            className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${activeView === 'requests' ? 'bg-blue-600 text-white shadow-xl shadow-blue-600/20' : 'text-slate-500 hover:text-white'}`}
+          >
+            Connection Requests
+          </button>
+          <button 
+            onClick={() => setActiveView('applications')}
+            className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${activeView === 'applications' ? 'bg-blue-600 text-white shadow-xl shadow-blue-600/20' : 'text-slate-500 hover:text-white'}`}
+          >
+            Project Applications
+          </button>
         </div>
-        <h3 className="text-2xl font-bold text-white">Mentee Communication Logs</h3>
-        <p className="text-slate-500 max-w-md mx-auto">No active conversations found. Students you are assigned to will appear here once they initiate contact.</p>
+
+        <div className="bg-white/5 rounded-[40px] border border-white/10 overflow-hidden backdrop-blur-xl">
+          {loading ? (
+            <div className="py-24 flex flex-col items-center gap-4">
+              <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
+              <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Synchronizing Terminal...</p>
+            </div>
+          ) : activeView === 'requests' ? (
+            <div className="divide-y divide-white/5">
+              {connections.map(conn => (
+                <div key={conn.id} className="p-8 group hover:bg-white/5 transition-all flex items-center justify-between">
+                  <div className="flex items-center gap-6">
+                    <div className="w-16 h-16 rounded-2xl bg-blue-600/10 border border-blue-600/20 flex items-center justify-center text-blue-400 font-bold text-2xl font-display">
+                      {conn.studentEmail?.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <h4 className="text-lg font-bold text-white mb-1">{conn.studentEmail}</h4>
+                      <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                        <Clock className="w-3 h-3" /> Requested {conn.requestedAt?.toDate().toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    {conn.status === 'pending' ? (
+                      <>
+                        <button 
+                          onClick={() => handleUpdateStatus('connection_requests', conn.id, 'rejected')}
+                          className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white transition-all"
+                        >
+                          <Ban className="w-5 h-5" />
+                        </button>
+                        <button 
+                          onClick={() => handleUpdateStatus('connection_requests', conn.id, 'approved')}
+                          className="px-8 py-4 rounded-2xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 flex items-center gap-2"
+                        >
+                          <CheckCircle2 className="w-4 h-4" /> Approve Contact
+                        </button>
+                      </>
+                    ) : (
+                      <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest border ${conn.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'}`}>
+                        {conn.status}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {connections.length === 0 && (
+                <div className="py-24 text-center space-y-4">
+                  <Users className="w-12 h-12 text-slate-700 mx-auto" />
+                  <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">No connection requests detected.</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {applications.map(app => (
+                <div key={app.id} className="p-8 group hover:bg-white/5 transition-all flex items-start justify-between">
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                        <BookOpen className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <h4 className="text-lg font-bold text-white mb-0.5">{app.projectTitle}</h4>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Applicant: {app.applicantEmail}</p>
+                      </div>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-black/40 border border-white/5 max-w-xl">
+                      <div className="text-[8px] font-black text-indigo-400 uppercase tracking-widest mb-1">Applying for: {app.roleTitle}</div>
+                      <p className="text-xs text-slate-400 italic">"{app.message}"</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    {app.status === 'pending' ? (
+                      <>
+                        <button 
+                          onClick={() => handleUpdateStatus('project_applications', app.id, 'rejected')}
+                          className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white transition-all"
+                        >
+                          <Ban className="w-5 h-5" />
+                        </button>
+                        <button 
+                          onClick={() => handleUpdateStatus('project_applications', app.id, 'approved')}
+                          className="px-8 py-4 rounded-2xl bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-500 transition-all shadow-xl shadow-emerald-600/20 flex items-center gap-2"
+                        >
+                          <UserCheck className="w-4 h-4" /> Recruited
+                        </button>
+                      </>
+                    ) : (
+                      <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest border ${app.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'}`}>
+                        {app.status}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {applications.length === 0 && (
+                <div className="py-24 text-center space-y-4">
+                  <BookOpen className="w-12 h-12 text-slate-700 mx-auto" />
+                  <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">No project applications found.</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <AnimatePresence>
@@ -130,6 +306,7 @@ export default function MentorDashboard({ user }: { user: any }) {
               exit={{ opacity: 0, y: 20, scale: 0.95 }}
               className="relative w-full max-w-2xl bg-[#0f172a] border border-white/10 rounded-[40px] p-10 overflow-hidden shadow-2xl"
             >
+              {/* ... existing data request modal ... */}
               <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/10 blur-[100px] pointer-events-none" />
               
               <button 

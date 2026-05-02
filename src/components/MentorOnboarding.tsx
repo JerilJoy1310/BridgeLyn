@@ -12,10 +12,16 @@ import {
   Mail,
   Zap,
   Star,
-  Award
+  Award,
+  Video,
+  Clock,
+  X,
+  Image as ImageIcon,
+  ArrowLeft,
+  ChevronRight
 } from 'lucide-react';
-import { auth, db } from '../firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { collection, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 
 export default function MentorOnboarding() {
   const [step, setStep] = useState(1);
@@ -30,8 +36,14 @@ export default function MentorOnboarding() {
     motivation: '',
     expertise: [] as string[],
     interests: [] as string[],
-    projects: [] as string[]
+    projects: [] as string[],
+    videoIntro: '',
+    availability: '2 hours / week',
+    communicationStyle: 'Direct & Professional'
   });
+
+  const nextStep = () => setStep(s => s + 1);
+  const prevStep = () => setStep(s => s - 1);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +65,18 @@ export default function MentorOnboarding() {
         createdAt: serverTimestamp()
       });
 
+      // Update basic user profile with these details
+      const userRef = doc(db, 'users', auth.currentUser.uid);
+      await updateDoc(userRef, {
+        company: formData.company,
+        designation: formData.industry, // or add a proper field
+        expertise: formData.expertise,
+        interests: formData.interests,
+        experience: formData.experience,
+        availability: formData.availability,
+        communicationStyle: formData.communicationStyle
+      });
+
       // Notify Admin
       const { sendEmail } = await import('../services/emailService');
       await sendEmail(
@@ -65,7 +89,7 @@ export default function MentorOnboarding() {
             <p><strong>Company:</strong> ${formData.company}</p>
             <p><strong>Category:</strong> ${formData.category}</p>
             <div style="margin: 20px 0; padding: 15px; background: #f8fafc; border-radius: 10px;">
-              A new high-potential mentor has applied. Please initiate the screening and evaluation protocol.
+              A new high-potential mentor has applied via the wizard. Please initiate screening.
             </div>
           </div>
         `
@@ -82,17 +106,16 @@ export default function MentorOnboarding() {
   if (success) {
     return (
       <div className="p-20 text-center space-y-8 bg-blue-600 rounded-[60px] text-white shadow-2xl">
-        <div className="w-24 h-24 rounded-[32px] bg-white/20 flex items-center justify-center mx-auto scale-110 shadow-2xl overflow-hidden relative">
+        <motion.div 
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          className="w-24 h-24 rounded-[32px] bg-white/20 flex items-center justify-center mx-auto scale-110 shadow-2xl overflow-hidden relative"
+        >
           <CheckCircle2 className="w-12 h-12" />
-        </div>
+        </motion.div>
         <div className="space-y-4">
           <h2 className="text-5xl font-bold font-display tracking-tight">Application Transmitted</h2>
           <p className="text-xl text-blue-100 max-w-xl mx-auto font-medium">Your credentials have been encrypted and sent to the Head Mentor for strategic screening.</p>
-        </div>
-        <div className="pt-8 flex flex-col items-center gap-4">
-          <div className="px-6 py-2 rounded-full bg-white/10 border border-white/20 text-xs font-black uppercase tracking-widest">
-            Phase: Screening & Evaluation
-          </div>
         </div>
       </div>
     );
@@ -102,149 +125,222 @@ export default function MentorOnboarding() {
     <div className="max-w-4xl mx-auto space-y-12 pb-20">
       <div className="text-center space-y-6">
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-widest">
-          <Star className="w-4 h-4" /> Strategic Onboarding
+          <Star className="w-4 h-4" /> Step {step} of 4 • Mentor Wizard
         </div>
-        <h2 className="text-5xl md:text-7xl font-bold text-white font-display tracking-tighter leading-none">Become a <span className="text-blue-500">Bridgelyn Mentor</span></h2>
-        <p className="text-slate-400 text-lg max-w-2xl mx-auto font-medium">Join the elite core of industry leaders shaping the future of Indian innovation.</p>
+        <h2 className="text-5xl md:text-7xl font-bold text-white font-display tracking-tighter leading-none">
+          Mentor <span className="text-blue-500">Onboarding</span>
+        </h2>
+        <div className="flex justify-center gap-2">
+          {[1, 2, 3, 4].map(s => (
+            <div key={s} className={`h-1.5 rounded-full transition-all ${step >= s ? 'w-12 bg-blue-500' : 'w-4 bg-white/10'}`} />
+          ))}
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-12 rounded-[50px] bg-white/5 border border-white/10 backdrop-blur-3xl shadow-2xl space-y-10">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-          <div className="space-y-3">
-            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Mentor Category</label>
-            <div className="grid grid-cols-1 gap-3">
-              {(['Industry Professional', 'Academic Expert', 'Startup Founder', 'Research Lead'] as const).map(cat => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setFormData(p => ({ ...p, category: cat }))}
-                  className={`p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${
-                    formData.category === cat ? 'bg-blue-600 border-blue-600 text-white shadow-xl shadow-blue-600/20' : 'bg-white/5 border-white/10 text-slate-400 hover:border-white/20'
-                  }`}
-                >
-                  <span className="text-xs font-bold">{cat}</span>
-                  {formData.category === cat && <CheckCircle2 className="w-4 h-4" />}
-                </button>
-              ))}
-            </div>
+      <div className="p-12 rounded-[50px] bg-white/5 border border-white/10 backdrop-blur-3xl shadow-2xl">
+        <form onSubmit={step === 4 ? handleSubmit : (e) => e.preventDefault()} className="space-y-10">
+          <AnimatePresence mode="wait">
+            {step === 1 && (
+              <motion.div 
+                key="step1"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="space-y-8"
+              >
+                <div className="space-y-4">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Mentor Category</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {(['Industry Professional', 'Academic Expert', 'Startup Founder', 'Research Lead'] as const).map(cat => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setFormData(p => ({ ...p, category: cat }))}
+                        className={`p-6 rounded-2xl border text-left flex items-center justify-between transition-all ${
+                          formData.category === cat ? 'bg-blue-600 border-blue-600 text-white shadow-xl shadow-blue-600/20' : 'bg-white/5 border-white/10 text-slate-400 hover:border-white/20'
+                        }`}
+                      >
+                        <span className="text-sm font-bold">{cat}</span>
+                        {formData.category === cat && <CheckCircle2 className="w-5 h-5" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Primary Organization</label>
+                    <input 
+                      type="text" required
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                      placeholder="e.g. Google"
+                      value={formData.company}
+                      onChange={(e) => setFormData(p => ({ ...p, company: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Total Experience</label>
+                    <input 
+                      type="text" required
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                      placeholder="e.g. 5+ Years"
+                      value={formData.experience}
+                      onChange={(e) => setFormData(p => ({ ...p, experience: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {step === 2 && (
+              <motion.div 
+                key="step2"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="space-y-8"
+              >
+                <div className="space-y-4">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Expertise Fields (Tags)</label>
+                  <input 
+                    type="text"
+                    className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                    placeholder="AI, Software Engineering, Product Design (comma separated)"
+                    value={formData.expertise.join(', ')}
+                    onChange={(e) => setFormData(p => ({ ...p, expertise: e.target.value.split(',').map(s => s.trim()) }))}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    {formData.expertise.map((tag, i) => tag && (
+                      <span key={i} className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-[10px] font-bold uppercase border border-blue-500/20">{tag}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Shared Interests (Hobbies)</label>
+                  <input 
+                    type="text"
+                    className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                    placeholder="Chess, Hiking, Sci-Fi (comma separated)"
+                    value={formData.interests.join(', ')}
+                    onChange={(e) => setFormData(p => ({ ...p, interests: e.target.value.split(',').map(s => s.trim()) }))}
+                  />
+                </div>
+              </motion.div>
+            )}
+
+            {step === 3 && (
+              <motion.div 
+                key="step3"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="space-y-8"
+              >
+                <div className="space-y-4">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Video Introduction (YouTube/Vimeo/Drive Link)</label>
+                  <div className="p-8 rounded-[32px] bg-white/5 border border-dashed border-white/20 text-center space-y-4">
+                    <ImageIcon className="w-10 h-10 text-slate-700 mx-auto" />
+                    <p className="text-slate-500 text-xs italic">A 60-second intro helps students connect with you faster.</p>
+                    <input 
+                      type="url"
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium text-center"
+                      placeholder="Paste link here..."
+                      value={formData.videoIntro}
+                      onChange={(e) => setFormData(p => ({ ...p, videoIntro: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Your Motivation</label>
+                  <textarea 
+                    rows={4}
+                    className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium resize-none italic"
+                    placeholder="Why do you want to mentor at Bridgelyn?"
+                    value={formData.motivation}
+                    onChange={(e) => setFormData(p => ({ ...p, motivation: e.target.value }))}
+                  />
+                </div>
+              </motion.div>
+            )}
+
+            {step === 4 && (
+              <motion.div 
+                key="step4"
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                className="space-y-8"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-4">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Weekly Availability</label>
+                    <select 
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium appearance-none"
+                      value={formData.availability}
+                      onChange={(e) => setFormData(p => ({ ...p, availability: e.target.value }))}
+                    >
+                      <option className="bg-slate-900" value="1 hour / week">1 hour / week</option>
+                      <option className="bg-slate-900" value="2 hours / week">2 hours / week</option>
+                      <option className="bg-slate-900" value="5 hours / week">5 hours / week</option>
+                      <option className="bg-slate-900" value="On-demand">On-demand</option>
+                    </select>
+                  </div>
+                  <div className="space-y-4">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Communication Style</label>
+                    <select 
+                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium appearance-none"
+                      value={formData.communicationStyle}
+                      onChange={(e) => setFormData(p => ({ ...p, communicationStyle: e.target.value }))}
+                    >
+                      <option className="bg-slate-900" value="Direct & Professional">Direct & Professional</option>
+                      <option className="bg-slate-900" value="Supportive & Encouraging">Supportive & Encouraging</option>
+                      <option className="bg-slate-900" value="Research-focused">Research-focused</option>
+                      <option className="bg-slate-900" value="Execution-driven">Execution-driven</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="p-8 rounded-[32px] bg-blue-500/5 border border-blue-500/10">
+                   <div className="flex items-center gap-4 text-blue-400 mb-4">
+                      <ShieldCheck className="w-6 h-6" />
+                      <h4 className="font-bold">Protocol Statement</h4>
+                   </div>
+                   <p className="text-sm text-slate-400 italic">"I commit to fostering transparency, academic integrity, and strategic growth for my assigned mentees within the Bridgelyn network."</p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div className="flex items-center gap-4 pt-6 border-t border-white/5">
+            {step > 1 && (
+              <button 
+                type="button"
+                onClick={prevStep}
+                className="px-8 py-4 rounded-2xl bg-white/5 border border-white/10 text-slate-400 font-bold text-sm hover:bg-white/10 transition-all flex items-center gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" /> Previous
+              </button>
+            )}
+            <button 
+              type={step === 4 ? "submit" : "button"}
+              onClick={step < 4 ? nextStep : undefined}
+              disabled={isSubmitting}
+              className="flex-1 px-8 py-4 rounded-2xl bg-white text-indigo-950 font-black uppercase tracking-widest text-sm hover:bg-blue-500 hover:text-white transition-all shadow-xl shadow-blue-500/20 flex items-center justify-center gap-2"
+            >
+              {isSubmitting ? (
+                <Loader2 className="w-6 h-6 animate-spin" />
+              ) : (
+                <>
+                  {step === 4 ? 'Commit Profile' : 'Continue'} 
+                  {step < 4 && <ChevronRight className="w-4 h-4" />}
+                </>
+              )}
+            </button>
           </div>
-
-          <div className="space-y-6">
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Primary Organization</label>
-                <div className="relative group">
-                  <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input 
-                    type="text" required
-                    className="w-full pl-12 pr-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
-                    placeholder="e.g. Google, ISRO, IIT Madras"
-                    value={formData.company}
-                    onChange={(e) => setFormData(p => ({ ...p, company: e.target.value }))}
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Professional Industry</label>
-                <div className="relative group">
-                  <Target className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input 
-                    type="text" required
-                    className="w-full pl-12 pr-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
-                    placeholder="e.g. Aerospace, DeepTech, EdTech"
-                    value={formData.industry}
-                    onChange={(e) => setFormData(p => ({ ...p, industry: e.target.value }))}
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Experience (Years)</label>
-                <div className="relative group">
-                  <Award className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input 
-                    type="text" required
-                    className="w-full pl-12 pr-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
-                    placeholder="e.g. 8+ Years"
-                    value={formData.experience}
-                    onChange={(e) => setFormData(p => ({ ...p, experience: e.target.value }))}
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">LinkedIn Portfolio</label>
-                <div className="relative group">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                  <input 
-                    type="url" required
-                    className="w-full pl-12 pr-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
-                    placeholder="https://linkedin.com/in/username"
-                    value={formData.linkedin}
-                    onChange={(e) => setFormData(p => ({ ...p, linkedin: e.target.value }))}
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Areas of Expertise</label>
-                <input 
-                  type="text" required
-                  className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
-                  placeholder="AI, FinTech, SpaceTech..."
-                  value={formData.expertise.join(', ')}
-                  onChange={(e) => setFormData(p => ({ ...p, expertise: e.target.value.split(',').map(s => s.trim()) }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Shared Interests (Hobbies)</label>
-                <input 
-                  type="text" required
-                  className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
-                  placeholder="Photography, Chess, Trekking..."
-                  value={formData.interests.join(', ')}
-                  onChange={(e) => setFormData(p => ({ ...p, interests: e.target.value.split(',').map(s => s.trim()) }))}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Notable Projects (Titles)</label>
-                <input 
-                  type="text" required
-                  className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
-                  placeholder="OpenSource Lib, Mars Rover, BioTech Patent..."
-                  value={formData.projects.join(', ')}
-                  onChange={(e) => setFormData(p => ({ ...p, projects: e.target.value.split(',').map(s => s.trim()) }))}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-           <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Direct Motivation</label>
-           <textarea 
-             required
-             rows={5}
-             className="w-full px-8 py-6 bg-white/5 border border-white/10 rounded-[40px] text-white outline-none focus:ring-2 focus:ring-blue-500 text-base font-medium resize-none italic"
-             placeholder="How will your experience catalyze the Bridgelyn student pool?"
-             value={formData.motivation}
-             onChange={(e) => setFormData(p => ({ ...p, motivation: e.target.value }))}
-           />
-        </div>
-
-        <button 
-          type="submit"
-          disabled={isSubmitting}
-          className="relative group w-full h-20 rounded-[32px] bg-white text-indigo-950 font-black uppercase tracking-[0.2em] text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-2xl flex items-center justify-center gap-4"
-        >
-          <div className="absolute inset-0 bg-blue-600 rounded-[32px] translate-y-full group-hover:translate-y-0 transition-transform duration-500 -z-10" />
-          {isSubmitting ? (
-            <Loader2 className="w-8 h-8 animate-spin" />
-          ) : (
-            <>
-              <UserPlus className="w-6 h-6 group-hover:text-white transition-colors" />
-              <span className="group-hover:text-white transition-colors">Submit Mentor Portfolio</span>
-            </>
-          )}
-        </button>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

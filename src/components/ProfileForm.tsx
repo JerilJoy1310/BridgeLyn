@@ -40,6 +40,8 @@ interface ProfileData {
   cgpa: string;
   photoURL: string;
   interests: string[];
+  communicationStyle?: string;
+  availability?: string;
 }
 
 const XP_PER_FIELD = 5;
@@ -69,7 +71,9 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
     currentSem: '',
     cgpa: '',
     photoURL: user?.photoURL || '',
-    interests: []
+    interests: [],
+    communicationStyle: 'Direct & Professional',
+    availability: '2 hours / week'
   });
 
   useEffect(() => {
@@ -428,6 +432,37 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
                 className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-pink-500 outline-none transition-all"
                 placeholder="e.g. Chess, Photography, Sci-Fi, Trekking..."
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-6">
+            <div className="space-y-3">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Communication Style Preference</label>
+              <select 
+                name="communicationStyle"
+                value={formData.communicationStyle}
+                onChange={handleInputChange}
+                className="w-full px-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
+              >
+                <option className="bg-slate-900" value="Direct & Professional">Direct & Professional</option>
+                <option className="bg-slate-900" value="Supportive & Encouraging">Supportive & Encouraging</option>
+                <option className="bg-slate-900" value="Research-focused">Research-focused</option>
+                <option className="bg-slate-900" value="Execution-driven">Execution-driven</option>
+              </select>
+            </div>
+            <div className="space-y-3">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Time Availability / Commit</label>
+              <select 
+                name="availability"
+                value={formData.availability}
+                onChange={handleInputChange}
+                className="w-full px-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
+              >
+                <option className="bg-slate-900" value="1 hour / week">1 hour / week</option>
+                <option className="bg-slate-900" value="2 hours / week">2 hours / week</option>
+                <option className="bg-slate-900" value="5 hours / week">5 hours / week</option>
+                <option className="bg-slate-900" value="On-demand">On-demand</option>
+              </select>
             </div>
           </div>
         </div>

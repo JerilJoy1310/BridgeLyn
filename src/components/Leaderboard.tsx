@@ -26,6 +26,7 @@ interface LeaderboardUser {
   role: string;
   college?: string;
   domain?: string;
+  badges?: string[];
 }
 
 export default function Leaderboard() {
@@ -186,13 +187,17 @@ export default function Leaderboard() {
                   <div className="text-sm font-bold text-white">{user.xp.toLocaleString()}</div>
                   <div className="text-[8px] font-bold text-slate-500 uppercase tracking-widest">XP points</div>
                 </div>
-                <div className="col-span-2 flex justify-end gap-2">
-                  <div className="p-2 rounded-lg bg-blue-600/10 text-blue-400 border border-blue-500/20 group-hover:bg-blue-600 group-hover:text-white transition-all">
-                    <Award className="w-4 h-4" />
-                  </div>
-                  <div className="p-2 rounded-lg bg-emerald-600/10 text-emerald-400 border border-emerald-500/20 group-hover:bg-emerald-600 group-hover:text-white transition-all">
-                    <Zap className="w-4 h-4" />
-                  </div>
+                <div className="col-span-2 flex justify-end gap-1.5 flex-wrap">
+                  {user.badges && user.badges.slice(0, 3).map((badgeId) => (
+                    <div key={badgeId} className="p-1.5 rounded-lg bg-blue-600/10 text-blue-400 border border-blue-500/20" title={badgeId}>
+                      <Award className="w-3.5 h-3.5" />
+                    </div>
+                  ))}
+                  {(!user.badges || user.badges.length === 0) && (
+                    <div className="p-1.5 rounded-lg bg-white/5 text-slate-700 border border-white/5 opacity-50">
+                      <Award className="w-3.5 h-3.5" />
+                    </div>
+                  )}
                 </div>
               </motion.div>
             ))}

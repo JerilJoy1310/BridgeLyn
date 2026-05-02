@@ -122,7 +122,7 @@ export default function MentorMatching() {
           let score = 0;
           const reasons: string[] = [];
 
-          // A. Domain Expertise Match (40%)
+          // A. Domain Expertise Match (30%)
           const mentorExpertise = mentor.expertise.map((e: string) => e.toLowerCase());
           const studentSkills = [...(sProfile.stream ? [sProfile.stream] : []), ...(sShowcase.skills || [])].map(s => s.toLowerCase());
           
@@ -131,11 +131,31 @@ export default function MentorMatching() {
           );
           
           if (skillMatches.length > 0) {
-            score += Math.min(skillMatches.length * 15, 40);
+            score += Math.min(skillMatches.length * 10, 30);
             reasons.push(`Alignment in ${skillMatches.slice(0, 2).join(', ')} expertise.`);
           }
 
-          // B. Project Relevance (30%)
+          // B. Communication Style Sync (20%)
+          if (sProfile.communicationStyle && mentor.communicationStyle) {
+            if (sProfile.communicationStyle === mentor.communicationStyle) {
+              score += 20;
+              reasons.push(`Both prefer ${mentor.communicationStyle} communication.`);
+            } else {
+              score += 10; // Partial points for compatibility
+            }
+          }
+
+          // C. Availability Sync (15%)
+          if (sProfile.availability && mentor.availability) {
+             if (sProfile.availability === mentor.availability) {
+               score += 15;
+               reasons.push(`Highly compatible time availability (${mentor.availability}).`);
+             } else {
+               score += 5;
+             }
+          }
+
+          // D. Project Relevance & Domain (25%)
           const mentorProjects = mentor.projects.map((p: string) => p.toLowerCase());
           const studentProjects = (sShowcase.projects || []).map((p: any) => p.title.toLowerCase());
           
@@ -145,11 +165,11 @@ export default function MentorMatching() {
           );
 
           if (projectRelevance.length > 0) {
-            score += 30;
-            reasons.push(`Strong relevance to your current project builds.`);
+            score += 25;
+            reasons.push(`Strong overlap in project domain focus.`);
           }
 
-          // C. Shared Interests (30%)
+          // E. Shared Interests (10%)
           const mentorInterests = mentor.interests.map((i: string) => i.toLowerCase());
           const studentInterests = (sProfile.interests || []).map((i: string) => i.toLowerCase());
           
@@ -158,17 +178,17 @@ export default function MentorMatching() {
           );
 
           if (commonInterests.length > 0) {
-            score += Math.min(commonInterests.length * 10, 30);
-            reasons.push(`Shared passion for ${commonInterests.join(' & ')}.`);
+            score += Math.min(commonInterests.length * 5, 10);
+            reasons.push(`Shared passion for ${commonInterests.slice(0, 2).join(' & ')}.`);
           }
 
           // Ensure score is at least a base value for verified mentors
-          score = Math.max(score, 65 + Math.floor(Math.random() * 10));
+          score = Math.max(score, 60 + Math.floor(Math.random() * 10));
 
           return {
             ...mentor,
             matchScore: Math.min(score, 99),
-            matchReasons: reasons.length > 0 ? reasons : ["General professional alignment and verified expertise."]
+            matchReasons: reasons.length > 0 ? reasons : ["Professional alignment and verified expertise."]
           };
         });
 
