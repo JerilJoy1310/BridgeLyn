@@ -28,7 +28,7 @@ import PrivateInsightModule from './PrivateInsightModule';
 interface ProfileData {
   name: string;
   designation: string;
-  role: 'student' | 'professional' | 'company';
+  role: 'student' | 'mentor' | 'recruiter' | 'company';
   collegeName: string;
   personalEmail: string;
   collegeEmail: string;
@@ -40,8 +40,9 @@ interface ProfileData {
   cgpa: string;
   photoURL: string;
   interests: string[];
-  communicationStyle?: string;
+  communicationStyle?: string[];
   availability?: string;
+  projectDomains: string[];
 }
 
 const XP_PER_FIELD = 5;
@@ -60,7 +61,7 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
   const [formData, setFormData] = useState<ProfileData>({
     name: user?.displayName || '',
     designation: '',
-    role: (roleFromContext === 'recruiter' ? 'company' : roleFromContext === 'mentor' ? 'professional' : 'student') as any,
+    role: (roleFromContext === 'recruiter' ? 'recruiter' : roleFromContext === 'mentor' ? 'mentor' : 'student') as any,
     collegeName: '',
     personalEmail: user?.email || '',
     collegeEmail: '',
@@ -72,8 +73,9 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
     cgpa: '',
     photoURL: user?.photoURL || '',
     interests: [],
-    communicationStyle: 'Direct & Professional',
-    availability: '2 hours / week'
+    communicationStyle: ['Weekly Syncs', 'Detailed Docs'],
+    availability: 'medium',
+    projectDomains: []
   });
 
   useEffect(() => {
@@ -382,9 +384,9 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
               <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2 px-1">Account Persona</label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {[
-                  { id: 'student', label: 'Scholar', icon: GraduationCap, color: 'emerald', visible: true },
-                  { id: 'professional', label: 'Mentor / Expert', icon: Briefcase, color: 'blue', visible: true },
-                  { id: 'company', label: 'Talent Acquisition', icon: Building2, color: 'purple', visible: true }
+                  { id: 'student', label: 'Student / Scholar', icon: GraduationCap, color: 'emerald', visible: true },
+                  { id: 'mentor', label: 'Industry Mentor', icon: Briefcase, color: 'blue', visible: true },
+                  { id: 'recruiter', label: 'Recruiter / Company', icon: Building2, color: 'purple', visible: true }
                 ].filter(t => t.visible).map((type) => (
                   <button
                     key={type.id}
@@ -419,50 +421,96 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
               <p className="text-xs text-slate-500">Connecting beyond expertise. Helps in mentor matching.</p>
             </div>
           </div>
-          <div className="space-y-3">
-            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Interests & Hobbies (Comma Separated)</label>
-            <div className="relative group">
-              <Sparkles className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-pink-500 transition-colors" />
-              <input 
-                type="text" 
-                name="interests"
-                value={formData.interests.join(', ')}
-                onChange={(e) => setFormData(prev => ({ ...prev, interests: e.target.value.split(',').map(s => s.trim()).filter(s => s !== '') }))}
-                onBlur={() => handleFieldBlur('interests' as any)}
-                className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-pink-500 outline-none transition-all"
-                placeholder="e.g. Chess, Photography, Sci-Fi, Trekking..."
-              />
+          <div className="space-y-6">
+            <div className="space-y-3">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Interests & Hobbies (Comma Separated)</label>
+              <div className="relative group">
+                <Sparkles className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-pink-500 transition-colors" />
+                <input 
+                  type="text" 
+                  name="interests"
+                  value={formData.interests.join(', ')}
+                  onChange={(e) => setFormData(prev => ({ ...prev, interests: e.target.value.split(',').map(s => s.trim()).filter(s => s !== '') }))}
+                  onBlur={() => handleFieldBlur('interests' as any)}
+                  className="w-full pl-12 pr-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-pink-500 outline-none transition-all"
+                  placeholder="e.g. Chess, Photography, Sci-Fi, Trekking..."
+                />
+              </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-6">
-            <div className="space-y-3">
-              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Communication Style Preference</label>
-              <select 
-                name="communicationStyle"
-                value={formData.communicationStyle}
-                onChange={handleInputChange}
-                className="w-full px-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
-              >
-                <option className="bg-slate-900" value="Direct & Professional">Direct & Professional</option>
-                <option className="bg-slate-900" value="Supportive & Encouraging">Supportive & Encouraging</option>
-                <option className="bg-slate-900" value="Research-focused">Research-focused</option>
-                <option className="bg-slate-900" value="Execution-driven">Execution-driven</option>
-              </select>
+            {/* Project Domains */}
+            <div className="space-y-4">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2 px-1">Project Domains / Expertise (Max 5)</label>
+              <div className="flex flex-wrap gap-2">
+                {['Web Dev', 'AI/ML', 'Blockchain', 'UI/UX', 'Cloud', 'Data Science', 'Mobile', 'Cybersecurity', 'IoT', 'DevOps'].map((domain) => (
+                  <button
+                    key={domain}
+                    type="button"
+                    onClick={() => {
+                      const domains = formData.projectDomains || [];
+                      if (domains.includes(domain)) {
+                        setFormData({ ...formData, projectDomains: domains.filter(d => d !== domain) });
+                      } else if (domains.length < 5) {
+                        setFormData({ ...formData, projectDomains: [...domains, domain] });
+                      }
+                    }}
+                    className={`px-4 py-2 rounded-xl border text-[10px] font-bold uppercase tracking-widest transition-all ${
+                      formData.projectDomains?.includes(domain)
+                        ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20'
+                        : 'bg-white/5 border-white/10 text-slate-500 hover:border-white/20'
+                    }`}
+                  >
+                    {domain}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="space-y-3">
-              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-1">Time Availability / Commit</label>
-              <select 
-                name="availability"
-                value={formData.availability}
-                onChange={handleInputChange}
-                className="w-full px-6 py-4 rounded-[20px] bg-white/5 border border-white/10 text-white text-sm focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
-              >
-                <option className="bg-slate-900" value="1 hour / week">1 hour / week</option>
-                <option className="bg-slate-900" value="2 hours / week">2 hours / week</option>
-                <option className="bg-slate-900" value="5 hours / week">5 hours / week</option>
-                <option className="bg-slate-900" value="On-demand">On-demand</option>
-              </select>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {/* Communication Style */}
+              <div className="space-y-4">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2 px-1">Communication Preferences (Max 3)</label>
+                <div className="flex flex-wrap gap-2">
+                  {['Asynchronous', 'Weekly Syncs', 'Detailed Docs', 'Video Calls', 'Code Reviews', 'Voice Notes'].map((style) => (
+                    <button
+                      key={style}
+                      type="button"
+                      onClick={() => {
+                        const styles = formData.communicationStyle || [];
+                        if (styles.includes(style)) {
+                          setFormData({ ...formData, communicationStyle: styles.filter(s => s !== style) });
+                        } else if (styles.length < 3) {
+                          setFormData({ ...formData, communicationStyle: [...styles, style] });
+                        }
+                      }}
+                      className={`px-4 py-2 rounded-xl border text-[10px] font-bold uppercase tracking-widest transition-all ${
+                        formData.communicationStyle?.includes(style)
+                          ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-600/20'
+                          : 'bg-white/5 border-white/10 text-slate-500 hover:border-white/20'
+                      }`}
+                    >
+                      {style}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Availability */}
+              <div className="space-y-4">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2 px-1">Time Availability / Commit Intensity</label>
+                <select 
+                  value={formData.availability}
+                  onChange={(e) => setFormData({ ...formData, availability: e.target.value })}
+                  className="w-full bg-white/5 border border-white/10 rounded-[20px] px-6 py-4 text-white text-sm outline-none focus:ring-2 focus:ring-blue-600 transition-all appearance-none"
+                >
+                  <option value="" className="bg-slate-900">Select intensity...</option>
+                  <option value="low" className="bg-slate-900">Low (1-2 hours / week)</option>
+                  <option value="medium" className="bg-slate-900">Medium (3-5 hours / week)</option>
+                  <option value="high" className="bg-slate-900">High (6-10 hours / week)</option>
+                  <option value="custom" className="bg-slate-900">Consultant (On-demand)</option>
+                </select>
+                <p className="text-[9px] text-slate-500 px-2 italic">This helps our matching algorithm find the best mentor sync levels for you.</p>
+              </div>
             </div>
           </div>
         </div>

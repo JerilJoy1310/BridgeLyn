@@ -27,9 +27,10 @@ import {
   CreditCard
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType, storage } from '../firebase';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getProjectFeedback } from '../lib/gemini';
+import EmbedPlayer from './EmbedPlayer';
 
 interface Metric {
   label: string;
@@ -489,12 +490,8 @@ function ShowcaseDisplay({ data, userData, isOwner }: { data: ShowcaseData, user
                 )}
 
                 {project.demoUrl && (
-                  <div className="mb-6 rounded-xl border border-white/10 overflow-hidden aspect-video bg-black/20">
-                    <iframe 
-                      src={project.demoUrl} 
-                      className="w-full h-full border-none"
-                      title={`${project.title} Demo`}
-                    />
+                  <div className="mb-6">
+                    <EmbedPlayer url={project.demoUrl} title={project.title} />
                   </div>
                 )}
 
@@ -712,17 +709,18 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
                       value={project.demoUrl || ''}
                       onChange={(e) => updateProject(i, 'demoUrl', e.target.value)}
                       className="w-full px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-xs"
-                      placeholder="YouTube, Figma, or CodePen link"
+                      placeholder="YouTube, Figma, CodePen, or Replit link"
                     />
+                    <p className="text-[8px] text-slate-500 italic">Paste the direct link (e.g. youtube.com/watch?v=...) and we'll handle the embed.</p>
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Code Snippet (Optional)</label>
+                    <label className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Critical Logic Snippet (Optional)</label>
                     <textarea 
                       value={project.codeSnippet || ''}
                       onChange={(e) => updateProject(i, 'codeSnippet', e.target.value)}
                       className="w-full px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-white text-xs font-mono"
-                      rows={1}
-                      placeholder="Paste critical logic snippet..."
+                      rows={2}
+                      placeholder="Paste a key piece of code that demonstrates your skill..."
                     />
                   </div>
                 </div>

@@ -113,7 +113,10 @@ export default function MentorMatching() {
             expertise: mentorData.expertise || [],
             interests: mentorData.interests || [],
             projects: mentorData.projects || [],
-            experience: mentorData.experience
+            experience: mentorData.experience,
+            communicationStyle: mentorData.communicationStyle || [],
+            availability: mentorData.availability,
+            projectDomains: mentorData.projectDomains || []
           };
         });
 
@@ -137,11 +140,16 @@ export default function MentorMatching() {
 
           // B. Communication Style Sync (20%)
           if (sProfile.communicationStyle && mentor.communicationStyle) {
-            if (sProfile.communicationStyle === mentor.communicationStyle) {
+            const studentStyles = Array.isArray(sProfile.communicationStyle) ? sProfile.communicationStyle : [sProfile.communicationStyle];
+            const mentorStyles = Array.isArray(mentor.communicationStyle) ? mentor.communicationStyle : [mentor.communicationStyle];
+            
+            const commOverlaps = studentStyles.filter((s: string) => mentorStyles.includes(s));
+            
+            if (commOverlaps.length > 0) {
               score += 20;
-              reasons.push(`Both prefer ${mentor.communicationStyle} communication.`);
+              reasons.push(`Alignment in ${commOverlaps[0]} communication method.`);
             } else {
-              score += 10; // Partial points for compatibility
+              score += 10; // Partial points for professional compatibility
             }
           }
 
@@ -149,24 +157,35 @@ export default function MentorMatching() {
           if (sProfile.availability && mentor.availability) {
              if (sProfile.availability === mentor.availability) {
                score += 15;
-               reasons.push(`Highly compatible time availability (${mentor.availability}).`);
+               reasons.push(`Shared bandwidth intensity (${mentor.availability} focus).`);
              } else {
                score += 5;
              }
           }
 
-          // D. Project Relevance & Domain (25%)
-          const mentorProjects = mentor.projects.map((p: string) => p.toLowerCase());
-          const studentProjects = (sShowcase.projects || []).map((p: any) => p.title.toLowerCase());
+          // D. Project Domain Specific Match (25%)
+          const studentDomains = sProfile.projectDomains || [];
+          const mentorDomains = mentor.projectDomains || [];
           
-          const projectRelevance = mentorProjects.filter((mProj: string) => 
-            studentProjects.some(sProj => sProj.includes(mProj) || mProj.includes(sProj)) ||
-            mentorExpertise.some(skill => studentProjects.some(sProj => sProj.includes(skill)))
-          );
-
-          if (projectRelevance.length > 0) {
+          const domainOverlaps = studentDomains.filter((d: string) => mentorDomains.includes(d));
+          
+          if (domainOverlaps.length > 0) {
             score += 25;
-            reasons.push(`Strong overlap in project domain focus.`);
+            reasons.push(`Expertise overlap in ${domainOverlaps.slice(0, 2).join(' & ')} domains.`);
+          } else {
+            // Fallback to title/expertise keyword matching
+            const mentorProjects = mentor.projects.map((p: string) => p.toLowerCase());
+            const studentProjects = (sShowcase.projects || []).map((p: any) => p.title.toLowerCase());
+            
+            const projectRelevance = mentorProjects.filter((mProj: string) => 
+              studentProjects.some(sProj => sProj.includes(mProj) || mProj.includes(sProj)) ||
+              mentorExpertise.some(skill => studentProjects.some(sProj => sProj.includes(skill)))
+            );
+
+            if (projectRelevance.length > 0) {
+              score += 20;
+              reasons.push(`Relevance found in specific project artifacts.`);
+            }
           }
 
           // E. Shared Interests (10%)

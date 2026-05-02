@@ -65,6 +65,7 @@ import Conferences from './components/Conferences';
 import SecurityLayer from './components/SecurityLayer';
 import { AboutCreator } from './components/AboutCreator';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
+import { ADMIN_EMAIL } from './services/emailService';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc, onSnapshot } from 'firebase/firestore';
 import { syncToSheets } from './lib/sheets';
@@ -92,7 +93,7 @@ export default function App() {
       const unsubUser = onSnapshot(userRef, async (snap) => {
         if (!snap.exists()) {
           const pendingRole = localStorage.getItem('pending_role') || 'student';
-          const role = user.email === 'veugenixtech@gmail.com' ? 'admin' : pendingRole;
+          const role = user.email === ADMIN_EMAIL ? 'admin' : pendingRole;
           
           localStorage.removeItem('pending_role');
 
@@ -103,7 +104,7 @@ export default function App() {
             photoURL: user.photoURL,
             role, 
             createdAt: serverTimestamp(),
-            isAuthorized: role === 'student' ? true : false // Recruiters and Mentors need manual auth
+            isAuthorized: (role === 'student' || role === 'admin') ? true : false // Recruiters and Mentors need manual auth
           };
           await setDoc(userRef, newUser);
           setUserRole(role);

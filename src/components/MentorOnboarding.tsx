@@ -38,8 +38,9 @@ export default function MentorOnboarding() {
     interests: [] as string[],
     projects: [] as string[],
     videoIntro: '',
-    availability: '2 hours / week',
-    communicationStyle: 'Direct & Professional'
+    availability: 'medium',
+    communicationStyle: [] as string[],
+    projectDomains: [] as string[]
   });
 
   const nextStep = () => setStep(s => s + 1);
@@ -69,12 +70,13 @@ export default function MentorOnboarding() {
       const userRef = doc(db, 'users', auth.currentUser.uid);
       await updateDoc(userRef, {
         company: formData.company,
-        designation: formData.industry, // or add a proper field
+        designation: formData.industry, 
         expertise: formData.expertise,
         interests: formData.interests,
         experience: formData.experience,
         availability: formData.availability,
-        communicationStyle: formData.communicationStyle
+        communicationStyle: formData.communicationStyle,
+        projectDomains: formData.projectDomains
       });
 
       // Notify Admin
@@ -217,6 +219,33 @@ export default function MentorOnboarding() {
                 </div>
 
                 <div className="space-y-4">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Project Domains / Guidance Expertise (Max 5)</label>
+                  <div className="flex flex-wrap gap-2">
+                    {['Web Dev', 'AI/ML', 'Blockchain', 'UI/UX', 'Cloud', 'Data Science', 'Mobile', 'Cybersecurity', 'IoT', 'DevOps'].map((domain) => (
+                      <button
+                        key={domain}
+                        type="button"
+                        onClick={() => {
+                          const domains = formData.projectDomains || [];
+                          if (domains.includes(domain)) {
+                            setFormData({ ...formData, projectDomains: domains.filter(d => d !== domain) });
+                          } else if (domains.length < 5) {
+                            setFormData({ ...formData, projectDomains: [...domains, domain] });
+                          }
+                        }}
+                        className={`px-4 py-2 rounded-xl border text-[10px] font-bold uppercase tracking-widest transition-all ${
+                          formData.projectDomains?.includes(domain)
+                            ? 'bg-blue-600 border-blue-500 text-white shadow-lg'
+                            : 'bg-white/5 border-white/10 text-slate-400 hover:border-white/20'
+                        }`}
+                      >
+                        {domain}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
                   <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Shared Interests (Hobbies)</label>
                   <input 
                     type="text"
@@ -275,30 +304,43 @@ export default function MentorOnboarding() {
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-4">
-                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Weekly Availability</label>
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Time Availability Intensity</label>
                     <select 
                       className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium appearance-none"
                       value={formData.availability}
                       onChange={(e) => setFormData(p => ({ ...p, availability: e.target.value }))}
                     >
-                      <option className="bg-slate-900" value="1 hour / week">1 hour / week</option>
-                      <option className="bg-slate-900" value="2 hours / week">2 hours / week</option>
-                      <option className="bg-slate-900" value="5 hours / week">5 hours / week</option>
-                      <option className="bg-slate-900" value="On-demand">On-demand</option>
+                      <option className="bg-slate-900" value="low">Low (1-2 hours / week)</option>
+                      <option className="bg-slate-900" value="medium">Medium (3-5 hours / week)</option>
+                      <option className="bg-slate-900" value="high">High (6-10 hours / week)</option>
+                      <option className="bg-slate-900" value="custom">Consultant (On-demand)</option>
                     </select>
                   </div>
                   <div className="space-y-4">
-                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Communication Style</label>
-                    <select 
-                      className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium appearance-none"
-                      value={formData.communicationStyle}
-                      onChange={(e) => setFormData(p => ({ ...p, communicationStyle: e.target.value }))}
-                    >
-                      <option className="bg-slate-900" value="Direct & Professional">Direct & Professional</option>
-                      <option className="bg-slate-900" value="Supportive & Encouraging">Supportive & Encouraging</option>
-                      <option className="bg-slate-900" value="Research-focused">Research-focused</option>
-                      <option className="bg-slate-900" value="Execution-driven">Execution-driven</option>
-                    </select>
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Mentoring Style Preference (Max 3)</label>
+                    <div className="flex flex-wrap gap-2">
+                      {['Asynchronous', 'Weekly Syncs', 'Detailed Docs', 'Video Calls', 'Code Reviews', 'Voice Notes'].map((style) => (
+                        <button
+                          key={style}
+                          type="button"
+                          onClick={() => {
+                            const styles = formData.communicationStyle || [];
+                            if (styles.includes(style)) {
+                              setFormData({ ...formData, communicationStyle: styles.filter(s => s !== style) });
+                            } else if (styles.length < 3) {
+                              setFormData({ ...formData, communicationStyle: [...styles, style] });
+                            }
+                          }}
+                          className={`px-4 py-2 rounded-xl border text-[10px] font-bold uppercase tracking-widest transition-all ${
+                            formData.communicationStyle?.includes(style)
+                              ? 'bg-indigo-600 border-indigo-500 text-white shadow-lg'
+                              : 'bg-white/5 border-white/10 text-slate-400 hover:border-white/20'
+                          }`}
+                        >
+                          {style}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 

@@ -41,6 +41,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
   user: any
 }) {
   const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
+  const isRecruiter = userRole === 'recruiter' || userRole === 'company';
   const isSpecialAdmin = user?.email === 'veugenixtech@gmail.com';
   const [searchTerm, setSearchTerm] = useState('');
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
@@ -79,7 +80,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     // Only set default tab if it hasn't been set yet
     if (!initialRoleSet.current || !activeTab) {
       if (isSpecialAdmin) setActiveTab('admin_portal');
-      else if (userRole === 'recruiter') setActiveTab('recruiter_explorer');
+      else if (isRecruiter) setActiveTab('recruiter_explorer');
       else if (userRole === 'mentor') setActiveTab('mentor_dashboard');
       else if (isAdmin) setActiveTab('applications');
       else setActiveTab('tasks');
@@ -300,7 +301,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                   <FileText className="w-3 h-3 inline mr-1" /> My Apps
                 </button>
               )}
-              {userRole === 'recruiter' && (
+              {isRecruiter && (
                 <button 
                   onClick={() => setActiveTab('recruiter_explorer')}
                   className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${activeTab === 'recruiter_explorer' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
@@ -381,7 +382,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
-        {userData && (userData.role === 'recruiter' || userData.role === 'mentor') && !userData.isAuthorized && activeTab !== 'profile' && (
+        {userData && (isRecruiter || userData.role === 'mentor') && !userData.isAuthorized && activeTab !== 'profile' && (
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -511,7 +512,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
             ) : activeTab === 'leaderboard' ? (
               <Leaderboard />
             ) : activeTab === 'recruiter_explorer' ? (
-              <RecruiterDashboard user={user} onViewShowcase={onViewShowcase} />
+              <RecruiterDashboard user={user} onViewShowcase={onViewShowcase} userRole={userRole} />
             ) : activeTab === 'mentor_dashboard' ? (
               <MentorDashboard user={user} />
             ) : activeTab === 'mentor_matching' ? (
