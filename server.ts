@@ -15,33 +15,40 @@ async function startServer() {
   app.use(express.json());
   app.use(cors());
 
-  const resend = new Resend(process.env.VITE_Send_API || process.env.RESEND_API_KEY);
+  const resendKey = process.env.VITE_Send_API || process.env.RESEND_API_KEY;
+  const resend = new Resend(resendKey);
   const APP_URL = process.env.VITE_APP_URL || "http://localhost:3000";
 
   // Generic API: Send Email (Proxied to keep API key safe and avoid CORS)
   app.post("/api/send-email", async (req, res) => {
-    const { to, subject, html } = req.body;
+    const { to, subject, html, from } = req.body;
     
-    if (!process.env.VITE_Send_API && !process.env.RESEND_API_KEY) {
-      console.error("[Backend] RESEND API KEY missing.");
-      return res.status(500).json({ error: "Email configuration missing on server" });
+    if (!resendKey) {
+      console.error("[Backend] 🛑 VITE_Send_API missing. Please set VITE_Send_API in Vercel environment variables.");
+      return res.status(500).json({ error: "Email configuration missing on server (VITE_Send_API)" });
     }
 
     try {
+      console.log(`[Backend] Attempting to send email to: ${to}`);
       const { data, error } = await resend.emails.send({
-        from: "BridgeLyn Team <no-reply@bridgelyn.in>",
+        from: from || "BridgeLyn Team <no-reply@bridgelyn.in>",
         to: Array.isArray(to) ? to : [to],
         subject: subject,
         html: html,
       });
 
       if (error) {
-        console.error("[Backend] Resend Error:", error);
-        return res.status(400).json({ error });
+        console.error("[Backend] Resend API Error:", error);
+        return res.status(400).json({ 
+          error: error.message, 
+          suggestion: "Ensure the 'from' address uses your verified domain in Resend."
+        });
       }
+      
+      console.log("[Backend] Email sent successfully:", data?.id);
       res.json({ data });
     } catch (err) {
-      console.error("[Backend] Internal Server Error:", err);
+      console.error("[Backend] Internal Server Error during email dispatch:", err);
       res.status(500).json({ error: String(err) });
     }
   });
@@ -50,7 +57,7 @@ async function startServer() {
   app.post("/api/notify-conference", async (req, res) => {
     const { email, userName, conferenceName, date } = req.body;
     
-    if (!process.env.VITE_Send_API && !process.env.RESEND_API_KEY) {
+    if (!resendKey) {
       console.warn("RESEND_API_KEY not found. Skipping email.");
       return res.status(200).json({ status: "skipped", reason: "no_api_key" });
     }
@@ -87,7 +94,7 @@ async function startServer() {
     const { recruiterEmail, recruiterId, recruiterName } = req.body;
     const adminEmail = "vuegenixtech@gmail.com";
 
-    if (!process.env.VITE_Send_API && !process.env.RESEND_API_KEY) {
+    if (!resendKey) {
       console.warn("RESEND_API_KEY not found. Sending to console.");
       return res.json({ status: "simulated", authUrl: `${APP_URL}/dashboard?authorize=${recruiterId}` });
     }
