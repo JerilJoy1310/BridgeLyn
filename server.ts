@@ -4,6 +4,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { Resend } from "resend";
 import cors from "cors";
+import { GoogleGenAI, Type } from "@google/genai";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,12 +13,111 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
   
-  app.use(express.json());
+  app.use(express.json({ limit: '10mb' }));
   app.use(cors());
 
   const resendKey = process.env.VITE_Send_API || process.env.RESEND_API_KEY;
   const resend = new Resend(resendKey);
   const APP_URL = process.env.VITE_APP_URL || "http://localhost:3000";
+  const geminiApiKey = process.env.VITE_GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API;
+
+  const ai = geminiApiKey ? new GoogleGenAI({ apiKey: geminiApiKey }) : null;
+
+  // API Route: Live Job Feeds
+  app.post("/api/jobs", async (req, res) => {
+    const { experienceLevel, customQuery } = req.body;
+    
+    if (!ai) {
+      return res.status(500).json({ error: "Gemini API Key missing on server" });
+    }
+
+    try {
+      const currentDate = new Date().toISOString().split('T')[0];
+      const prompt = `Find 5-7 distinct, current, LIVE job openings in India for "${customQuery || experienceLevel}" candidates. 
+         Use your Google Search tool to find REAL, ACTIVE listings on professional job boards.
+         Current Date: ${currentDate}.
+         
+         STRICT ACCURACY REQUIREMENTS:
+         1. Only include jobs that are currently ACTIVE and accept applications as of ${currentDate}.
+         2. USE GOOGLE SEARCH results to identify specific job titles at specific companies. 
+         3. The application link MUST be a direct link to the job posting on a major platform (LinkedIn, Foundit, Naukri, or the company's official career page).
+         4. Format: JSON array. Every object MUST have "title", "company", "location", "experience", "description", and "link".
+         5. Only return strictly valid JSON. No markdown blocks.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          tools: [{ googleSearch: {} }],
+          toolConfig: {
+            includeServerSideToolInvocations: true,
+          },
+        } as any,
+      });
+
+      const text = response.text || "[]";
+      const cleanedText = text.replace(/```json\n?|```/g, "").trim();
+      res.json(JSON.parse(cleanedText));
+    } catch (err) {
+      console.error("Job API Error:", err);
+      res.status(500).json({ error: String(err) });
+    }
+  });
+
+  // API Route: Analyze Resume
+  app.post("/api/analyze-resume", async (req, res) => {
+    const { base64Data, mimeType, jobTitle, companyName } = req.body;
+
+    if (!ai) {
+      return res.status(500).json({ error: "Gemini API Key missing on server" });
+    }
+
+    try {
+      const prompt = `Analyze this resume for the role "${jobTitle}" at "${companyName || 'any company'}". 
+        Return JSON with score (0-100), corrections (array of issues/suggestions), and summary.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: [{
+          role: "user",
+          parts: [
+            { inlineData: { data: base64Data, mimeType: mimeType || "application/pdf" } },
+            { text: prompt }
+          ]
+        }],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              score: { type: Type.NUMBER },
+              corrections: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    category: { type: Type.STRING },
+                    issue: { type: Type.STRING },
+                    suggestion: { type: Type.STRING },
+                    impact: { type: Type.STRING }
+                  },
+                  required: ["category", "issue", "suggestion", "impact"]
+                }
+              },
+              summary: { type: Type.STRING }
+            },
+            required: ["score", "corrections", "summary"]
+          }
+        } as any,
+      });
+
+      const text = response.text || "{}";
+      res.json(JSON.parse(text.replace(/```json\n?|```/g, "").trim()));
+    } catch (err) {
+      console.error("Resume API Error:", err);
+      res.status(500).json({ error: String(err) });
+    }
+  });
 
   // Generic API: Send Email (Proxied to keep API key safe and avoid CORS)
   app.post("/api/send-email", async (req, res) => {

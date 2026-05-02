@@ -22,31 +22,34 @@ export default async function handler(req: any, res: any) {
 
     const basePrompt = customQuery 
       ? `Find 5-7 distinct, current, LIVE, and ACTIVE job openings in India for "${customQuery}" specifically for ${experienceLevel} candidates. 
-         RANDOMIZATION SEED: ${randomSeed}. 
-         SHUFFLE RESULTS: Priority for different listings than typical search.`
+         Use your Google Search tool to find REAL, ACTIVE listings on professional job boards.`
       : `Find 5-7 distinct, current, LIVE, and ACTIVE job openings in India for ${experienceLevel} (e.g., software engineering, product management, data science, marketing, finance). 
-         RANDOMIZATION SEED: ${randomSeed}. 
-         SHUFFLE RESULTS: Priority for different listings than typical search.`;
+         Use your Google Search tool to find REAL, ACTIVE listings on professional job boards.`;
 
     const prompt = `${basePrompt}
     
     Current Date: ${currentDate}
-    Request Token: ${randomToken}
-    
-    CRITICAL: You MUST strictly source these jobs from the following platforms ONLY:
-    - LinkedIn: https://www.linkedin.com/jobs/
-    - Monster: https://www.monster.com/
-    - Foundit: https://www.foundit.in/
-    - Naukri: https://www.naukri.com/
     
     STRICT ACCURACY REQUIREMENTS:
-    1. Priority for jobs posted TODAY or in the LAST 24 HOURS. 
-    2. If very recent jobs are scarce, include those posted within the LAST 7-30 DAYS.
-    3. Verify that the job posting is relatively recent. Use the current date (${currentDate}) as the reference.
-    4. VARIABILITY: Search specifically for DIFFERENT job segments on each request. Avoid the most "popular" results if possible to provide a fresh batch.
-    5. Double-check that the application link is a direct, functional link to the specific job posting on the source platform.
-    6. Format the output as a JSON array of objects with keys: title, company, location, experience, description, link.
-    Only return the JSON array. Do not include any other text.`;
+    1. Only include jobs that are currently ACTIVE and accept applications as of ${currentDate}.
+    2. USE GOOGLE SEARCH results to identify specific job titles at specific companies. 
+    3. The application link MUST be a direct link to the job posting on a major platform (LinkedIn, Foundit, Naukri, or the company's official career page).
+    4. Format: JSON array. Every object MUST have "title", "company", "location", "experience", "description", and "link".
+    5. Description should be a 2-3 sentence summary of the role.
+    
+    Example output format:
+    [
+      {
+        "title": "Software Engineer",
+        "company": "Google",
+        "location": "Bangalore, India",
+        "experience": "0-2 years",
+        "description": "Building scalable cloud infrastructure using modern technologies.",
+        "link": "https://www.google.com/about/careers/applications/jobs/results/..."
+      }
+    ]
+    
+    DO NOT provide placeholders or dead links. Every link must be a valid job destination.`;
 
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
