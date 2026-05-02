@@ -26,7 +26,8 @@ export default function SessionMonitor() {
   const dateStr = now.toLocaleDateString('en-US', { 
     weekday: 'short', 
     month: 'short', 
-    day: 'numeric' 
+    day: 'numeric',
+    year: 'numeric'
   });
   const timeStr = now.toLocaleTimeString('en-US', { 
     hour: '2-digit', 
@@ -36,7 +37,7 @@ export default function SessionMonitor() {
   });
 
   return (
-    <div className="w-full bg-[#020617] border-b border-white/5 py-1 px-4 md:px-6 flex justify-between items-center overflow-hidden z-[100] relative">
+    <div className="fixed top-0 left-0 right-0 h-9 bg-[#020617] border-b border-white/5 px-4 md:px-6 flex justify-between items-center overflow-hidden z-[100]">
       {/* Left Decoration */}
       <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-blue-600/5 to-transparent pointer-events-none" />
       

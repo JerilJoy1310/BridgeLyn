@@ -234,7 +234,7 @@ export default function App() {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="min-h-screen bg-[#020617]"
           >
-            <nav className={`fixed top-0 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
+            <nav className={`fixed top-9 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
               <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
                 <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
                   <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
@@ -258,7 +258,7 @@ export default function App() {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="min-h-screen bg-[#020617]"
           >
-            <nav className={`fixed top-0 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
+            <nav className={`fixed top-9 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
               <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
                 <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
                   <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
@@ -282,7 +282,7 @@ export default function App() {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             className="min-h-screen bg-[#020617]"
           >
-            <nav className={`fixed top-0 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
+            <nav className={`fixed top-9 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
               <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
                 <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
                   <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
@@ -373,7 +373,7 @@ export default function App() {
       )}
 
       {/* Navigation */}
-      <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3' : 'bg-transparent py-4'}`}>
+      <nav className={`fixed top-9 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3' : 'bg-transparent py-4'}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
           <div className="flex items-center gap-2 text-lg md:text-xl font-bold tracking-tight text-white font-display">
             <Globe className="w-5 h-5 md:w-6 md:h-6 text-blue-500" /> Bridgelyn
@@ -556,7 +556,7 @@ export default function App() {
       </nav>
 
       {/* Hero Section */}
-      <section className="relative pt-32 pb-16 px-6 overflow-hidden">
+      <section className="relative pt-40 pb-16 px-6 overflow-hidden">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[600px] bg-blue-600/10 rounded-full blur-[120px] -z-10" />
         
         <div className="max-w-7xl mx-auto text-center relative z-10">
