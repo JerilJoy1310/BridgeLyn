@@ -26,7 +26,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
-      if (this.fallback) return this.fallback;
+      if (this.props.fallback) return this.props.fallback;
 
       return (
         <div className="p-8 md:p-12 rounded-[32px] bg-red-500/5 border border-red-500/20 text-center space-y-6 backdrop-blur-xl">

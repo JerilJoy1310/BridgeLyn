@@ -54,6 +54,7 @@ import MentorNetwork from './components/MentorNetwork';
 import CommunityLinks from './components/CommunityLinks';
 import NavigationMap from './components/NavigationMap';
 import StudentShowcase from './components/StudentShowcase';
+import SessionMonitor from './components/SessionMonitor';
 import PlatformDisclaimer from './components/PlatformDisclaimer';
 import EligibilityCriteria from './components/EligibilityCriteria';
 import BridgelynStreet from './components/BridgelynStreet';
@@ -155,6 +156,18 @@ export default function App() {
 
   const isAdminRole = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const showcaseId = params.get('showcase');
+    if (showcaseId) {
+      setSelectedStudentId(showcaseId);
+      setView('showcase');
+      
+      // Clear params to avoid sticky state
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
+
   const handleFeatureAccess = (targetView: typeof view, href?: string) => {
     if (!user) {
       setView('auth');
@@ -175,6 +188,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen font-sans bg-[#020617] text-slate-100 overflow-x-hidden">
+      <SessionMonitor />
       <SecurityLayer />
       <AnimatePresence mode="wait">
         {view === 'dashboard' && user ? (

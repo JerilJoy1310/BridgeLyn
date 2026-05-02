@@ -104,7 +104,6 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
       setSaving(false);
     }
   };
-转
 
   const requestAccess = async () => {
     if (!auth.currentUser) return;

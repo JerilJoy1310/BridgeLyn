@@ -290,16 +290,17 @@ export const getProjectFeedback = async (project: { title: string; description: 
     ${project.codeSnippet ? `Code Snippet: ${project.codeSnippet}` : ''}
     
     EVALUATION CRITERIA:
-    1. Industry Relevance: How does this project align with current industry standards and best practices?
-    2. Technical Execution: Based on the description (and snippet if provided), evaluate the architecture, tool choice, and implementation logic.
-    3. UX/UI & Product Thinking: Is the problem well-defined? Is the solution intuitive?
-    4. Code Quality & Scalability: (If snippet provided) Review for readability, efficiency, and edge case handling.
+    1. Technical Execution: Evaluate the architecture, tool choice, and implementation logic based on the description and snippet.
+    2. Potential Challenges: Identify technical hurdles, scaling issues, or implementation complexities the student might face.
+    3. Industry Trends: How does this align with modern tech stacks, market needs, or emerging paradigms?
+    4. UX/UI & Product Thinking: Is the solution intuitive?
     
     OUTPUT STRUCTURE (Markdown):
     - ### 🚀 Executive Summary
-    - ### 🛠 Technical Deep Dive
-    - ### 💡 Areas for Strategic Improvement (2-3 items)
-    - ### 📈 Industry Quotient (Score out of 10 for IQ, CQ, XQ)
+    - ### 🛠 Technical Deep Dive (Execution & Architecture)
+    - ### ⚠️ Potential Challenges & Scaling Hurdles
+    - ### 📈 Industry Alignment & Trends
+    - ### 💡 Strategic Recommendations for Growth
  
     Tone: Constructive, professional, and intellectually stimulating. Focus on high-potential growth.
   `;
@@ -310,6 +311,56 @@ export const getProjectFeedback = async (project: { title: string; description: 
   });
 
   return response.text || "No feedback generated.";
+};
+
+// 12. AI Skill Matching
+export const getMentorSkillMatch = async (studentProfile: any, studentShowcase: any, mentorRecord: any) => {
+  const ai = getAI();
+  const prompt = `
+    Analyze the compatibility between this Student and Mentor for Bridgelyn's elite network.
+    
+    STUDENT PROFILE:
+    Stream: ${studentProfile.stream}
+    Skills: ${studentShowcase.skills?.join(', ')}
+    Projects: ${studentShowcase.projects?.map((p: any) => p.title).join(', ')}
+    
+    MENTOR PROFILE:
+    Expertise: ${mentorRecord.expertise?.join(', ')}
+    Designation: ${mentorRecord.designation} at ${mentorRecord.company}
+    Projects: ${mentorRecord.projects?.join(', ')}
+    
+    TASK:
+    1. Identify specific complementary skills where the mentor can help the student grow.
+    2. Identify experience overlaps in project domains.
+    3. Calculate an "AI Confidence Score" (0-100) for this pairing.
+    
+    Return a JSON object with:
+    - "confidenceScore": (number)
+    - "complementaryExpertise": ["string"]
+    - "experienceOverlap": ["string"]
+    - "pairingSummary": "string"
+  `;
+
+  const response = await ai.models.generateContent({
+    model: "gemini-2.0-flash",
+    contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          confidenceScore: { type: Type.NUMBER },
+          complementaryExpertise: { type: Type.ARRAY, items: { type: Type.STRING } },
+          experienceOverlap: { type: Type.ARRAY, items: { type: Type.STRING } },
+          pairingSummary: { type: Type.STRING }
+        },
+        required: ["confidenceScore", "complementaryExpertise", "experienceOverlap", "pairingSummary"]
+      }
+    }
+  });
+
+  const text = response.text || "{}";
+  return JSON.parse(text);
 };
 
 // 8. Live Job Feeds using Google Search Grounding with Retry Logic

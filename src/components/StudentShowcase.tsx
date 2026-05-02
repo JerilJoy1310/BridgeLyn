@@ -328,24 +328,61 @@ function CommunityTab() {
 }
 
 function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: ShowcaseData, userData: any, isOwner: boolean, userRole?: string | null }) {
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-
   const handleRequestFeedback = async (project: Project) => {
-    setSelectedProject(project);
-    setIsAnalyzing(true);
-    setFeedback(null);
+    // Only fetch if not already present or if forced
+    const idx = data.projects.indexOf(project);
+    if (idx === -1) return;
+    
+    // Check if we already have it in localStorage or state to avoid redundant calls
+    if (feedbackMap[idx]) {
+      setExpandedAnalysis(expandedAnalysis === idx ? null : idx);
+      return;
+    }
+
+    setIsAnalyzing(idx);
     try {
       const aiFeedback = await getProjectFeedback(project);
-      setFeedback(aiFeedback);
+      setFeedbackMap(prev => ({ ...prev, [idx]: aiFeedback }));
+      setExpandedAnalysis(idx);
     } catch (err) {
       console.error("Feedback error:", err);
-      setFeedback("I'm sorry, I couldn't generate feedback at this time. Please try again later.");
+      // We don't alert here, just show error in the section
+      setFeedbackMap(prev => ({ ...prev, [idx]: "FAILED_TO_ANALYZE" }));
+      setExpandedAnalysis(idx);
     } finally {
-      setIsAnalyzing(false);
+      setIsAnalyzing(null);
     }
   };
+
+  const handleShare = async (project: Project) => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}?showcase=${data.userId}#project-${data.projects.indexOf(project)}`;
+    const shareText = `Check out this project: ${project.title} by ${userData?.displayName} on Bridgelyn!`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: project.title,
+          text: shareText,
+          url: shareUrl,
+        });
+      } catch (err) {
+        console.error("Share failed:", err);
+      }
+    } else {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareSuccess(data.projects.indexOf(project));
+        setTimeout(() => setShareSuccess(null), 2000);
+      } catch (err) {
+        console.error("Clipboard failed:", err);
+      }
+    }
+  };
+
+  const [expandedAnalysis, setExpandedAnalysis] = useState<number | null>(null);
+  const [feedbackMap, setFeedbackMap] = useState<Record<number, string>>({});
+  const [isAnalyzing, setIsAnalyzing] = useState<number | null>(null);
+  const [shareSuccess, setShareSuccess] = useState<number | null>(null);
 
   return (
     <motion.div 
@@ -354,73 +391,6 @@ function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: Showcase
       exit={{ opacity: 0, y: -20 }}
       className="space-y-16"
     >
-      {/* Feedback Modal */}
-      <AnimatePresence>
-        {selectedProject && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-[#020617]/90 backdrop-blur-sm">
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="bg-[#0f172a] border border-white/10 rounded-[40px] w-full max-w-3xl max-h-[80vh] overflow-hidden flex flex-col shadow-2xl"
-            >
-              <div className="p-8 border-b border-white/5 flex justify-between items-center bg-white/5">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-blue-600/20 flex items-center justify-center">
-                    <BrainCircuit className="w-6 h-6 text-blue-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-white">AI Project Analysis</h3>
-                    <p className="text-xs text-slate-400 font-medium uppercase tracking-widest">Bridgelyn Talent Scout</p>
-                  </div>
-                </div>
-                <button 
-                  onClick={() => { setSelectedProject(null); setFeedback(null); }}
-                  className="p-2 hover:bg-white/10 rounded-xl transition-colors"
-                >
-                  <X className="w-6 h-6 text-slate-500" />
-                </button>
-              </div>
-
-              <div className="p-8 overflow-y-auto custom-scrollbar flex-1">
-                {isAnalyzing ? (
-                  <div className="flex flex-col items-center justify-center py-20 space-y-6">
-                    <div className="relative">
-                      <div className="w-20 h-20 rounded-full border-4 border-blue-500/20 border-t-blue-500 animate-spin" />
-                      <Cpu className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-blue-400 animate-pulse" />
-                    </div>
-                    <div className="text-center">
-                      <p className="text-xl font-bold text-white mb-2">Analyzing Project...</p>
-                      <p className="text-slate-400">Evaluating IQ, EQ, and Execution Quotients</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="prose prose-invert max-w-none">
-                    <div className="mb-8 p-6 rounded-3xl bg-blue-500/5 border border-blue-500/10">
-                      <h4 className="text-blue-400 font-bold mb-2 flex items-center gap-2">
-                        <MessageSquareQuote className="w-5 h-5" /> Project: {selectedProject.title}
-                      </h4>
-                      <p className="text-slate-400 text-sm italic">"{selectedProject.description}"</p>
-                    </div>
-                    <div className="text-slate-300 leading-relaxed">
-                      <ReactMarkdown>{feedback || ""}</ReactMarkdown>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="p-8 border-t border-white/5 bg-white/5 flex justify-end">
-                <button 
-                  onClick={() => { setSelectedProject(null); setFeedback(null); }}
-                  className="px-8 py-3 rounded-2xl bg-blue-600 text-white font-bold hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20"
-                >
-                  Got it, thanks!
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
       {/* Hero Section */}
       <section className="relative p-6 md:p-12 rounded-[24px] md:rounded-[48px] bg-white/5 border border-white/5 overflow-hidden">
         <div className="absolute top-0 right-0 w-64 md:w-96 h-64 md:h-96 bg-blue-600/10 rounded-full blur-[80px] md:blur-[100px] -z-10" />
@@ -510,24 +480,81 @@ function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: Showcase
                   </div>
                 )}
 
-                {project.link && (
-                  <a 
-                    href={project.link} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-blue-400 font-bold text-xs md:text-sm hover:text-blue-300 transition-colors"
+                <div className="flex items-center gap-2 mb-6">
+                  {project.link && (
+                    <a 
+                      href={project.link} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="px-4 py-2 rounded-xl bg-blue-600/10 border border-blue-600/20 text-blue-400 font-bold text-xs hover:bg-blue-600/20 transition-all flex items-center gap-2"
+                    >
+                      View Live <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                  <button 
+                    onClick={() => handleShare(project)}
+                    className="p-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 hover:text-white transition-all relative"
+                    title="Share Project"
                   >
-                    View Project <ExternalLink className="w-3.5 h-3.5 md:w-4 md:h-4" />
-                  </a>
-                )}
+                    {shareSuccess === i ? <CheckCircle2 className="w-4 h-4 text-emerald-400" /> : <CommunityIcon className="w-4 h-4" />}
+                    <AnimatePresence>
+                      {shareSuccess === i && (
+                        <motion.span 
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0 }}
+                          className="absolute -top-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-emerald-500 text-white text-[8px] font-bold rounded uppercase whitespace-nowrap"
+                        >
+                          Copied!
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </button>
+                </div>
                 
                 {(isOwner || userRole === 'mentor' || userRole === 'admin') && (
-                  <button 
-                    onClick={() => handleRequestFeedback(project)}
-                    className="mt-4 md:mt-6 w-full py-2.5 md:py-3 rounded-xl md:rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 font-bold text-xs md:text-sm hover:bg-blue-500/20 transition-all flex items-center justify-center gap-2"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 md:w-4 md:h-4" /> Request AI Feedback
-                  </button>
+                  <div className="space-y-4">
+                    <button 
+                      onClick={() => handleRequestFeedback(project)}
+                      className="w-full py-3 rounded-2xl bg-indigo-600/10 border border-indigo-500/20 text-indigo-400 font-bold text-xs hover:bg-indigo-500/20 transition-all flex items-center justify-center gap-2 group"
+                    >
+                      <BrainCircuit className={`w-4 h-4 ${isAnalyzing === i ? 'animate-spin' : 'group-hover:rotate-12 transition-transform'}`} />
+                      {expandedAnalysis === i ? 'Hide AI Insights' : 'Analyze Description'}
+                    </button>
+
+                    <AnimatePresence>
+                      {expandedAnalysis === i && (
+                        <motion.div 
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          className="overflow-hidden bg-white/5 rounded-2xl border border-white/5"
+                        >
+                          <div className="p-6 space-y-4">
+                            <div className="flex items-center justify-between border-b border-white/5 pb-3">
+                              <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Bridgelyn Talent Analysis</span>
+                              <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                            </div>
+                            
+                            {isAnalyzing === i ? (
+                              <div className="flex items-center gap-3 py-4">
+                                <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
+                                <span className="text-sm text-slate-400 italic">Synthesizing project potential...</span>
+                              </div>
+                            ) : feedbackMap[i] === 'FAILED_TO_ANALYZE' ? (
+                              <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-3">
+                                <AlertCircle className="w-4 h-4" /> Analysis failed. Please try again.
+                              </div>
+                            ) : (
+                              <div className="prose prose-invert prose-xs max-w-none prose-p:text-slate-400 prose-headings:text-white prose-headings:font-display prose-headings:tracking-tight prose-li:text-slate-400">
+                                <ReactMarkdown>{feedbackMap[i] || ""}</ReactMarkdown>
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 )}
               </div>
             </motion.div>
@@ -598,15 +625,33 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
 
   const handleImageUpload = async (index: number, file: File) => {
     if (!file) return;
+
+    // Hardened checks
+    if (!file.type.startsWith('image/')) {
+      setNotification({ message: 'Only image files are allowed.', type: 'error' });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setNotification({ message: 'Image size must be less than 5MB.', type: 'error' });
+      return;
+    }
+
     setUploadingIndex(index);
     try {
       const storageRef = ref(storage, `projects/${auth.currentUser?.uid}/${Date.now()}_${file.name}`);
       await uploadBytes(storageRef, file);
       const downloadURL = await getDownloadURL(storageRef);
       updateProject(index, 'image', downloadURL);
-    } catch (err) {
+      setNotification({ message: 'Image uploaded successfully!', type: 'success' });
+    } catch (err: any) {
       console.error("Upload error:", err);
-      setNotification({ message: 'Request in queue', type: 'error' });
+      if (err.code === 'storage/unauthorized') {
+        setNotification({ message: 'Permission denied. Please log in again.', type: 'error' });
+      } else if (err.code === 'storage/retry-limit-exceeded') {
+        setNotification({ message: 'Upload taking too long. Please check your connection.', type: 'error' });
+      } else {
+        setNotification({ message: 'Upload failed. Please try again.', type: 'error' });
+      }
     } finally {
       setUploadingIndex(null);
     }
@@ -776,42 +821,55 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
                   )}
                 </div>
                 <div className="md:col-span-2 space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between border-b border-white/5 pb-2">
                     <label className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-widest">Quantifiable Metrics</label>
                     <button 
                       type="button" 
                       onClick={() => addMetric(i)}
-                      className="text-[10px] font-bold text-blue-400 uppercase tracking-widest hover:text-blue-300"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-600/10 text-blue-400 text-[10px] font-bold uppercase tracking-widest hover:bg-blue-600/20 transition-all border border-blue-500/20"
                     >
-                      + Add Metric
+                      <Plus className="w-3 h-3" /> Add Milestone
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-3">
                     {project.metrics?.map((metric, mIdx) => (
-                      <div key={mIdx} className="flex items-center gap-3 bg-white/5 p-3 rounded-xl border border-white/10 group/metric">
-                        <input 
-                          type="text"
-                          value={metric.label}
-                          onChange={(e) => updateMetric(i, mIdx, 'label', e.target.value)}
-                          className="flex-1 bg-transparent border-b border-white/10 text-[10px] font-bold text-white uppercase outline-none focus:border-blue-500"
-                          placeholder="e.g. PERFORMANCE"
-                        />
-                        <input 
-                          type="text"
-                          value={metric.value}
-                          onChange={(e) => updateMetric(i, mIdx, 'value', e.target.value)}
-                          className="flex-1 bg-transparent border-b border-white/10 text-[10px] font-bold text-blue-400 outline-none focus:border-blue-500"
-                          placeholder="e.g. + 15%"
-                        />
+                      <div key={mIdx} className="flex flex-col sm:flex-row items-center gap-3 bg-white/5 p-4 rounded-2xl border border-white/10 group/metric animate-in fade-in slide-in-from-top-2">
+                        <div className="grid grid-cols-2 gap-3 flex-1 w-full">
+                          <div className="space-y-1">
+                            <span className="text-[8px] font-black text-slate-600 uppercase tracking-widest">Metric Label</span>
+                            <input 
+                              type="text"
+                              value={metric.label}
+                              onChange={(e) => updateMetric(i, mIdx, 'label', e.target.value)}
+                              className="w-full bg-white/5 px-3 py-2 rounded-lg border border-white/5 text-[10px] font-bold text-white uppercase outline-none focus:border-blue-500 focus:bg-white/10 transition-all"
+                              placeholder="e.g. PERFORMANCE"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <span className="text-[8px] font-black text-slate-600 uppercase tracking-widest">Key Result</span>
+                            <input 
+                              type="text"
+                              value={metric.value}
+                              onChange={(e) => updateMetric(i, mIdx, 'value', e.target.value)}
+                              className="w-full bg-white/5 px-3 py-2 rounded-lg border border-white/5 text-[10px] font-bold text-blue-400 outline-none focus:border-blue-500 focus:bg-white/10 transition-all"
+                              placeholder="e.g. 98.5% SCORE"
+                            />
+                          </div>
+                        </div>
                         <button 
-                          type="button" 
+                          type="button"
                           onClick={() => removeMetric(i, mIdx)}
-                          className="p-1 text-slate-600 hover:text-rose-500 opacity-0 group-hover/metric:opacity-100 transition-opacity"
+                          className="p-2 text-slate-600 hover:text-rose-500 hover:bg-rose-500/10 rounded-lg transition-all self-end sm:self-center"
                         >
-                          <X className="w-3 h-3" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     ))}
+                    {(!project.metrics || project.metrics.length === 0) && (
+                      <div className="py-4 text-center border border-dashed border-white/5 rounded-2xl">
+                        <p className="text-[10px] text-slate-600 font-bold uppercase tracking-widest">No metrics added. Use milestones to show impact.</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

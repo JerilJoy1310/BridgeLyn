@@ -16,10 +16,13 @@ import {
   ExternalLink,
   ShieldCheck,
   Video,
-  X
+  X,
+  Cpu,
+  CheckCircle2
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { getMentorSkillMatch } from '../lib/gemini';
 import { Notification, NotificationType } from './Notification';
 
 interface MentorMatch {
@@ -47,6 +50,29 @@ export default function MentorMatching() {
   const [selectedMentor, setSelectedMentor] = useState<MentorMatch | null>(null);
   const [requestMessage, setRequestMessage] = useState('');
   const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
+  const [aiMatches, setAiMatches] = useState<Record<string, any>>({});
+  const [isAiCalculating, setIsAiCalculating] = useState(false);
+
+  const handleAIReview = async (topMatches: MentorMatch[]) => {
+    if (!studentProfile || !studentShowcase || topMatches.length === 0) return;
+    
+    setIsAiCalculating(true);
+    const newAiMatches: Record<string, any> = {};
+    
+    try {
+      // Run AI match for top 3 mentors to manage quota/latency
+      const top3 = topMatches.slice(0, 3);
+      for (const mentor of top3) {
+        const aiResult = await getMentorSkillMatch(studentProfile, studentShowcase, mentor);
+        newAiMatches[mentor.id] = aiResult;
+      }
+      setAiMatches(newAiMatches);
+    } catch (err) {
+      console.error("AI Matching failed:", err);
+    } finally {
+      setIsAiCalculating(false);
+    }
+  };
 
   const handleCloseModal = () => {
     setSelectedMentor(null);
@@ -248,7 +274,13 @@ export default function MentorMatching() {
         });
 
         // Filter out very low matches and sort
-        setMatches(results.sort((a, b) => b.matchScore - a.matchScore).slice(0, 10));
+        const topMatches = results.sort((a, b) => b.matchScore - a.matchScore).slice(0, 10);
+        setMatches(topMatches);
+
+        // Run AI analysis on top matches
+        if (topMatches.length > 0) {
+          handleAIReview(topMatches);
+        }
 
       } catch (err) {
         console.error("Matching error:", err);
@@ -372,17 +404,21 @@ export default function MentorMatching() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="group relative p-6 md:p-8 rounded-[32px] md:rounded-[48px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all shadow-2xl overflow-hidden"
+            className={`group relative p-6 md:p-8 rounded-[32px] md:rounded-[48px] bg-white/5 border transition-all shadow-2xl overflow-hidden ${aiMatches[mentor.id] ? 'border-blue-500/30 bg-blue-600/5' : 'border-white/10 hover:bg-white/10'}`}
           >
             {/* Match Score Badge */}
             <div className="absolute top-6 right-6 flex flex-col items-end">
-              <div className="text-xl md:text-3xl font-black text-blue-400 font-display">{mentor.matchScore}%</div>
-              <div className="text-[8px] font-black text-slate-500 uppercase tracking-widest">Sync</div>
+              <div className="text-xl md:text-3xl font-black text-blue-400 font-display">
+                {aiMatches[mentor.id]?.confidenceScore || mentor.matchScore}%
+              </div>
+              <div className="text-[8px] font-black text-slate-500 uppercase tracking-widest">
+                {aiMatches[mentor.id] ? 'AI Integrity' : 'Sync'}
+              </div>
             </div>
 
             <div className="relative z-10 flex flex-col gap-6 md:gap-8">
               <div className="flex items-center gap-4 md:gap-6">
-                <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl md:rounded-[2rem] overflow-hidden border-2 md:border-4 border-blue-500/20 bg-slate-800 shadow-xl group-hover:scale-105 transition-transform duration-500 flex-shrink-0">
+                <div className={`w-16 h-16 md:w-20 md:h-20 rounded-2xl md:rounded-[2rem] overflow-hidden border-2 md:border-4 bg-slate-800 shadow-xl group-hover:scale-105 transition-transform duration-500 flex-shrink-0 ${aiMatches[mentor.id] ? 'border-blue-400' : 'border-blue-500/20'}`}>
                   {mentor.photoURL ? (
                     <img src={mentor.photoURL} alt={mentor.name} className="w-full h-full object-cover" />
                   ) : (
@@ -392,24 +428,55 @@ export default function MentorMatching() {
                   )}
                 </div>
                 <div className="space-y-1 min-w-0">
-                  <h3 className="text-xl md:text-2xl font-bold text-white group-hover:text-blue-400 transition-colors truncate">{mentor.name}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xl md:text-2xl font-bold text-white group-hover:text-blue-400 transition-colors truncate">{mentor.name}</h3>
+                    {aiMatches[mentor.id] && <Sparkles className="w-4 h-4 text-blue-400 animate-pulse flex-shrink-0" />}
+                  </div>
                   <p className="text-slate-400 font-medium text-xs md:text-sm truncate">{mentor.designation} <span className="text-blue-500/50 italic shrink-0">at</span> {mentor.company}</p>
                 </div>
               </div>
 
-              <div className="space-y-3 md:space-y-4 bg-black/30 p-4 md:p-6 rounded-2xl md:rounded-[32px] border border-white/5">
-                <h4 className="text-[10px] font-black text-blue-500 uppercase tracking-widest flex items-center gap-2">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Intelligence Output:
-                </h4>
-                <ul className="space-y-2">
-                  {mentor.matchReasons.map((reason, i) => (
-                    <li key={i} className="text-[10px] md:text-xs text-slate-300 flex items-start gap-2 md:gap-3 leading-relaxed">
-                      <div className="w-1 h-1 md:w-1.5 md:h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
-                      {reason}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {aiMatches[mentor.id] ? (
+                <div className="space-y-4 bg-blue-600/10 p-4 md:p-6 rounded-2xl md:rounded-[32px] border border-blue-500/20">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-[10px] font-black text-blue-400 uppercase tracking-widest flex items-center gap-2">
+                      <Cpu className="w-3.5 h-3.5" /> Gemini Analysis Output:
+                    </h4>
+                    <span className="text-[8px] font-bold text-blue-500/50 uppercase tracking-widest italic">Personalized Match</span>
+                  </div>
+                  
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Growth Catalyst</p>
+                      <div className="flex flex-wrap gap-2">
+                        {aiMatches[mentor.id].complementaryExpertise.map((skill: string, i: number) => (
+                          <span key={i} className="text-[10px] text-white flex items-center gap-1.5">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-400" /> {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Experience Overlap</p>
+                      <p className="text-[10px] text-slate-300 italic">"{aiMatches[mentor.id].pairingSummary}"</p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 md:space-y-4 bg-black/30 p-4 md:p-6 rounded-2xl md:rounded-[32px] border border-white/5">
+                  <h4 className="text-[10px] font-black text-blue-500 uppercase tracking-widest flex items-center gap-2">
+                    <ShieldCheck className="w-3.5 h-3.5" /> Intelligence Output:
+                  </h4>
+                  <ul className="space-y-2">
+                    {mentor.matchReasons.map((reason, i) => (
+                      <li key={i} className="text-[10px] md:text-xs text-slate-300 flex items-start gap-2 md:gap-3 leading-relaxed">
+                        <div className="w-1 h-1 md:w-1.5 md:h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
+                        {reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div className="flex flex-wrap gap-1.5 md:gap-2">
                 {mentor.expertise.slice(0, 3).map((exp, i) => (
