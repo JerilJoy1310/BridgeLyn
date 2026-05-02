@@ -326,7 +326,7 @@ service cloud.firestore {
                      get(/databases/$(database)/documents/access_requests/$(request.auth.uid + "_" + userId)).data.status == 'approved') ||
                     isAdmin();
       // Simple path-based access for now or check in component
-      allow create, update: if isOwner(userId);
+      allow create, update: if isOwner(userId) || isAdmin();
     }
 
     // Connection Requests

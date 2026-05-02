@@ -60,8 +60,8 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
       }
 
       // 3. Fetch data if owner
-      if (isOwner || auth.currentUser.email === 'vuegenixtech@gmail.com') {
-        const snap = await getDoc(doc(db, 'private_insight', targetUserId));
+      if (isOwner || auth.currentUser.email === 'vuegenixtech@gmail.com' || auth.currentUser.email === 'jeriljoyjoseph2000@gmail.com') {
+        const snap = await getDoc(doc(db, 'private_insights', targetUserId));
         if (snap.exists()) setData(snap.data() as BackgroundData);
       }
 
@@ -75,7 +75,7 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
             if (status === 'approved') {
               setHasAccess(true);
               // Fetch data if approved
-              getDoc(doc(db, 'private_insight', targetUserId)).then(s => {
+              getDoc(doc(db, 'private_insights', targetUserId)).then(s => {
                 if (s.exists()) setData(s.data() as BackgroundData);
               });
             }
@@ -92,11 +92,11 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
   const handleSave = async () => {
     setSaving(true);
     try {
-      await setDoc(doc(db, 'private_insight', targetUserId), {
+      await setDoc(doc(db, 'private_insights', targetUserId), {
         ...data,
         updatedAt: serverTimestamp()
       });
-      setNotification({ message: 'Request submitted successfully', type: 'success' });
+      setNotification({ message: 'Sync Successful', type: 'success' });
     } catch (err) {
       console.error(err);
       setNotification({ message: 'Request in queue', type: 'error' });

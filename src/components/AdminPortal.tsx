@@ -29,7 +29,7 @@ import {
   GraduationCap,
   User as UserIcon
 } from 'lucide-react';
-import { auth, db } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { 
   collection, 
   query, 
@@ -99,35 +99,35 @@ export default function AdminPortal() {
         id: doc.id,
         ...doc.data()
       })) as User[];
-      setUsers(userList);
+      setUsers(userList.sort((a, b) => (a.displayName || a.email || '').localeCompare(b.displayName || b.email || '')));
       setPendingApprovals(userList.filter(u => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
-    });
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'users'));
 
     const unsubApps = onSnapshot(query(collection(db, 'applications'), orderBy('createdAt', 'desc')), (snap) => {
       setStudentApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'applications'));
 
     // 2. Real-time Listeners
     const unsubTasks = onSnapshot(query(collection(db, 'tasks'), orderBy('createdAt', 'desc')), (snap) => {
       setTasks(snap.docs.map(d => ({ id: d.id, ...d.data() })) as Task[]);
-    });
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'tasks'));
 
     const unsubAccess = onSnapshot(query(collection(db, 'access_requests'), where('status', '==', 'pending')), (snap) => {
       setAccessRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'access_requests'));
 
     const unsubMentors = onSnapshot(query(collection(db, 'mentor_applications'), where('status', '==', 'screening')), (snap) => {
       setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'mentor_applications'));
 
     const unsubEscalations = onSnapshot(query(collection(db, 'escalations'), where('status', '==', 'open')), (snap) => {
       setEscalations(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'escalations'));
 
     const unsubDataRequests = onSnapshot(query(collection(db, 'bulk_data_requests'), where('status', '==', 'pending')), (snap) => {
       setDataRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLoading(false);
-    });
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'bulk_data_requests'));
 
     return () => {
       unsubUsers();

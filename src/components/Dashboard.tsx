@@ -50,7 +50,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
 }) {
   const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
   const isRecruiter = userRole === 'recruiter' || userRole === 'company';
-  const isSpecialAdmin = user?.email === 'vuegenixtech@gmail.com';
+  const isSpecialAdmin = user?.email === 'vuegenixtech@gmail.com' || user?.email === 'jeriljoyjoseph2000@gmail.com';
   const [searchTerm, setSearchTerm] = useState('');
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
   const [systemNotification, setSystemNotification] = useState<{ message: string; type: NotificationType } | null>(null);
@@ -268,7 +268,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
         )}
       </AnimatePresence>
 
-      <header className="sticky top-9 z-30 bg-black/80 backdrop-blur-xl border-b border-white/5 px-4 md:px-8 py-3 md:py-6">
+      <header className="sticky top-0 z-30 bg-black/80 backdrop-blur-xl border-b border-white/5 px-4 md:px-8 py-3 md:py-6">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:justify-between md:items-center gap-4">
           <div className="flex items-center gap-3 md:gap-6">
             <button onClick={onBack} className="p-2 md:p-3 hover:bg-white/5 rounded-xl md:rounded-2xl transition-all border border-white/5 group flex-shrink-0">

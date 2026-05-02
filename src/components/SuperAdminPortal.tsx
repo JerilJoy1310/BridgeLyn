@@ -15,7 +15,7 @@ import {
   Inbox,
   Loader2
 } from 'lucide-react';
-import { db } from '../firebase';
+import { db, handleFirestoreError, OperationType } from '../firebase';
 import { 
   collection, 
   query, 
@@ -58,7 +58,8 @@ export default function SuperAdminPortal() {
       (snap) => {
         setNotifications(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
         setLoading(false);
-      }
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'system_notifications')
     );
 
     return () => unsub();

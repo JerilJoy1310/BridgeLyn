@@ -105,6 +105,15 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
       // 1. Save to Firestore
       await addDoc(collection(db, 'applications'), applicationData);
 
+      // Push to system_notifications for admin reflection
+      await addDoc(collection(db, 'system_notifications'), {
+        type: 'contact_form',
+        fromEmail: formData.email,
+        message: `APP-NEW: ${formData.name} applied for ${type}. Organization: ${formData.organization}.`,
+        status: 'unread',
+        createdAt: serverTimestamp()
+      });
+
       // Show success notification
       setNotification({ message: 'Request submitted successfully', type: 'success' });
 

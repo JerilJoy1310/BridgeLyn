@@ -66,6 +66,15 @@ export default function MentorOnboarding() {
         createdAt: serverTimestamp()
       });
 
+      // Push to system_notifications for admin reflection
+      await addDoc(collection(db, 'system_notifications'), {
+        type: 'mentor_interest',
+        fromEmail: auth.currentUser.email,
+        message: `WIZARD-SCREEN: ${auth.currentUser.email} applied as ${formData.category} mentor. Experience: ${formData.experience}.`,
+        status: 'unread',
+        createdAt: serverTimestamp()
+      });
+
       // Update basic user profile with these details
       const userRef = doc(db, 'users', auth.currentUser.uid);
       await updateDoc(userRef, {

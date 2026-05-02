@@ -72,6 +72,15 @@ export default function EscalationSystem() {
         updatedAt: serverTimestamp()
       });
 
+      // Push to system_notifications for admin reflection
+      await addDoc(collection(db, 'system_notifications'), {
+        type: 'system_alert',
+        fromEmail: auth.currentUser.email,
+        message: `ESC-ACT-MNTR: ${ticket.subject} from ${auth.currentUser.email}. Shield Protocol priority ${ticket.urgency.toUpperCase()}.`,
+        status: 'unread',
+        createdAt: serverTimestamp()
+      });
+
       // Special notification as requested
       const { sendEmail } = await import('../services/emailService');
       await sendEmail(
