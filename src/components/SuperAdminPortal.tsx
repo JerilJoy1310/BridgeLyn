@@ -164,9 +164,9 @@ export default function SuperAdminPortal() {
   }
 
   return (
-    <div className="min-h-screen bg-[#020617] text-white pt-9">
-      {/* Sidebar / Navigation */}
-      <div className="fixed left-0 top-9 bottom-0 w-24 bg-black/40 border-r border-white/5 flex flex-col items-center py-10 z-50">
+    <div className="min-h-screen bg-[#020617] text-white pt-9 pb-20 md:pb-0">
+      {/* Sidebar / Navigation (Desktop) */}
+      <div className="hidden md:flex fixed left-0 top-9 bottom-0 w-24 bg-black/40 border-r border-white/5 flex-col items-center py-10 z-50 backdrop-blur-xl">
         <div className="w-12 h-12 bg-blue-500/20 rounded-2xl flex items-center justify-center mb-12">
           <ShieldCheck className="w-6 h-6 text-blue-400" />
         </div>
@@ -194,8 +194,33 @@ export default function SuperAdminPortal() {
         </button>
       </div>
 
+      {/* Mobile Navigation (Bottom Bar) */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#020617]/90 backdrop-blur-2xl border-t border-white/10 flex justify-around items-center px-6 z-50">
+        <button 
+          onClick={() => setActiveTab('notifications')}
+          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'notifications' ? 'text-blue-400' : 'text-slate-500'}`}
+        >
+          <Inbox className="w-6 h-6" />
+          <span className="text-[8px] font-black uppercase tracking-widest">Queue</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('system')}
+          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'system' ? 'text-blue-400' : 'text-slate-500'}`}
+        >
+          <Settings className="w-6 h-6" />
+          <span className="text-[8px] font-black uppercase tracking-widest">System</span>
+        </button>
+        <button 
+          onClick={() => setIsAuthenticated(false)}
+          className="flex flex-col items-center gap-1 text-slate-500"
+        >
+          <ArrowLeft className="w-6 h-6" />
+          <span className="text-[8px] font-black uppercase tracking-widest">Exit</span>
+        </button>
+      </div>
+
       {/* Main Content */}
-      <main className="ml-24 p-8 md:p-12 lg:p-20">
+      <main className="md:ml-24 p-4 sm:p-8 md:p-12 lg:p-20">
         <header className="mb-16 flex justify-between items-end">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-widest border border-emerald-500/20 mb-4">

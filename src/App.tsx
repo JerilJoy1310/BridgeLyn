@@ -222,7 +222,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen font-sans bg-[#020617] text-slate-100 overflow-x-hidden">
+    <div className="min-h-screen font-sans bg-[#020617] text-slate-100 overflow-x-hidden w-full relative">
       <SessionMonitor />
       <SecurityLayer />
       <AnimatePresence mode="wait">
@@ -525,16 +525,16 @@ export default function App() {
         <AnimatePresence>
           {isMenuOpen && (
             <motion.div 
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="absolute top-full left-0 w-full bg-[#020617] border-b border-white/5 p-6 lg:hidden shadow-2xl"
+              initial={{ opacity: 0, y: -20, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: 'auto' }}
+              exit={{ opacity: 0, y: -20, height: 0 }}
+              className="absolute top-full left-0 right-0 w-full bg-[#020617] border-b border-white/5 lg:hidden shadow-2xl z-50 max-h-[85vh] overflow-y-auto"
             >
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col p-6 gap-6">
                 {Object.entries(NAV_STRUCTURE).map(([category, items]) => (
-                  <div key={category}>
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3 px-2">{category}</p>
-                    <div className="grid grid-cols-1 gap-2">
+                  <div key={category} className="space-y-3">
+                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">{category}</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {items.map((item) => {
                         const Icon = (LucideIcons as any)[item.icon] || LucideIcons.Circle;
                         return (
@@ -555,14 +555,14 @@ export default function App() {
                               }
                               setIsMenuOpen(false);
                             }}
-                            className="flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 text-left"
+                            className="flex items-start gap-4 p-4 rounded-2xl bg-white/5 hover:bg-white/10 text-left border border-white/5 transition-all active:scale-95"
                           >
-                            <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center text-slate-400">
-                              <Icon className="w-4 h-4" />
+                            <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 flex-shrink-0">
+                              <Icon className="w-5 h-5" />
                             </div>
                             <div>
                               <p className="text-sm font-bold text-white">{item.label}</p>
-                              <p className="text-[10px] text-slate-500">{item.desc}</p>
+                              <p className="text-[10px] text-slate-500 leading-tight mt-0.5">{item.desc}</p>
                             </div>
                           </button>
                         );
@@ -624,7 +624,7 @@ export default function App() {
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-              className="text-4xl sm:text-7xl md:text-9xl font-bold text-white tracking-tight mb-8 leading-[1.1] md:leading-[1.05] font-display"
+              className="text-3xl sm:text-7xl md:text-9xl font-bold text-white tracking-tight mb-8 leading-[1.1] md:leading-[1.05] font-display"
             >
               Connecting <span className="text-gradient-blue">Ambition</span> <br className="hidden sm:block" />
               with <span className="text-gradient-silver">Experience</span>

@@ -70,20 +70,20 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="text-center mb-32">
+        <div className="text-center mb-16 md:mb-32">
           <motion.div
             initial={{ opacity: 0, scale: 0.8 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-blue-400 text-sm font-bold mb-6 backdrop-blur-md"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-blue-400 text-[10px] md:text-sm font-bold mb-6 backdrop-blur-md uppercase tracking-widest"
           >
             <MapIcon className="w-4 h-4" />
             Interactive Platform Journey
           </motion.div>
-          <h2 className="text-4xl md:text-7xl font-bold text-white mb-6 tracking-tight font-display">
+          <h2 className="text-3xl md:text-7xl font-bold text-white mb-6 tracking-tight font-display">
             The <span className="text-gradient-blue">Bridgelyn</span> Street
           </h2>
-          <p className="text-slate-400 max-w-2xl mx-auto text-lg font-medium">
+          <p className="text-slate-400 max-w-2xl mx-auto text-base md:text-lg font-medium px-4 md:px-0">
             Walk through our ecosystem. Each building represents a milestone in your professional journey.
           </p>
         </div>
@@ -176,20 +176,20 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
                         }}
                         className="group inline-block text-left w-full"
                       >
-                        <div className={`p-8 md:p-10 rounded-[40px] md:rounded-[56px] border transition-all duration-500 hover:scale-105 hover:shadow-[0_20px_50px_rgba(0,0,0,0.3)] ${getCategoryColor(item.category)}`}>
-                          <div className={`flex items-center gap-5 mb-6 ${isLeft ? 'flex-row-reverse' : 'flex-row'}`}>
-                            <div className="p-4 md:p-5 rounded-2xl md:rounded-[24px] bg-white/5 border border-white/10 text-white group-hover:bg-blue-600 group-hover:text-white transition-all shadow-lg">
-                              <Icon className="w-6 h-6 md:w-8 md:h-8" />
+                        <div className={`p-6 md:p-10 rounded-[32px] md:rounded-[56px] border transition-all duration-500 hover:scale-105 hover:shadow-[0_20px_50px_rgba(0,0,0,0.3)] ${getCategoryColor(item.category)}`}>
+                          <div className={`flex items-center gap-3 md:gap-5 mb-4 md:mb-6 ${isLeft ? 'flex-row-reverse' : 'flex-row'}`}>
+                            <div className="p-3 md:p-5 rounded-xl md:rounded-[24px] bg-white/5 border border-white/10 text-white group-hover:bg-blue-600 group-hover:text-white transition-all shadow-lg flex-shrink-0">
+                              <Icon className="w-5 h-5 md:w-8 md:h-8" />
                             </div>
-                            <h3 className="text-2xl md:text-4xl font-black text-white group-hover:text-blue-400 transition-colors tracking-tight">
+                            <h3 className="text-xl md:text-4xl font-black text-white group-hover:text-blue-400 transition-colors tracking-tight">
                               {item.label}
                             </h3>
                           </div>
-                          <p className="text-sm md:text-xl text-slate-400 leading-relaxed group-hover:text-slate-300 transition-colors font-medium">
+                          <p className="text-xs md:text-xl text-slate-400 leading-relaxed group-hover:text-slate-300 transition-colors font-medium line-clamp-3 md:line-clamp-none">
                             {item.desc}
                           </p>
-                          <div className={`mt-8 flex items-center gap-3 text-[10px] md:text-xs font-black uppercase tracking-[0.2em] ${isLeft ? 'justify-end' : 'justify-start'}`}>
-                            Explore Module <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                          <div className={`mt-6 md:mt-8 flex items-center gap-3 text-[8px] md:text-xs font-black uppercase tracking-[0.2em] ${isLeft ? 'justify-end' : 'justify-start'}`}>
+                            Explore Module <ArrowRight className="w-3 h-3 md:w-4 md:h-4 transition-transform group-hover:translate-x-1" />
                           </div>
                         </div>
                       </button>

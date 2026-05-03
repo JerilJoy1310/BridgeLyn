@@ -22,6 +22,7 @@ import {
   Award,
   ListTodo,
   FileText,
+  ArrowRightLeft,
   Calendar
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -222,6 +223,10 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     try {
       await updateDoc(doc(db, 'applications', id), {
         status: newStatus
+      });
+      setSystemNotification({ 
+        message: `Application marked as ${newStatus}`, 
+        type: newStatus === 'Selected' ? 'success' : 'info' 
       });
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `applications/${id}`);
@@ -675,9 +680,13 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                   ))}
                 </div>
 
-                <div className="bg-white/5 rounded-[24px] md:rounded-[40px] border border-white/5 shadow-2xl overflow-hidden backdrop-blur-xl">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left min-w-[800px]">
+                <div className="bg-white/5 rounded-[24px] md:rounded-[40px] border border-white/5 shadow-2xl overflow-hidden backdrop-blur-xl group/table">
+                  <div className="overflow-x-auto scrollbar-thin scrollbar-track-white/5 scrollbar-thumb-white/10">
+                    <div className="inline-block min-w-full align-middle">
+                      <div className="md:hidden flex items-center justify-center gap-2 py-3 bg-blue-600/5 text-blue-400 text-[10px] font-black uppercase tracking-[0.2em] animate-pulse">
+                        <ArrowRightLeft className="w-3 h-3" /> Swipe for Analysis & Status
+                      </div>
+                      <table className="w-full text-left min-w-[800px]">
                       <thead>
                         <tr className="border-b border-white/5 bg-white/5">
                           <th className="px-6 md:px-8 py-4 md:py-6 text-[10px] md:text-xs font-bold text-zinc-500 uppercase tracking-widest">Student Profile</th>
@@ -785,7 +794,8 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                     </table>
                   </div>
                 </div>
-              </>
+              </div>
+            </>
             )}
           </motion.div>
         </AnimatePresence>
