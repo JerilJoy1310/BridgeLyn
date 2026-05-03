@@ -44,6 +44,7 @@ interface Project {
   description: string;
   link: string;
   image: string;
+  aiAnalysis?: string;
   codeSnippet?: string;
   demoUrl?: string;
   metrics?: Metric[];
@@ -329,11 +330,16 @@ function CommunityTab() {
 
 function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: ShowcaseData, userData: any, isOwner: boolean, userRole?: string | null }) {
   const handleRequestFeedback = async (project: Project) => {
-    // Only fetch if not already present or if forced
     const idx = data.projects.indexOf(project);
     if (idx === -1) return;
     
-    // Check if we already have it in localStorage or state to avoid redundant calls
+    // If persistent analysis exists, just toggle
+    if (project.aiAnalysis) {
+      setExpandedAnalysis(expandedAnalysis === idx ? null : idx);
+      return;
+    }
+
+    // If session feedback exists, just toggle
     if (feedbackMap[idx]) {
       setExpandedAnalysis(expandedAnalysis === idx ? null : idx);
       return;
@@ -342,11 +348,24 @@ function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: Showcase
     setIsAnalyzing(idx);
     try {
       const aiFeedback = await getProjectFeedback(project);
+      
+      // Persist to Firestore if owner/mentor/admin
+      if (isOwner || userRole === 'mentor' || userRole === 'admin') {
+        const updatedProjects = [...data.projects];
+        updatedProjects[idx] = { ...updatedProjects[idx], aiAnalysis: aiFeedback };
+        
+        await setDoc(doc(db, 'showcases', data.userId), {
+          ...data,
+          projects: updatedProjects,
+          updatedAt: serverTimestamp()
+        });
+      }
+
       setFeedbackMap(prev => ({ ...prev, [idx]: aiFeedback }));
       setExpandedAnalysis(idx);
     } catch (err) {
       console.error("Feedback error:", err);
-      // We don't alert here, just show error in the section
+      handleFirestoreError(err, OperationType.WRITE, `showcases/${data.userId}`);
       setFeedbackMap(prev => ({ ...prev, [idx]: "FAILED_TO_ANALYZE" }));
       setExpandedAnalysis(idx);
     } finally {
@@ -519,11 +538,11 @@ function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: Showcase
                       className="w-full py-3 rounded-2xl bg-indigo-600/10 border border-indigo-500/20 text-indigo-400 font-bold text-xs hover:bg-indigo-500/20 transition-all flex items-center justify-center gap-2 group"
                     >
                       <BrainCircuit className={`w-4 h-4 ${isAnalyzing === i ? 'animate-spin' : 'group-hover:rotate-12 transition-transform'}`} />
-                      {expandedAnalysis === i ? 'Hide AI Insights' : 'Analyze Description'}
+                      {(expandedAnalysis === i || project.aiAnalysis) ? (expandedAnalysis === i ? 'Hide AI Insights' : 'Show AI Insights') : 'Analyze Description'}
                     </button>
 
                     <AnimatePresence>
-                      {expandedAnalysis === i && (
+                      {(expandedAnalysis === i || (project.aiAnalysis && expandedAnalysis === i)) && (
                         <motion.div 
                           initial={{ height: 0, opacity: 0 }}
                           animate={{ height: 'auto', opacity: 1 }}
@@ -547,7 +566,7 @@ function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: Showcase
                               </div>
                             ) : (
                               <div className="prose prose-invert prose-xs max-w-none prose-p:text-slate-400 prose-headings:text-white prose-headings:font-display prose-headings:tracking-tight prose-li:text-slate-400">
-                                <ReactMarkdown>{feedbackMap[i] || ""}</ReactMarkdown>
+                                <ReactMarkdown>{project.aiAnalysis || feedbackMap[i] || ""}</ReactMarkdown>
                               </div>
                             )}
                           </div>

@@ -226,9 +226,15 @@ service cloud.firestore {
 
       allow read: if isAuthenticated(); // Everyone in the network can see showcases
       
-      allow create, update: if isOwner(userId) && 
-                              isValidShowcase(request.resource.data) &&
-                              request.resource.data.userId == request.auth.uid;
+      allow create: if isOwner(userId) && 
+                      isValidShowcase(request.resource.data) &&
+                      request.resource.data.userId == request.auth.uid;
+      
+      allow update: if (isOwner(userId) && 
+                        isValidShowcase(request.resource.data) &&
+                        request.resource.data.userId == request.auth.uid) ||
+                      isAdmin() ||
+                      (isAuthenticated() && (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'mentor'));
       
       allow delete: if isAdmin() || isOwner(userId);
     }

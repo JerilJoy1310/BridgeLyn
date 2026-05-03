@@ -64,6 +64,7 @@
               "description": { "type": "string" },
               "link": { "type": "string", "format": "uri" },
               "image": { "type": "string", "format": "uri" },
+              "aiAnalysis": { "type": "string", "description": "AI-generated technical feedback on the project." },
               "metrics": {
                 "type": "array",
                 "items": {
