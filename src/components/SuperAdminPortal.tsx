@@ -12,7 +12,11 @@ import {
   Loader2,
   UserCheck,
   MessageSquare,
-  CheckCircle2
+  CheckCircle2,
+  Trash2,
+  Clock,
+  Mail,
+  AlertCircle
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { 

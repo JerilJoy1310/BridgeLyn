@@ -12,9 +12,10 @@ import {
   UserCheck,
   Briefcase
 } from 'lucide-react';
-import { signInWithGoogle, auth } from '../firebase';
+import { signInWithGoogle, auth, db } from '../firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { useEffect, useState } from 'react';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 interface AuthPageProps {
   onBack: () => void;
@@ -28,9 +29,45 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
   const [selectedRole, setSelectedRole] = useState<'student' | 'mentor' | 'recruiter' | null>(null);
 
   useEffect(() => {
-    if (user && !isSigningIn) {
-      onSuccess();
-    }
+    const checkUserRoleAndProceed = async () => {
+      if (user && !isSigningIn) {
+        try {
+          const userDoc = await getDoc(doc(db, 'users', user.uid));
+          const pendingRole = localStorage.getItem('pending_role');
+          
+          if (userDoc.exists()) {
+            const existingRole = userDoc.data().role;
+            // Root user special case or just generic enforcement
+            if (pendingRole && existingRole && existingRole !== pendingRole) {
+              setError(`This account is already registered as a ${existingRole}. You cannot sign in as a ${pendingRole}.`);
+              await auth.signOut();
+              return;
+            }
+          } else if (pendingRole) {
+            // New user, create profile with selected role
+            await setDoc(doc(db, 'users', user.uid), {
+              uid: user.uid,
+              email: user.email,
+              displayName: user.displayName,
+              photoURL: user.photoURL,
+              role: pendingRole,
+              status: 'online',
+              createdAt: serverTimestamp(),
+              lastActive: serverTimestamp()
+            });
+          }
+          
+          localStorage.removeItem('pending_role');
+          onSuccess();
+        } catch (err: any) {
+          console.error("Auth verification error:", err);
+          setError("Failed to verify account permissions.");
+          await auth.signOut();
+        }
+      }
+    };
+
+    checkUserRoleAndProceed();
   }, [user, onSuccess, isSigningIn]);
 
   const handleGoogleSignIn = async () => {
@@ -46,6 +83,7 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
     } catch (err: any) {
       console.error("Sign in error:", err);
       setError(err.message || "Failed to sign in with Google. Please try again.");
+      localStorage.removeItem('pending_role');
     } finally {
       setIsSigningIn(false);
     }

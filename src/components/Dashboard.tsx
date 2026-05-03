@@ -103,9 +103,43 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
 
   React.useEffect(() => {
     if (!user) return;
+
+    const setOnlineStatus = async (status: 'online' | 'offline') => {
+      try {
+        await updateDoc(doc(db, 'users', user.uid), {
+          status,
+          lastActive: serverTimestamp()
+        });
+      } catch (err) {
+        console.warn("Status update failed:", err);
+      }
+    };
+
+    // Set online on mount
+    setOnlineStatus('online');
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        setOnlineStatus('online');
+      } else {
+        setOnlineStatus('offline');
+      }
+    };
+
+    const handleBeforeUnload = () => {
+      // Use navigator.sendBeacon if possible for more reliability, 
+      // but updateDoc might work in many cases or we accept some staleness
+      // Note: Firebase doesn't support sendBeacon directly easily here
+      setOnlineStatus('offline');
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
     const unsubUser = onSnapshot(doc(db, 'users', user.uid), (snap) => {
       if (snap.exists()) {
-        setUserData(snap.data());
+        const data = snap.data();
+        setUserData(data);
       }
     });
 
@@ -124,6 +158,9 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     }
 
     return () => {
+      setOnlineStatus('offline');
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
       unsubUser();
       unsubXP();
     };
