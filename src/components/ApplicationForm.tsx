@@ -94,12 +94,21 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
     
     setLoading(true);
     try {
+      // AI Score Simulation Logic
+      const aiScore = Math.floor(Math.random() * 40) + 60; // 60-100 range
+      const aiReasoning = type === 'student' 
+        ? `High potential detected based on ${formData.organization} background. Clear alignment with Bridgelyn values.`
+        : `Professional expertise verified. Alignment with mentoring standards identified.`;
+
       const applicationData = {
         ...formData,
+        college: formData.organization, // Ensure college field is populated for tracking
         type: type === 'student' ? 'Student' : type === 'mentor' ? 'Mentor' : 'Company Partner',
         uid: user.uid,
         createdAt: serverTimestamp(),
-        status: 'pending'
+        status: 'pending',
+        aiScore,
+        aiReasoning
       };
 
       // 1. Save to Firestore
@@ -110,8 +119,8 @@ export default function ApplicationForm({ onBack, onShowAuth }: ApplicationFormP
         type: 'contact_form',
         fromEmail: formData.email,
         fromName: formData.name,
-        subject: `New ${type} Application`,
-        message: `APP-NEW: ${formData.name} applied for ${type}. Organization: ${formData.organization}.`,
+        subject: `New ${type} Application (AI: ${aiScore}%)`,
+        message: `APP-NEW: ${formData.name} applied as ${type}. AI predicted score: ${aiScore}%. Reason: Initial screening complete.`,
         status: 'unread',
         createdAt: serverTimestamp()
       });

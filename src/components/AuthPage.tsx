@@ -39,9 +39,8 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
             const existingRole = userDoc.data().role;
             // Strict role lock
             if (pendingRole && existingRole && existingRole !== pendingRole) {
-              // Check if they are actually a super_admin trying to test something,
-              // but the requirement "once registered as student can't go to mentor" is clear.
-              setError(`CRITICAL: Identity Mismatch. This account is locked to the ${existingRole.toUpperCase()} grid. Access as ${pendingRole.toUpperCase()} denied.`);
+              // Clearer, more user-friendly message as requested
+              setError(`ACCESS BLOCKED: This account is already registered as a ${existingRole.toUpperCase()}. To prevent identity fragmentation, you cannot sign in as a ${pendingRole.toUpperCase()} with this email. Please use your existing dashboard.`);
               await auth.signOut();
               localStorage.removeItem('pending_role');
               return;

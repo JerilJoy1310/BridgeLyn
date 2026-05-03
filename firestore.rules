@@ -78,7 +78,7 @@ service cloud.firestore {
 
     function isSuperAdmin() {
       return isAuthenticated() &&
-        ((request.auth.token.email in ["jeriljoyjoseph2000@gmail.com", "vuegenixtech@gmail.com"]) ||
+        (request.auth.token.email in ["jeriljoyjoseph2000@gmail.com", "vuegenixtech@gmail.com"] ||
          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin'));
     }
@@ -86,8 +86,7 @@ service cloud.firestore {
     function isAdmin() {
       return isAuthenticated() && (isSuperAdmin() || 
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-         (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin')));
+         (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')));
     }
 
     function isEditor() {
@@ -160,13 +159,14 @@ service cloud.firestore {
                data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
                data.email is string && isValidEmail(data.email) &&
                data.phone is string && data.phone.size() > 0 && data.phone.size() < 30 &&
-               data.organization is string && data.organization.size() > 0 && data.organization.size() < 200 &&
-               data.role is string && data.role.size() > 0 && data.role.size() < 100 &&
+               (data.organization is string || data.college is string) &&
+               data.role is string &&
                data.type in ['Student', 'Mentor', 'Company Partner'] &&
-               data.portfolio is string && (data.portfolio == "" || isValidUrl(data.portfolio)) &&
-               data.whyBridgelyn is string &&
-               data.status in ['pending', 'reviewing', 'Selected', 'Rejected', 'accepted', 'rejected'] &&
-               data.createdAt is timestamp;
+               data.portfolio is string &&
+               data.status in ['pending', 'reviewing', 'Selected', 'Rejected', 'accepted', 'rejected', 'reviewed', 'archived'] &&
+               data.createdAt is timestamp &&
+               (data.aiScore is int || !('aiScore' in data)) &&
+               (data.aiReasoning is string || !('aiReasoning' in data));
       }
 
       allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isEditor());
@@ -258,16 +258,17 @@ service cloud.firestore {
                data.title is string && data.title.size() > 0 &&
                data.status in ['pending', 'in-progress', 'completed'] &&
                data.type in ['student', 'mentor'] &&
+               (data.description is string || !('description' in data)) &&
+               (data.dueDate is string || !('dueDate' in data)) &&
                data.createdAt is timestamp;
       }
 
-      allow get: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get, list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
       
       allow create: if isAdmin() && isValidTask(request.resource.data);
       
       allow update: if (isAuthenticated() && resource.data.userId == request.auth.uid && 
-                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt', 'submission'])) ||
                       isAdmin();
       
       allow delete: if isAdmin();
@@ -368,17 +369,9 @@ service cloud.firestore {
 
     // System Notifications
     match /system_notifications/{notificationId} {
-      function isValidNotification(data) {
-        return data.type in ['contact_form', 'feedback', 'mentor_interest', 'system_alert', 'query_portal'] &&
-               data.fromEmail is string &&
-               data.message is string &&
-               data.status in ['unread', 'handled', 'archived', 'approved', 'rejected'] &&
-               data.createdAt is timestamp;
-      }
-      
       allow read: if isAdmin();
-      allow create: if true; // Allow anonymous submissions (e.g. contact form)
-      allow update: if isAdmin(); // Admins can mark tasks as handled/approved
+      allow create: if true;
+      allow update: if isAdmin();
       allow delete: if isSuperAdmin();
     }
 
