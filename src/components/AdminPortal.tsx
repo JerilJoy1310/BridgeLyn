@@ -31,6 +31,8 @@ import {
   Bell,
   MessageSquare
 } from 'lucide-react';
+import { Palette } from 'lucide-react';
+import FigmaConfig from './FigmaConfig';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { 
   collection, 
@@ -69,7 +71,7 @@ interface Task {
 }
 
 export default function AdminPortal() {
-  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests' | 'student_apps' | 'notifications'>('tasks');
+  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests' | 'student_apps' | 'notifications' | 'design'>('tasks');
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accessRequests, setAccessRequests] = useState<any[]>([]);
@@ -305,7 +307,8 @@ export default function AdminPortal() {
           { label: 'Alerts', count: systemNotifications.filter(n => n.type !== 'query_portal' && n.status === 'unread').length, icon: Bell, color: 'indigo', view: 'notifications' },
           { label: 'Mentors', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
           { label: 'Shield', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' },
-          { label: 'Data', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' }
+          { label: 'Data', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' },
+          { label: 'Figma', count: 'SYS', icon: Palette, color: 'slate', view: 'design' }
         ].map(stat => (
           <button 
             key={stat.view}
@@ -590,6 +593,12 @@ export default function AdminPortal() {
                 ))}
               </div>
             )}
+          </motion.div>
+        )}
+
+        {activeView === 'design' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <FigmaConfig />
           </motion.div>
         )}
 
