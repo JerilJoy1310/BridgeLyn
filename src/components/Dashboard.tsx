@@ -118,11 +118,16 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     // Set online on mount
     setOnlineStatus('online');
 
+    // Heartbeat to keep status fresh
+    const heartbeat = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setOnlineStatus('online');
+      }
+    }, 60000); // Every minute
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         setOnlineStatus('online');
-      } else {
-        setOnlineStatus('offline');
       }
     };
 
@@ -158,6 +163,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
     }
 
     return () => {
+      clearInterval(heartbeat);
       setOnlineStatus('offline');
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('beforeunload', handleBeforeUnload);

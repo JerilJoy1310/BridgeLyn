@@ -17,7 +17,7 @@ export default function SessionMonitor() {
         const q = query(collection(db, 'users'), where('status', '==', 'online'));
         const unsub = onSnapshot(q, (snap) => {
           const counts = { mentors: 0, students: 0, recruiters: 0, admins: 0 };
-          const fifteenMinutesAgo = Date.now() - 15 * 60 * 1000;
+          const twoMinutesAgo = Date.now() - 2 * 60 * 1000;
           
           snap.docs.forEach(doc => {
             const data = doc.data();
@@ -30,11 +30,11 @@ export default function SessionMonitor() {
               lastActive = data.lastActive.getTime();
             }
             
-            // Only count if active in the last 15 minutes
-            if (lastActive >= fifteenMinutesAgo) {
+            // Only count if active in the last 2 minutes
+            if (lastActive >= twoMinutesAgo) {
               const role = data.role;
               if (role === 'mentor') counts.mentors++;
-              else if (role === 'student') counts.students++;
+              else if (role === 'student' || role === 'talent' || !role) counts.students++;
               else if (role === 'recruiter') counts.recruiters++;
               else if (role === 'admin' || role === 'super_admin') counts.admins++;
             }

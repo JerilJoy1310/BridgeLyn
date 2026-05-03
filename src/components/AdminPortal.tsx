@@ -106,13 +106,23 @@ export default function AdminPortal() {
       setPendingApprovals(userList.filter(u => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'users'));
 
-    const unsubApps = onSnapshot(query(collection(db, 'applications'), orderBy('createdAt', 'desc')), (snap) => {
-      setStudentApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    const unsubApps = onSnapshot(collection(db, 'applications'), (snap) => {
+      const apps = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setStudentApps(apps.sort((a: any, b: any) => {
+        const tA = a.createdAt?.seconds || 0;
+        const tB = b.createdAt?.seconds || 0;
+        return tB - tA;
+      }));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'applications'));
 
     // 2. Real-time Listeners
-    const unsubTasks = onSnapshot(query(collection(db, 'tasks'), orderBy('createdAt', 'desc')), (snap) => {
-      setTasks(snap.docs.map(d => ({ id: d.id, ...d.data() })) as Task[]);
+    const unsubTasks = onSnapshot(collection(db, 'tasks'), (snap) => {
+      const taskList = snap.docs.map(d => ({ id: d.id, ...d.data() })) as Task[];
+      setTasks(taskList.sort((a: any, b: any) => {
+        const tA = a.createdAt?.seconds || 0;
+        const tB = b.createdAt?.seconds || 0;
+        return tB - tA;
+      }));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'tasks'));
 
     const unsubAccess = onSnapshot(query(collection(db, 'access_requests'), where('status', '==', 'pending')), (snap) => {
@@ -127,8 +137,13 @@ export default function AdminPortal() {
       setEscalations(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter((e: any) => e.status === 'open'));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'escalations'));
 
-    const unsubSystemNotifs = onSnapshot(query(collection(db, 'system_notifications'), orderBy('createdAt', 'desc'), limit(50)), (snap) => {
-      setSystemNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    const unsubSystemNotifs = onSnapshot(collection(db, 'system_notifications'), (snap) => {
+      const notifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setSystemNotifications(notifs.sort((a: any, b: any) => {
+        const tA = a.createdAt?.seconds || 0;
+        const tB = b.createdAt?.seconds || 0;
+        return tB - tA;
+      }));
       setLoading(false);
     }, (err) => {
       setLoading(false);
@@ -228,9 +243,12 @@ export default function AdminPortal() {
 
       setNotification({ message: 'Task deployed successfully to student grid', type: 'success' });
       setNewTask({ title: '', description: '', userId: '', dueDate: '', type: 'student' });
-    } catch (err) { 
-      setNotification({ message: 'Deployment failed. Intervention required.', type: 'error' });
-      console.error(err); 
+    } catch (err: any) { 
+      setNotification({ 
+        message: `Deployment failed: ${err.message || 'Intervention required.'}`, 
+        type: 'error' 
+      });
+      console.error("Task deployment error:", err); 
     }
     finally { setSubmitting(false); }
   };

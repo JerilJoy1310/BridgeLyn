@@ -32,7 +32,7 @@ export default function EscalationMatrix() {
 
   const [ticketsValue] = useCollection(
     auth.currentUser 
-      ? query(collection(db, 'escalation_tickets'), where('userId', '==', auth.currentUser.uid), orderBy('createdAt', 'desc'))
+      ? query(collection(db, 'escalations'), where('userId', '==', auth.currentUser.uid), orderBy('createdAt', 'desc'))
       : null
   );
 
@@ -43,11 +43,14 @@ export default function EscalationMatrix() {
     if (!auth.currentUser) return;
     setIsSubmitting(true);
     try {
-      await addDoc(collection(db, 'escalation_tickets'), {
+      await addDoc(collection(db, 'escalations'), {
         userId: auth.currentUser.uid,
+        userEmail: auth.currentUser.email,
+        subject: formData.issueType,
         ...formData,
         status: 'open',
         level: 1,
+        urgency: 'routine',
         createdAt: serverTimestamp()
       });
       setSubmitted(true);
