@@ -25,7 +25,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where, serverTimestamp } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import ProfileForm from './ProfileForm';
 import Leaderboard from './Leaderboard';
@@ -106,10 +106,10 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
 
     const setOnlineStatus = async (status: 'online' | 'offline') => {
       try {
-        await updateDoc(doc(db, 'users', user.uid), {
+        await setDoc(doc(db, 'users', user.uid), {
           status,
           lastActive: serverTimestamp()
-        });
+        }, { merge: true });
       } catch (err) {
         console.warn("Status update failed:", err);
       }

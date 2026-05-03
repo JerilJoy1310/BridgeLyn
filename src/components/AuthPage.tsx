@@ -37,10 +37,13 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
           
           if (userDoc.exists()) {
             const existingRole = userDoc.data().role;
-            // Root user special case or just generic enforcement
+            // Strict role lock
             if (pendingRole && existingRole && existingRole !== pendingRole) {
-              setError(`This account is already registered as a ${existingRole}. You cannot sign in as a ${pendingRole}.`);
+              // Check if they are actually a super_admin trying to test something,
+              // but the requirement "once registered as student can't go to mentor" is clear.
+              setError(`CRITICAL: Identity Mismatch. This account is locked to the ${existingRole.toUpperCase()} grid. Access as ${pendingRole.toUpperCase()} denied.`);
               await auth.signOut();
+              localStorage.removeItem('pending_role');
               return;
             }
           } else if (pendingRole) {

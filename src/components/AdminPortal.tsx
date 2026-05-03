@@ -123,17 +123,20 @@ export default function AdminPortal() {
       setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'mentor_applications'));
 
-    const unsubEscalations = onSnapshot(query(collection(db, 'escalations'), where('status', '==', 'open')), (snap) => {
-      setEscalations(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    const unsubEscalations = onSnapshot(collection(db, 'escalations'), (snap) => {
+      setEscalations(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter((e: any) => e.status === 'open'));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'escalations'));
 
     const unsubSystemNotifs = onSnapshot(query(collection(db, 'system_notifications'), orderBy('createdAt', 'desc'), limit(50)), (snap) => {
       setSystemNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'system_notifications'));
+      setLoading(false);
+    }, (err) => {
+      setLoading(false);
+      handleFirestoreError(err, OperationType.LIST, 'system_notifications');
+    });
 
     const unsubDataRequests = onSnapshot(query(collection(db, 'bulk_data_requests'), where('status', '==', 'pending')), (snap) => {
       setDataRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      setLoading(false);
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'bulk_data_requests'));
 
     return () => {

@@ -71,12 +71,21 @@ export default function SuperAdminPortal() {
     if (!isAuthenticated) return;
 
     const unsub = onSnapshot(
-      query(collection(db, 'system_notifications'), orderBy('createdAt', 'desc')),
+      collection(db, 'system_notifications'),
       (snap) => {
-        setNotifications(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+        const docs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        // Sort in memory to avoid index requirements
+        setNotifications(docs.sort((a: any, b: any) => {
+          const tA = a.createdAt?.seconds || 0;
+          const tB = b.createdAt?.seconds || 0;
+          return tB - tA;
+        }));
         setLoading(false);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'system_notifications')
+      (err) => {
+        setLoading(false);
+        handleFirestoreError(err, OperationType.LIST, 'system_notifications');
+      }
     );
 
     return () => unsub();

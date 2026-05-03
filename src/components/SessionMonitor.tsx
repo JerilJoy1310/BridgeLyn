@@ -21,7 +21,14 @@ export default function SessionMonitor() {
           
           snap.docs.forEach(doc => {
             const data = doc.data();
-            const lastActive = data.lastActive?.toMillis?.() || 0;
+            let lastActive = 0;
+            if (data.lastActive?.toMillis) {
+              lastActive = data.lastActive.toMillis();
+            } else if (data.lastActive?.seconds) {
+              lastActive = data.lastActive.seconds * 1000;
+            } else if (data.lastActive instanceof Date) {
+              lastActive = data.lastActive.getTime();
+            }
             
             // Only count if active in the last 15 minutes
             if (lastActive >= fifteenMinutesAgo) {
