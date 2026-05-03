@@ -1,11 +1,42 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Clock, Calendar, ShieldCheck, Zap } from 'lucide-react';
+import { Clock, Calendar, ShieldCheck, Zap, Users, GraduationCap, Briefcase } from 'lucide-react';
+import { db, auth, handleFirestoreError, OperationType } from '../firebase';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 
 export default function SessionMonitor() {
   const [now, setNow] = useState(new Date());
   const [loginTime] = useState(Date.now());
   const [duration, setDuration] = useState('00:00:00');
+  const [onlineStats, setOnlineStats] = useState({ mentors: 0, students: 0, recruiters: 0, admins: 0 });
+
+  useEffect(() => {
+    // Only listen if user is authenticated
+    const unsubAuth = auth.onAuthStateChanged((user) => {
+      if (user) {
+        const q = query(collection(db, 'users'), where('status', '==', 'online'));
+        const unsub = onSnapshot(q, (snap) => {
+          const counts = { mentors: 0, students: 0, recruiters: 0, admins: 0 };
+          snap.docs.forEach(doc => {
+            const role = doc.data().role;
+            if (role === 'mentor') counts.mentors++;
+            else if (role === 'student') counts.students++;
+            else if (role === 'recruiter') counts.recruiters++;
+            else if (role === 'admin' || role === 'super_admin') counts.admins++;
+          });
+          setOnlineStats(counts);
+        }, (err) => {
+          // Non-fatal error for the count monitor
+          console.warn("SessionMonitor: Insufficient permissions for online stats", err.message);
+        });
+        return () => unsub();
+      } else {
+        setOnlineStats({ mentors: 0, students: 0, recruiters: 0, admins: 0 });
+      }
+    });
+
+    return () => unsubAuth();
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -51,11 +82,41 @@ export default function SessionMonitor() {
         </div>
 
         {/* Live Clock */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 pr-4 border-r border-white/5">
           <Clock className="w-3 h-3 text-blue-400" />
           <span className="text-[10px] md:text-[11px] font-mono text-blue-100/80 font-bold">
             {timeStr}
           </span>
+        </div>
+
+        {/* Live Online Counts */}
+        <div className="hidden lg:flex items-center gap-6">
+          <div className="flex items-center gap-2">
+            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+            <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+              <Users className="w-3 h-3" /> Mentors: <span className="text-white">{onlineStats.mentors}</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
+            <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+              <GraduationCap className="w-3 h-3" /> Students: <span className="text-white">{onlineStats.students}</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.5)]" />
+            <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+              <Briefcase className="w-3 h-3" /> Recruiters: <span className="text-white">{onlineStats.recruiters}</span>
+            </span>
+          </div>
+          {onlineStats.admins > 0 && (
+            <div className="flex items-center gap-2">
+              <div className="w-1.5 h-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]" />
+              <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                <ShieldCheck className="w-3 h-3" /> Staff: <span className="text-white">{onlineStats.admins}</span>
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

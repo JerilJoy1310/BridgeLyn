@@ -14,7 +14,8 @@ import {
   Bell,
   Inbox,
   Loader2,
-  UserCheck
+  UserCheck,
+  MessageSquare
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { 
@@ -240,6 +241,7 @@ export default function SuperAdminPortal() {
                         }`}>
                           {notification.type === 'system_alert' ? <AlertCircle className="w-8 h-8" /> : 
                            notification.type === 'mentor_interest' ? <UserCheck className="w-8 h-8" /> :
+                           notification.type === 'query_portal' ? <MessageSquare className="w-8 h-8" /> :
                            <Mail className="w-8 h-8" />}
                         </div>
                         <div>
@@ -247,7 +249,8 @@ export default function SuperAdminPortal() {
                              <span className={`text-[10px] font-black uppercase tracking-widest ${
                                notification.type === 'system_alert' ? 'text-red-500' : 
                                notification.type === 'mentor_interest' ? 'text-amber-500' : 
-                               'text-blue-500'
+                               notification.type === 'query_portal' ? 'text-blue-500' :
+                               'text-indigo-500'
                              }`}>
                                {notification.type.replace('_', ' ')}
                              </span>

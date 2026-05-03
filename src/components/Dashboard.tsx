@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Users, 
@@ -21,10 +21,11 @@ import {
   ShieldAlert,
   Award,
   ListTodo,
-  FileText
+  FileText,
+  Calendar
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where, serverTimestamp } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import ProfileForm from './ProfileForm';
 import Leaderboard from './Leaderboard';
@@ -39,6 +40,9 @@ import MentorOnboarding from './MentorOnboarding';
 import AdminPortal from './AdminPortal';
 import MyTasks from './MyTasks';
 import MyApplications from './MyApplications';
+import MentorDirectory from './MentorDirectory';
+import MentorScheduleManager from './MentorScheduleManager';
+import QueryPortal from './QueryPortal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Notification, NotificationType } from './Notification';
 
@@ -128,18 +132,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
   const [notification, setNotification] = useState<{ type: 'level' | 'badge', value: any } | null>(null);
   const [pendingTasksCount, setPendingTasksCount] = useState(0);
 
-  React.useEffect(() => {
-    if (!user) return;
-    const q = query(
-      collection(db, 'tasks'),
-      where('userId', '==', user.uid),
-      where('status', '==', 'pending')
-    );
-    const unsubTasks = onSnapshot(q, (snap) => {
-      setPendingTasksCount(snap.size);
-    });
-    return () => unsubTasks();
-  }, [user]);
+  // Online status is handled globally in App.tsx to cover all views/routes
 
   const handleAwardXP = async (uid: string, amount: number, reason: string) => {
     const result = await awardXP(uid, amount, reason);
@@ -379,6 +372,12 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                 {userRole === 'student' && (
                   <>
                     <button 
+                      onClick={() => setActiveTab('mentor_directory')}
+                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'mentor_directory' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    >
+                      <Users className="w-3 h-3 inline mr-1" /> Mentors
+                    </button>
+                    <button 
                       onClick={() => setActiveTab('projects')}
                       className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'projects' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                     >
@@ -390,17 +389,22 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                     >
                       Mentor Sync
                     </button>
+                  </>
+                )}
+
+                {userRole === 'mentor' && (
+                  <>
                     <button 
-                      onClick={() => setActiveTab('events')}
-                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'events' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                      onClick={() => setActiveTab('mentor_schedule')}
+                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'mentor_schedule' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                     >
-                      Conference
+                      <Calendar className="w-3 h-3 inline mr-1" /> Schedule
                     </button>
                     <button 
-                      onClick={() => setActiveTab('escalate')}
-                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'escalate' ? 'bg-red-600 text-white shadow-lg shadow-red-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                      onClick={() => setActiveTab('mentor_directory')}
+                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'mentor_directory' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                     >
-                      <ShieldAlert className="w-3 h-3 inline mr-1" /> Matrix
+                      <Users className="w-3 h-3 inline mr-1" /> Peers
                     </button>
                   </>
                 )}
@@ -559,6 +563,10 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
               <ErrorBoundary>
                 <Leaderboard />
               </ErrorBoundary>
+            ) : activeTab === 'mentor_directory' ? (
+              <MentorDirectory />
+            ) : activeTab === 'mentor_schedule' ? (
+              <MentorScheduleManager />
             ) : activeTab === 'recruiter_explorer' ? (
               <RecruiterDashboard user={user} onViewShowcase={onViewShowcase} userRole={userRole} />
             ) : activeTab === 'mentor_dashboard' ? (
@@ -766,6 +774,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
           </div>
         )}
       </AnimatePresence>
+      <QueryPortal />
     </div>
   );
 }

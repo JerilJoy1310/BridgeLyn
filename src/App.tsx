@@ -117,6 +117,8 @@ export default function App() {
             email: user.email,
             photoURL: user.photoURL,
             role, 
+            status: 'online',
+            lastActive: serverTimestamp(),
             createdAt: serverTimestamp(),
             isAuthorized: (role === 'student' || role === 'admin' || isSpecialAdmin) ? true : false
           };
@@ -124,6 +126,13 @@ export default function App() {
           setUserRole(role);
         } else {
           const data = snap.data();
+          // Set online status if not already online
+          if (data.status !== 'online') {
+            await updateDoc(userRef, { 
+              status: 'online',
+              lastActive: serverTimestamp()
+            }).catch(e => console.error("Error updating online status:", e));
+          }
           // If special admin is somehow not admin or not authorized, fix it
           if (isSpecialAdmin && (data.role !== 'admin' || !data.isAuthorized)) {
             await updateDoc(userRef, { role: 'admin', isAuthorized: true });
@@ -166,6 +175,21 @@ export default function App() {
   }, [user]);
 
   const isAdminRole = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
+
+  useEffect(() => {
+    if (!user) return;
+
+    const handleOffline = () => {
+      const userRef = doc(db, 'users', user.uid);
+      updateDoc(userRef, { status: 'offline' }).catch(() => {});
+    };
+
+    window.addEventListener('beforeunload', handleOffline);
+    return () => {
+      window.removeEventListener('beforeunload', handleOffline);
+      handleOffline();
+    };
+  }, [user]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

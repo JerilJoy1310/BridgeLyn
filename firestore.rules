@@ -121,13 +121,17 @@ service cloud.firestore {
                data.createdAt is timestamp;
       }
 
-      allow read: if isOwner(userId) || isEditor();
+      function isStatusUpdate() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lastActive', 'availabilitySlots', 'displayName', 'photoURL']);
+      }
+
+      allow read: if isAuthenticated();
       
       allow create: if isOwner(userId) && 
                       isValidUser(request.resource.data);
       
       allow update: if (isOwner(userId) && 
-                        isValidUser(request.resource.data) &&
+                        (isStatusUpdate() || isValidUser(request.resource.data)) &&
                         (request.resource.data.role == resource.data.role || 
                          (resource.data.role in ['student', 'mentor', 'recruiter', 'professional', 'company'] && 
                           request.resource.data.role in ['student', 'mentor', 'recruiter', 'professional', 'company']))) || 
@@ -365,16 +369,17 @@ service cloud.firestore {
     // System Notifications
     match /system_notifications/{notificationId} {
       function isValidNotification(data) {
-        return data.type in ['contact_form', 'feedback', 'mentor_interest', 'system_alert'] &&
+        return data.type in ['contact_form', 'feedback', 'mentor_interest', 'system_alert', 'query_portal'] &&
                data.fromEmail is string &&
                data.message is string &&
-               data.status in ['unread', 'handled', 'archived'] &&
+               data.status in ['unread', 'handled', 'archived', 'approved', 'rejected'] &&
                data.createdAt is timestamp;
       }
       
-      allow read: if isSuperAdmin();
+      allow read: if isAdmin();
       allow create: if true; // Allow anonymous submissions (e.g. contact form)
-      allow update, delete: if isSuperAdmin();
+      allow update: if isAdmin(); // Admins can mark tasks as handled/approved
+      allow delete: if isSuperAdmin();
     }
 
     // Default deny

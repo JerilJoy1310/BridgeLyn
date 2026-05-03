@@ -28,7 +28,8 @@ import {
   ArrowUpRight,
   GraduationCap,
   User as UserIcon,
-  Bell
+  Bell,
+  MessageSquare
 } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { 
@@ -229,6 +230,32 @@ export default function AdminPortal() {
       console.error(err); 
     }
     finally { setSubmitting(false); }
+  };
+
+  const handleDecision = async (id: string, decision: 'approved' | 'rejected', email: string, subject: string) => {
+    try {
+      await updateDoc(doc(db, 'system_notifications', id), { 
+        status: decision === 'approved' ? 'approved' : 'rejected',
+        updatedAt: serverTimestamp() 
+      });
+      
+      await sendEmail(
+        email,
+        `DECISION: ${subject}`,
+        `<div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 12px;">
+           <h2 style="color: ${decision === 'approved' ? '#10b981' : '#ef4444'};">Request ${decision.toUpperCase()}</h2>
+           <p>The Bridgelyn Governance Team has reviewed your request: <strong>${subject}</strong></p>
+           <p>Outcome: <strong>${decision.toUpperCase()}</strong></p>
+           <p>Our team will follow up with next steps if applicable.</p>
+           <hr style="border:0; border-top: 1px solid #eee; margin: 20px 0;">
+           <p style="font-size: 11px; color: #666;">BridgeLyn Automated Decision Matrix</p>
+         </div>`
+      );
+      setNotification({ message: `Request ${decision}`, type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setNotification({ message: 'Decision failed to propagate', type: 'error' });
+    }
   };
 
   const filteredUsers = users.filter(u => 
@@ -602,28 +629,96 @@ export default function AdminPortal() {
 
         {activeView === 'notifications' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Central Intelligence Feed</h3>
-            <div className="grid grid-cols-1 gap-4">
-              {systemNotifications.map(notif => (
-                <div key={notif.id} className={`p-6 rounded-[32px] border flex items-center justify-between gap-6 transition-all ${notif.status === 'unread' ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-white/5 border-white/10 opacity-60'}`}>
-                  <div className="flex items-center gap-4 flex-1">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${notif.status === 'unread' ? 'bg-indigo-500 text-white' : 'bg-white/10 text-slate-400'}`}>
-                      <Bell className="w-5 h-5" />
+            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4 flex items-center justify-between">
+              Central Intelligence Feed
+              <span className="text-xs font-black text-slate-500 uppercase tracking-widest">{systemNotifications.length} Incoming Signals</span>
+            </h3>
+            <div className="grid grid-cols-1 gap-6">
+              {systemNotifications.length === 0 ? (
+                <div className="text-center py-20 bg-white/5 rounded-[40px] border border-dashed border-white/10">
+                  <p className="text-slate-500 font-medium">No signals detected in the matrix.</p>
+                </div>
+              ) : systemNotifications.map(notif => (
+                <div 
+                  key={notif.id} 
+                  className={`p-8 rounded-[40px] border transition-all relative overflow-hidden group ${
+                    notif.status === 'unread' ? 'bg-indigo-500/10 border-indigo-500/30 shadow-lg shadow-indigo-500/5' : 'bg-white/5 border-white/10 opacity-70'
+                  }`}
+                >
+                  <div className="flex flex-col md:flex-row gap-8 items-start md:items-center">
+                    <div className="flex items-center gap-6 flex-1">
+                      <div className={`w-16 h-16 rounded-3xl flex items-center justify-center border shadow-inner ${
+                        notif.type === 'query_portal' ? 'bg-blue-500/20 text-blue-400 border-blue-500/20' :
+                        notif.type === 'system_alert' ? 'bg-red-500/20 text-red-400 border-red-500/20' :
+                        'bg-indigo-500/20 text-indigo-400 border-indigo-500/20'
+                      }`}>
+                        {notif.type === 'query_portal' ? <MessageSquare className="w-8 h-8" /> : 
+                         notif.type === 'system_alert' ? <ShieldAlert className="w-8 h-8" /> : 
+                         <Bell className="w-8 h-8" />}
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-3">
+                          <span className={`text-[9px] font-black uppercase tracking-[0.2em] ${notif.status === 'unread' ? 'text-indigo-400' : 'text-slate-500'}`}>
+                            {notif.type?.replace('_', ' ') || 'Signal'}
+                          </span>
+                          <span className="w-1 h-1 rounded-full bg-slate-700" />
+                          <span className="text-[10px] text-slate-500 font-mono">
+                            {notif.createdAt?.toDate?.() ? notif.createdAt.toDate().toLocaleString() : 'Recent'}
+                          </span>
+                        </div>
+                        <h4 className="text-xl font-bold text-white group-hover:text-indigo-300 transition-colors">{notif.subject}</h4>
+                        <div className="flex items-center gap-3 text-xs font-medium text-slate-400 mt-1">
+                          <span className="text-slate-300">{notif.fromName || 'Anonymous'}</span>
+                          {notif.fromEmail && <span className="opacity-60">{notif.fromEmail}</span>}
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-[8px] font-black uppercase text-indigo-400 tracking-widest">{notif.subject}</div>
-                      <h4 className="font-bold text-white text-sm mt-0.5">{notif.message}</h4>
-                      <p className="text-[10px] text-slate-500 mt-1">{notif.fromEmail} • {notif.createdAt?.toDate().toLocaleString() || 'Just now'}</p>
+
+                    <div className="w-full md:w-1/3 p-6 rounded-3xl bg-black/40 border border-white/5">
+                      <p className="text-sm text-slate-400 leading-relaxed font-medium italic">"{notif.message}"</p>
+                    </div>
+
+                    <div className="flex flex-col gap-2 w-full md:w-auto">
+                      {notif.status === 'unread' && (
+                        <>
+                          {(notif.type === 'query_portal' || notif.requiresAction) ? (
+                            <div className="flex gap-2">
+                              <button 
+                                onClick={() => handleDecision(notif.id, 'rejected', notif.fromEmail, notif.subject)}
+                                className="flex-1 px-4 py-2 rounded-xl bg-red-500/10 text-red-400 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white border border-red-500/20 transition-all"
+                              >
+                                Reject
+                              </button>
+                              <button 
+                                onClick={() => handleDecision(notif.id, 'approved', notif.fromEmail, notif.subject)}
+                                className="flex-1 px-4 py-2 rounded-xl bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-500 transition-all shadow-lg"
+                              >
+                                Approve
+                              </button>
+                            </div>
+                          ) : (
+                            <button 
+                              onClick={async () => await updateDoc(doc(db, 'system_notifications', notif.id), { status: 'handled' })}
+                              className="w-full px-6 py-3 rounded-2xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 transition-all shadow-xl shadow-indigo-600/20"
+                            >
+                              Acknowledge
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {notif.status !== 'unread' && (
+                        <div className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-white/5 border border-white/5 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500" /> {notif.status}
+                        </div>
+                      )}
+                      <button 
+                         onClick={async () => { if(window.confirm('Delete record?')) await deleteDoc(doc(db, 'system_notifications', notif.id)) }}
+                         className="px-6 py-3 rounded-2xl bg-white/5 border border-white/5 text-slate-600 hover:text-red-500 hover:bg-red-500/10 transition-all"
+                      >
+                         <Trash2 className="w-4 h-4 mx-auto" />
+                      </button>
                     </div>
                   </div>
-                  {notif.status === 'unread' && (
-                    <button 
-                      onClick={async () => await updateDoc(doc(db, 'system_notifications', notif.id), { status: 'handled' })}
-                      className="px-6 py-2 rounded-xl bg-white/10 text-white text-[9px] font-bold uppercase hover:bg-white/20 transition-all"
-                    >
-                      Acknowledge
-                    </button>
-                  )}
                 </div>
               ))}
             </div>
