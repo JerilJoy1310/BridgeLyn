@@ -275,15 +275,16 @@ export default function AdminPortal() {
         )}
       </AnimatePresence>
       {/* Metrics Header */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {[
           { label: 'Inductions', count: pendingApprovals.length, icon: UserIcon, color: 'emerald', view: 'approvals' },
           { label: 'Talent Apps', count: studentApps.length, icon: GraduationCap, color: 'blue', view: 'student_apps' },
           { label: 'Security', count: accessRequests.length, icon: Lock, color: 'amber', view: 'access' },
-          { label: 'Alerts', count: systemNotifications.filter(n => n.status === 'unread').length, icon: Bell, color: 'indigo', view: 'notifications' },
-          { label: 'Data', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' },
+          { label: 'Queries', count: systemNotifications.filter(n => n.type === 'query_portal' && n.status === 'unread').length, icon: MessageSquare, color: 'blue', view: 'notifications' },
+          { label: 'Alerts', count: systemNotifications.filter(n => n.type !== 'query_portal' && n.status === 'unread').length, icon: Bell, color: 'indigo', view: 'notifications' },
           { label: 'Mentors', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
-          { label: 'Shield', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' }
+          { label: 'Shield', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' },
+          { label: 'Data', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' }
         ].map(stat => (
           <button 
             key={stat.view}

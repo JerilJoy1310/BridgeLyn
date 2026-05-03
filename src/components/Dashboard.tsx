@@ -281,13 +281,29 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
             <button onClick={onBack} className="p-2 md:p-3 hover:bg-white/5 rounded-xl md:rounded-2xl transition-all border border-white/5 group flex-shrink-0">
               <ArrowLeft className="w-5 h-5 md:w-6 md:h-6 text-slate-400 group-hover:text-white transition-colors" />
             </button>
-            <div className="flex flex-col">
-              <h1 className="text-xl md:text-3xl font-bold tracking-tight text-white font-display line-clamp-1">
-                {isAdmin ? 'Admin Dashboard' : 'My Dashboard'}
-              </h1>
-              <div className="flex items-center gap-2 mt-0.5 md:mt-1">
-                <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-blue-500 animate-pulse" />
-                <span className="text-[9px] md:text-xs font-bold text-blue-400 uppercase tracking-widest">{userRole?.replace('_', ' ')} Mode</span>
+            <div className="flex items-center gap-4">
+              <div className="relative group cursor-help">
+                <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center p-0.5 shadow-lg shadow-blue-500/20 group-hover:scale-105 transition-transform">
+                  <div className="w-full h-full rounded-[14px] bg-zinc-950 flex items-center justify-center overflow-hidden">
+                    <img 
+                      src={`https://api.dicebear.com/7.x/adventurer/svg?seed=${user?.email || 'guest'}&backgroundColor=b6e3f4,c0aede,d1d4f9`} 
+                      alt="Avatar"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+                <div className="absolute -top-1 -right-1 w-3 h-3 md:w-4 md:h-4 bg-emerald-500 border-2 border-zinc-950 rounded-full shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
+              </div>
+              <div className="flex flex-col">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-sm md:text-lg font-black text-white tracking-tight font-display line-clamp-1 uppercase">
+                    Welcome, {userData?.firstName || user?.email?.split('@')[0] || 'Member'}
+                  </h1>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-blue-500 animate-pulse" />
+                  <span className="text-[8px] md:text-[10px] font-black text-blue-400 uppercase tracking-widest">{(userData?.role || userRole)?.replace('_', ' ')} System Active</span>
+                </div>
               </div>
             </div>
           </div>
@@ -388,6 +404,12 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
                       className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'mentor_matching' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                     >
                       Mentor Sync
+                    </button>
+                    <button 
+                      onClick={() => setActiveTab('escalate')}
+                      className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'escalate' ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    >
+                      <ShieldAlert className="w-3 h-3 inline mr-1" /> Shield
                     </button>
                   </>
                 )}

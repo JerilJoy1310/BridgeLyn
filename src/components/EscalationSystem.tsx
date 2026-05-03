@@ -84,9 +84,9 @@ export default function EscalationSystem() {
       });
 
       // Special notification as requested
-      const { sendEmail } = await import('../services/emailService');
+      const { sendEmail, ADMIN_EMAIL } = await import('../services/emailService');
       await sendEmail(
-        'vuegenixtech@gmail.com',
+        ADMIN_EMAIL,
         `URGENT MENTOR ESCALATION: ${ticket.subject}`,
         `
           <div style="font-family: sans-serif; padding: 20px; border-left: 5px solid #ef4444; background: #fef2f2; border-radius: 0 20px 20px 0;">

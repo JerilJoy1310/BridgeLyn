@@ -4,18 +4,15 @@ import {
   Lock, 
   ShieldCheck, 
   LogIn, 
-  AlertCircle,
-  Mail,
-  Clock,
-  CheckCircle2,
-  Trash2,
+  ShieldAlert,
   ArrowLeft,
   Settings,
   Bell,
   Inbox,
   Loader2,
   UserCheck,
-  MessageSquare
+  MessageSquare,
+  CheckCircle2
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { 
@@ -233,13 +230,14 @@ export default function SuperAdminPortal() {
                       className={`p-8 rounded-[40px] bg-white/5 border transition-all hover:bg-white/10 flex flex-col md:flex-row gap-8 items-start md:items-center ${notification.status === 'unread' ? 'border-blue-500/50 shadow-lg shadow-blue-500/5' : 'border-white/10'}`}
                     >
                       <div className="flex items-center gap-6 flex-1">
-                        <div className={`w-16 h-16 rounded-3xl flex items-center justify-center border ${
+                        <div className={`w-16 h-16 rounded-3xl flex items-center justify-center border shadow-inner ${
                           notification.type === 'contact_form' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' : 
                           notification.type === 'system_alert' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
                           notification.type === 'mentor_interest' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                          notification.type === 'query_portal' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
                           'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                         }`}>
-                          {notification.type === 'system_alert' ? <AlertCircle className="w-8 h-8" /> : 
+                          {notification.type === 'system_alert' ? <ShieldAlert className="w-8 h-8" /> : 
                            notification.type === 'mentor_interest' ? <UserCheck className="w-8 h-8" /> :
                            notification.type === 'query_portal' ? <MessageSquare className="w-8 h-8" /> :
                            <Mail className="w-8 h-8" />}
