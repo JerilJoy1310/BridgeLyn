@@ -298,7 +298,7 @@ export default function AdminPortal() {
       </AnimatePresence>
 
       {/* Metrics Header */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-6">
         {[
           { label: 'Inductions', count: pendingApprovals.length, icon: UserIcon, color: 'emerald', view: 'approvals' },
           { label: 'Talent Apps', count: studentApps.length, icon: GraduationCap, color: 'blue', view: 'student_apps' },
@@ -313,15 +313,15 @@ export default function AdminPortal() {
           <button 
             key={stat.view}
             onClick={() => setActiveView(stat.view as any)}
-            className={`p-8 rounded-[40px] text-left transition-all border-b-4 ${
+            className={`p-4 md:p-8 rounded-2xl md:rounded-[40px] text-left transition-all border-b-2 md:border-b-4 ${
               activeView === stat.view ? `bg-${stat.color}-500/10 border-${stat.color}-500 shadow-xl` : 'bg-white/5 border-transparent opacity-60 hover:opacity-100'
             }`}
           >
-            <div className={`w-12 h-12 rounded-2xl bg-${stat.color}-500/20 flex items-center justify-center text-${stat.color}-500 mb-6`}>
-              <stat.icon className="w-6 h-6" />
+            <div className={`w-8 h-8 md:w-12 md:h-12 rounded-lg md:rounded-2xl bg-${stat.color}-500/20 flex items-center justify-center text-${stat.color}-500 mb-3 md:mb-6`}>
+              <stat.icon className="w-4 h-4 md:w-6 md:h-6" />
             </div>
-            <div className="text-3xl font-bold text-white mb-1">{stat.count}</div>
-            <div className="text-[10px] font-black uppercase text-slate-500 tracking-widest">{stat.label}</div>
+            <div className="text-xl md:text-3xl font-bold text-white mb-1">{stat.count}</div>
+            <div className="text-[8px] md:text-[10px] font-black uppercase text-slate-500 tracking-widest leading-tight">{stat.label}</div>
           </button>
         ))}
       </div>
@@ -329,28 +329,40 @@ export default function AdminPortal() {
       <AnimatePresence mode="wait">
         {activeView === 'approvals' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Professional Onboarding Queue</h3>
+            <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Professional Onboarding Queue</h3>
             {pendingApprovals.length === 0 ? <p className="text-slate-500 text-center py-20">No pending inductions.</p> : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                  {pendingApprovals.map(u => (
-                  <div key={u.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 space-y-6 group">
+                  <div key={u.id} className="p-6 md:p-8 rounded-3xl md:rounded-[40px] bg-white/5 border border-white/10 space-y-6 group">
                      <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
-                          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${u.role === 'recruiter' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-blue-500/10 text-blue-500'}`}>
-                            {u.role === 'recruiter' ? <Briefcase className="w-6 h-6" /> : <UserCheck className="w-6 h-6" />}
+                          <div className={`w-10 h-10 md:w-12 md:h-12 rounded-lg md:rounded-2xl flex items-center justify-center ${u.role === 'recruiter' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-blue-500/10 text-blue-500'}`}>
+                            {u.role === 'recruiter' ? <Briefcase className="w-5 h-5 md:w-6 md:h-6" /> : <UserCheck className="w-5 h-5 md:w-6 md:h-6" />}
                           </div>
                           <div>
-                            <div className={`text-[8px] font-black uppercase tracking-widest ${u.role === 'recruiter' ? 'text-emerald-500' : 'text-blue-500'}`}>
+                            <div className={`text-[7px] md:text-[8px] font-black uppercase tracking-widest ${u.role === 'recruiter' ? 'text-emerald-500' : 'text-blue-500'}`}>
                               New {u.role?.toUpperCase()} Node
                             </div>
                             <h4 className="font-bold text-white text-sm leading-none mt-1">{u.displayName || 'System User'}</h4>
-                            <p className="text-[10px] text-slate-500 mt-1 font-mono">{u.email}</p>
+                            <p className="text-[9px] md:text-[10px] text-slate-500 mt-1 font-mono break-all">{u.email}</p>
                           </div>
                         </div>
                      </div>
-                     <div className="flex gap-3">
+                     <div className="flex flex-col sm:flex-row gap-3">
                         <button onClick={async () => { if (window.confirm('Reject?')) await deleteDoc(doc(db, 'users', u.id)) }} className="flex-1 py-3 rounded-xl bg-white/5 text-slate-400 font-bold uppercase text-[9px] hover:bg-red-500/10 border border-white/5 transition-all">Reject</button>
-                        <button onClick={async () => { await updateDoc(doc(db, 'users', u.id), { isAuthorized: true }); setNotification({ message: 'Approved', type: 'success' }) }} className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-black uppercase text-[9px] shadow-xl hover:scale-105 transition-all">Approve</button>
+                        <button 
+                          onClick={async () => { 
+                            try {
+                              await updateDoc(doc(db, 'users', u.id), { isAuthorized: true }); 
+                              setNotification({ message: `Access granted to ${u.displayName || u.email}`, type: 'success' });
+                            } catch (err) {
+                              setNotification({ message: 'Approval failed', type: 'error' });
+                            }
+                          }} 
+                          className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-black uppercase text-[9px] shadow-xl hover:scale-[1.02] active:scale-95 transition-all"
+                        >
+                          Approve
+                        </button>
                      </div>
                   </div>
                 ))}
@@ -361,54 +373,54 @@ export default function AdminPortal() {
 
         {activeView === 'student_apps' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-             <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Matrix Discovery Queue</h3>
+             <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Matrix Discovery Queue</h3>
              {studentApps.length === 0 ? <p className="text-slate-500 text-center py-20">Zero signals in pipeline.</p> : (
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                  {studentApps.map(app => (
-                    <div key={app.id} className="p-8 rounded-[40px] bg-slate-900 border border-white/10 space-y-6 group hover:border-blue-500/30 transition-all relative overflow-hidden">
+                    <div key={app.id} className="p-6 md:p-8 rounded-3xl md:rounded-[40px] bg-slate-900 border border-white/10 space-y-6 group hover:border-blue-500/30 transition-all relative overflow-hidden">
                        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 blur-3xl -z-10" />
                        
                        {/* AI Data Layer */}
-                       <div className="absolute top-6 right-6">
-                         <div className={`p-3 rounded-2xl border border-white/10 bg-black/40 backdrop-blur-md text-center ${
-                           (app.aiScore || 0) >= 85 ? 'text-emerald-400' : 
-                           (app.aiScore || 0) >= 70 ? 'text-blue-400' : 'text-amber-400'
-                         }`}>
-                           <p className="text-[7px] font-black uppercase tracking-[0.2em] mb-1 opacity-60">AI Sync</p>
-                           <p className="text-lg font-black">{app.aiScore || '??'}%</p>
-                         </div>
+                       <div className="absolute top-4 right-4 md:top-6 md:right-6">
+                          <div className={`p-2 md:p-3 rounded-xl md:rounded-2xl border border-white/10 bg-black/40 backdrop-blur-md text-center ${
+                            (app.aiScore || 0) >= 85 ? 'text-emerald-400' : 
+                            (app.aiScore || 0) >= 70 ? 'text-blue-400' : 'text-amber-400'
+                          }`}>
+                            <p className="text-[6px] md:text-[7px] font-black uppercase tracking-[0.2em] mb-0.5 md:mb-1 opacity-60">AI Sync</p>
+                            <p className="text-sm md:text-lg font-black">{app.aiScore || '??'}%</p>
+                          </div>
                        </div>
 
                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-4">
-                            <div className="w-14 h-14 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20">
-                              {app.type === 'Student' ? <GraduationCap className="w-7 h-7" /> : <Briefcase className="w-7 h-7" />}
+                          <div className="flex items-center gap-3 md:gap-4">
+                            <div className="w-12 h-12 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20">
+                              {app.type === 'Student' ? <GraduationCap className="w-6 h-6 md:w-7 md:h-7" /> : <Briefcase className="w-6 h-6 md:w-7 md:h-7" />}
                             </div>
                             <div>
-                              <div className="text-[8px] font-black text-blue-500 uppercase tracking-widest">{app.type} Application</div>
-                              <h4 className="text-xl font-bold text-white mt-1">{app.name}</h4>
-                              <p className="text-[10px] text-slate-500 font-mono italic">{app.email}</p>
+                              <div className="text-[7px] md:text-[8px] font-black text-blue-500 uppercase tracking-widest">{app.type} Application</div>
+                              <h4 className="text-lg md:text-xl font-bold text-white mt-0.5">{app.name}</h4>
+                              <p className="text-[9px] md:text-[10px] text-slate-500 font-mono italic break-all">{app.email}</p>
                             </div>
                           </div>
                        </div>
-                       <div className="grid md:grid-cols-2 gap-4">
+                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div className="space-y-1">
-                             <p className="text-[8px] font-bold text-slate-500 uppercase tracking-wider">Institution / Organism</p>
+                             <p className="text-[7px] md:text-[8px] font-bold text-slate-500 uppercase tracking-wider">Institution / Organism</p>
                              <p className="text-xs text-slate-300 font-medium">{app.college || app.organization || 'N/A'}</p>
                           </div>
                           <div className="space-y-1">
-                             <p className="text-[8px] font-bold text-slate-500 uppercase tracking-wider">Target Role</p>
+                             <p className="text-[7px] md:text-[8px] font-bold text-slate-500 uppercase tracking-wider">Target Role</p>
                              <p className="text-xs text-slate-300 font-medium">{app.role || 'N/A'}</p>
                           </div>
                        </div>
                        {app.aiReasoning && (
-                         <div className="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/10 text-[10px] text-slate-400 italic">
+                         <div className="p-3 md:p-4 rounded-xl md:rounded-2xl bg-indigo-500/5 border border-indigo-500/10 text-[9px] md:text-[10px] text-slate-400 italic">
                             AI Reasoning: {app.aiReasoning}
                          </div>
                        )}
-                       <div className="flex gap-3">
-                          <button onClick={async () => { if(window.confirm('Archive?')) await deleteDoc(doc(db, 'applications', app.id)) }} className="flex-1 py-4 rounded-2xl bg-white/5 border border-white/10 text-slate-500 font-bold uppercase text-[9px] hover:bg-red-500/10 transition-all">Archive</button>
-                          <button onClick={async () => { await updateDoc(doc(db, 'applications', app.id), { status: 'reviewed', updatedAt: serverTimestamp() }); setNotification({ message: 'Reviewed', type: 'success' }) }} className="flex-1 py-4 rounded-2xl bg-blue-600 text-white font-black uppercase text-[9px] shadow-xl hover:bg-blue-500 transition-all">Mark Reviewed</button>
+                       <div className="flex flex-col sm:flex-row gap-3">
+                          <button onClick={async () => { if(window.confirm('Archive?')) await deleteDoc(doc(db, 'applications', app.id)) }} className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-slate-500 font-bold uppercase text-[9px] hover:bg-red-500/10 transition-all">Archive</button>
+                          <button onClick={async () => { await updateDoc(doc(db, 'applications', app.id), { status: 'reviewed', updatedAt: serverTimestamp() }); setNotification({ message: 'Reviewed', type: 'success' }) }} className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl bg-blue-600 text-white font-black uppercase text-[9px] shadow-xl hover:bg-blue-500 transition-all">Mark Reviewed</button>
                        </div>
                     </div>
                  ))}
@@ -419,22 +431,22 @@ export default function AdminPortal() {
 
         {activeView === 'mentors' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Mentor Application Screening</h3>
+            <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Mentor Application Screening</h3>
             {mentorApps.length === 0 ? <p className="text-slate-500 text-center py-20">No mentor applications currently in screening.</p> : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                 {mentorApps.map(app => (
-                  <div key={app.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 space-y-6 group hover:border-blue-500/30 transition-all">
+                  <div key={app.id} className="p-6 md:p-8 rounded-3xl md:rounded-[40px] bg-white/5 border border-white/10 space-y-6 group hover:border-blue-500/30 transition-all">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500">
-                          <UserCheck className="w-6 h-6" />
+                      <div className="flex items-center gap-3 md:gap-4">
+                        <div className="w-10 h-10 md:w-12 md:h-12 rounded-lg md:rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500">
+                          <UserCheck className="w-5 h-5 md:w-6 md:h-6" />
                         </div>
                         <div>
-                          <h4 className="font-bold text-white text-lg leading-none">{app.name}</h4>
-                          <p className="text-[10px] text-slate-500 font-mono mt-1">{app.email}</p>
+                          <h4 className="font-bold text-white text-base md:text-lg leading-none">{app.name}</h4>
+                          <p className="text-[9px] md:text-[10px] text-slate-500 font-mono mt-1 break-all">{app.email}</p>
                         </div>
                       </div>
-                      <div className="px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-[8px] font-black uppercase text-blue-400 tracking-widest">
+                      <div className="px-2 py-0.5 md:px-3 md:py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-[7px] md:text-[8px] font-black uppercase text-blue-400 tracking-widest">
                         {app.status}
                       </div>
                     </div>
@@ -442,24 +454,24 @@ export default function AdminPortal() {
                     <div className="space-y-4">
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <p className="text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Company</p>
-                          <p className="text-sm text-slate-300 font-medium">{app.company || 'Not Specified'}</p>
+                          <p className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Company</p>
+                          <p className="text-xs md:text-sm text-slate-300 font-medium">{app.company || 'Not Specified'}</p>
                         </div>
                         <div>
-                          <p className="text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Expertise</p>
+                          <p className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Expertise</p>
                           <div className="flex flex-wrap gap-1">
                             {app.expertise?.slice(0, 2).map((exp: string) => (
-                              <span key={exp} className="text-[9px] bg-white/5 px-2 py-0.5 rounded border border-white/5">{exp}</span>
+                              <span key={exp} className="text-[8px] md:text-[9px] bg-white/5 px-2 py-0.5 rounded border border-white/5">{exp}</span>
                             ))}
                           </div>
                         </div>
                       </div>
-                      <div className="p-4 rounded-2xl bg-black/20 text-xs text-slate-400 italic">
-                        "{app.reason?.substring(0, 100)}..."
+                      <div className="p-3 md:p-4 rounded-xl md:rounded-2xl bg-black/20 text-[10px] md:text-xs text-slate-400 italic">
+                        "{app.reason?.substring(0, 80)}..."
                       </div>
                     </div>
 
-                    <div className="flex gap-3 pt-2">
+                    <div className="flex flex-col sm:flex-row gap-3 pt-2">
                       <button 
                         onClick={() => handleMentorAction(app.id, 'rejected', app.email, app.uid)} 
                         className="flex-1 py-3 rounded-xl bg-white/5 text-slate-500 font-bold uppercase text-[9px] hover:bg-red-500/10 border border-white/5 transition-all"
@@ -481,13 +493,13 @@ export default function AdminPortal() {
         )}
 
         {activeView === 'tasks' && (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-12">
             <div className="lg:col-span-1">
-               <div className="p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl space-y-6 shadow-2xl">
-                  <h3 className="text-xl font-bold text-white flex items-center gap-3">
+               <div className="p-6 md:p-8 rounded-3xl md:rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl space-y-6 shadow-2xl">
+                  <h3 className="text-lg md:text-xl font-bold text-white flex items-center gap-3">
                     <Plus className="w-5 h-5 text-indigo-400" /> New Assignment
                   </h3>
-                  <form onSubmit={handleCreateTask} className="space-y-6">
+                  <form onSubmit={handleCreateTask} className="space-y-4 md:space-y-6">
                      <div className="space-y-2">
                         <label className="text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] px-2">Target Node</label>
                         <select 
@@ -536,29 +548,29 @@ export default function AdminPortal() {
 
         {activeView === 'access' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Security Access Matrix</h3>
+            <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Security Access Matrix</h3>
             {accessRequests.length === 0 ? <p className="text-slate-500 text-center py-20">No pending access requests.</p> : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                 {accessRequests.map(req => (
-                  <div key={req.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 space-y-6 group">
+                  <div key={req.id} className="p-6 md:p-8 rounded-3xl md:rounded-[40px] bg-white/5 border border-white/10 space-y-6 group">
                      <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
-                          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center shadow-lg shadow-amber-500/10">
-                            <Lock className="w-6 h-6" />
+                          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center shadow-lg shadow-amber-500/10">
+                            <Lock className="w-5 h-5 md:w-6 md:h-6" />
                           </div>
                           <div>
-                            <h4 className="font-bold text-white text-lg">{req.name}</h4>
-                            <p className="text-[10px] text-slate-500 font-mono italic">{req.email}</p>
+                            <h4 className="font-bold text-white text-base md:text-lg leading-none">{req.name}</h4>
+                            <p className="text-[9px] md:text-[10px] text-slate-500 font-mono italic mt-1 break-all">{req.email}</p>
                           </div>
                         </div>
                      </div>
-                     <div className="p-5 rounded-3xl bg-black/40 border border-white/5 space-y-2">
-                        <p className="text-[8px] font-black text-slate-500 uppercase tracking-widest">Access Signal</p>
-                        <p className="text-sm text-slate-300 italic">"{req.reason}"</p>
+                     <div className="p-4 md:p-5 rounded-2xl md:rounded-3xl bg-black/40 border border-white/5 space-y-2">
+                        <p className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-widest">Access Signal</p>
+                        <p className="text-xs md:text-sm text-slate-300 italic">"{req.reason}"</p>
                      </div>
-                     <div className="flex gap-3">
-                        <button onClick={() => handleAccessAction(req.id, 'rejected', req.email)} className="flex-1 py-4 rounded-2xl bg-white/5 text-slate-500 font-bold uppercase text-[9px] hover:bg-red-500/10 border border-white/5 transition-all">Deny</button>
-                        <button onClick={() => handleAccessAction(req.id, 'approved', req.email)} className="flex-1 py-4 rounded-2xl bg-amber-500 text-black font-black uppercase text-[9px] shadow-xl hover:bg-amber-400 transition-all">Authorize</button>
+                     <div className="flex flex-col sm:flex-row gap-3">
+                        <button onClick={() => handleAccessAction(req.id, 'rejected', req.email)} className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl bg-white/5 text-slate-500 font-bold uppercase text-[9px] hover:bg-red-500/10 border border-white/5 transition-all">Deny</button>
+                        <button onClick={() => handleAccessAction(req.id, 'approved', req.email)} className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl bg-amber-500 text-black font-black uppercase text-[9px] shadow-xl hover:bg-amber-400 transition-all">Authorize</button>
                      </div>
                   </div>
                 ))}
@@ -569,23 +581,23 @@ export default function AdminPortal() {
 
         {activeView === 'data_requests' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Bulk Data Retrieval Pipeline</h3>
+            <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Bulk Data Retrieval Pipeline</h3>
             {dataRequests.length === 0 ? <p className="text-slate-500 text-center py-20">No pending data signals.</p> : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                 {dataRequests.map(req => (
-                  <div key={req.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 space-y-6 group">
+                  <div key={req.id} className="p-6 md:p-8 rounded-3xl md:rounded-[40px] bg-white/5 border border-white/10 space-y-6 group">
                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
-                            <Zap className="w-6 h-6" />
+                        <div className="flex items-center gap-3 md:gap-4">
+                          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
+                            <Zap className="w-5 h-5 md:w-6 md:h-6" />
                           </div>
                           <div>
-                            <h4 className="font-bold text-white text-lg">{req.requestedByEmail}</h4>
-                            <p className="text-[10px] text-slate-500 uppercase tracking-widest font-black">Entity: {req.requestType}</p>
+                            <h4 className="font-bold text-white text-sm md:text-lg break-all">{req.requestedByEmail}</h4>
+                            <p className="text-[7px] md:text-[8px] text-slate-500 uppercase tracking-widest font-black mt-1">Entity: {req.requestType}</p>
                           </div>
                         </div>
                      </div>
-                     <div className="flex gap-3">
+                     <div className="flex flex-col sm:flex-row gap-3">
                         <button onClick={async () => await updateDoc(doc(db, 'bulk_data_requests', req.id), { status: 'rejected' })} className="flex-1 py-3 rounded-xl bg-white/5 text-slate-500 font-bold uppercase text-[9px] border border-white/5">Halt</button>
                         <button onClick={async () => await updateDoc(doc(db, 'bulk_data_requests', req.id), { status: 'approved' })} className="flex-1 py-3 rounded-xl bg-indigo-600 text-white font-black uppercase text-[9px] shadow-xl">Process</button>
                      </div>
@@ -604,24 +616,24 @@ export default function AdminPortal() {
 
         {activeView === 'notifications' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <h3 className="text-2xl font-bold text-white border-b border-white/5 pb-4">Central Intelligence Feed</h3>
-            <div className="grid grid-cols-1 gap-6">
+            <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Central Intelligence Feed</h3>
+            <div className="grid grid-cols-1 gap-4 md:gap-6">
               {systemNotifications.map(notif => (
-                <div key={notif.id} className={`p-8 rounded-[40px] border transition-all relative overflow-hidden group ${notif.status === 'unread' ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-white/5 border-white/10 opacity-70'}`}>
-                  <div className="flex flex-col md:flex-row gap-8 items-center">
-                    <div className="flex items-center gap-6 flex-1">
-                      <div className={`w-16 h-16 rounded-3xl flex items-center justify-center border ${notif.type === 'query_portal' ? 'bg-blue-500/20 text-blue-400' : 'bg-indigo-500/20 text-indigo-400'}`}>
-                        {notif.type === 'query_portal' ? <MessageSquare className="w-8 h-8" /> : <Bell className="w-8 h-8" />}
+                <div key={notif.id} className={`p-6 md:p-8 rounded-3xl md:rounded-[40px] border transition-all relative overflow-hidden group ${notif.status === 'unread' ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-white/5 border-white/10 opacity-70'}`}>
+                  <div className="flex flex-col md:flex-row gap-4 md:gap-8 md:items-center">
+                    <div className="flex items-center gap-4 md:gap-6 flex-1">
+                      <div className={`w-12 h-12 md:w-16 md:h-16 rounded-xl md:rounded-3xl flex items-center justify-center border ${notif.type === 'query_portal' ? 'bg-blue-500/20 text-blue-400' : 'bg-indigo-500/20 text-indigo-400'}`}>
+                        {notif.type === 'query_portal' ? <MessageSquare className="w-6 h-6 md:w-8 md:h-8" /> : <Bell className="w-6 h-6 md:w-8 md:h-8" />}
                       </div>
                       <div className="space-y-1">
-                        <h4 className="text-xl font-bold text-white">{notif.subject}</h4>
-                        <p className="text-[10px] text-slate-500 tracking-widest uppercase font-black">{notif.fromEmail} • {notif.type}</p>
-                        <p className="text-sm text-slate-400 italic">"{notif.message}"</p>
+                        <h4 className="text-lg md:text-xl font-bold text-white leading-tight">{notif.subject}</h4>
+                        <p className="text-[8px] md:text-[10px] text-slate-500 tracking-widest uppercase font-black break-all">{notif.fromEmail} • {notif.type}</p>
+                        <p className="text-xs md:text-sm text-slate-400 italic">"{notif.message}"</p>
                       </div>
                     </div>
                     <div className="flex gap-2">
-                       {notif.status === 'unread' && <button onClick={async () => await updateDoc(doc(db, 'system_notifications', notif.id), { status: 'handled' })} className="px-6 py-3 rounded-2xl bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500">Solve</button>}
-                       <button onClick={async () => { if(window.confirm('Clear?')) await deleteDoc(doc(db, 'system_notifications', notif.id)) }} className="p-3 rounded-2xl bg-white/5 text-slate-600 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
+                       {notif.status === 'unread' && <button onClick={async () => await updateDoc(doc(db, 'system_notifications', notif.id), { status: 'handled' })} className="px-4 md:px-6 py-2.5 md:py-3 rounded-xl md:rounded-2xl bg-indigo-600 text-white text-[9px] md:text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500">Solve</button>}
+                       <button onClick={async () => { if(window.confirm('Clear?')) await deleteDoc(doc(db, 'system_notifications', notif.id)) }} className="p-2.5 md:p-3 rounded-xl md:rounded-2xl bg-white/5 text-slate-600 hover:text-red-500"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   </div>
                 </div>
