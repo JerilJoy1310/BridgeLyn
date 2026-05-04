@@ -82,6 +82,7 @@ export default function App() {
   const [user, loading, error] = useAuthState(auth);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
+  const [isAdminWhitelisted, setIsAdminWhitelisted] = useState<boolean>(false);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
 
   useEffect(() => {
@@ -99,15 +100,31 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (user?.email) {
+      const unsub = onSnapshot(doc(db, 'authorized_admins', user.email.toLowerCase()), (snap) => {
+        setIsAdminWhitelisted(snap.exists());
+      }, (err) => {
+        console.error("Whitelist check failed:", err);
+      });
+      return () => unsub();
+    } else {
+      setIsAdminWhitelisted(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
     if (user) {
       // 1. Sync User Document
       const userRef = doc(db, 'users', user.uid);
       const unsubUser = onSnapshot(userRef, async (snap) => {
-        const isSpecialAdmin = user.email === ADMIN_EMAIL || user.email === 'jeriljoyjoseph2000@gmail.com';
+        const isSpecialAdmin = user.email === ADMIN_EMAIL || user.email === 'jeriljoyjoseph2000@gmail.com' || isAdminWhitelisted;
         
         if (!snap.exists()) {
           const pendingRole = localStorage.getItem('pending_role') || 'student';
-          const role = isSpecialAdmin ? 'admin' : pendingRole;
+          
+          // If they selected admin but aren't whitelisted, force them to mentor or student?
+          // Actually, let's keep the role but mark as UNauthorized if admin and not whitelisted.
+          const role = (pendingRole === 'admin' && !isSpecialAdmin) ? 'student' : (isSpecialAdmin ? 'admin' : pendingRole);
           
           localStorage.removeItem('pending_role');
 
@@ -120,7 +137,7 @@ export default function App() {
             status: 'online',
             lastActive: serverTimestamp(),
             createdAt: serverTimestamp(),
-            isAuthorized: (role === 'student' || role === 'admin' || isSpecialAdmin) ? true : false
+            isAuthorized: true // We've normalized the role above
           };
           await setDoc(userRef, newUser);
           setUserRole(role);

@@ -381,6 +381,12 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
+    // Authorized Admin Whitelist
+    match /authorized_admins/{email} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin();
+    }
+
     // Default deny
     match /{path=**} {
       allow read, write: if false;

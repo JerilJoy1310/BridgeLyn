@@ -26,7 +26,7 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
   const [user, loading] = useAuthState(auth);
   const [error, setError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<'student' | 'mentor' | 'recruiter' | null>(null);
+  const [selectedRole, setSelectedRole] = useState<'student' | 'mentor' | 'recruiter' | 'admin' | null>(null);
 
   useEffect(() => {
     const checkUserRoleAndProceed = async () => {
@@ -39,24 +39,13 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
             const existingRole = userDoc.data().role;
             // Strict role lock
             if (pendingRole && existingRole && existingRole !== pendingRole) {
-              // Clearer, more user-friendly message as requested
+              // Admin override: Allow admins to enter as admin even if they have another role record?
+              // Actually, better to keep roles strict.
               setError(`ACCESS BLOCKED: This account is already registered as a ${existingRole.toUpperCase()}. To prevent identity fragmentation, you cannot sign in as a ${pendingRole.toUpperCase()} with this email. Please use your existing dashboard.`);
               await auth.signOut();
               localStorage.removeItem('pending_role');
               return;
             }
-          } else if (pendingRole) {
-            // New user, create profile with selected role
-            await setDoc(doc(db, 'users', user.uid), {
-              uid: user.uid,
-              email: user.email,
-              displayName: user.displayName,
-              photoURL: user.photoURL,
-              role: pendingRole,
-              status: 'online',
-              createdAt: serverTimestamp(),
-              lastActive: serverTimestamp()
-            });
           }
           
           localStorage.removeItem('pending_role');
@@ -94,7 +83,8 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
   const roles = [
     { id: 'student', title: 'Student', icon: GraduationCap, desc: 'Seeking mentorship & growth' },
     { id: 'mentor', title: 'Mentor', icon: UserCheck, desc: 'Industry expert & guide' },
-    { id: 'recruiter', title: 'Recruiter', icon: Briefcase, desc: 'Finding high-potential talent' }
+    { id: 'recruiter', title: 'Recruiter', icon: Briefcase, desc: 'Finding high-potential talent' },
+    { id: 'admin', title: 'Admin', icon: ShieldCheck, desc: 'Authorized Staff Only' }
   ];
 
   return (
@@ -106,7 +96,7 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-2xl w-full space-y-8 relative z-10"
+        className="max-w-4xl w-full space-y-8 relative z-10"
       >
         <div className="text-center space-y-4">
           <button 
@@ -123,27 +113,32 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
           <p className="text-zinc-400">Select your persona within the Bridgelyn ecosystem.</p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {roles.map((role) => (
-            <button
-              key={role.id}
-              onClick={() => setSelectedRole(role.id as any)}
-              className={`p-6 rounded-[32px] border-2 transition-all text-left space-y-4 ${
-                selectedRole === role.id 
-                  ? 'bg-blue-600/10 border-blue-500 shadow-2xl shadow-blue-500/20' 
-                  : 'bg-white/5 border-white/10 hover:border-white/20'
-              }`}
-            >
-              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                selectedRole === role.id ? 'bg-blue-500 text-white' : 'bg-slate-800 text-slate-400'
-              }`}>
-                <role.icon className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-white font-bold">{role.title}</h3>
-                <p className="text-zinc-500 text-xs leading-relaxed">{role.desc}</p>
-              </div>
-            </button>
+              <button 
+                key={role.id}
+                onClick={() => setSelectedRole(role.id as any)}
+                className={`p-6 rounded-[32px] border-2 transition-all text-left space-y-4 relative overflow-hidden ${
+                  selectedRole === role.id 
+                    ? 'bg-blue-600/10 border-blue-500 shadow-2xl shadow-blue-500/20' 
+                    : 'bg-white/5 border-white/10 hover:border-white/20'
+                }`}
+              >
+                {role.id === 'admin' && (
+                  <div className="absolute top-4 right-4 px-2 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-[8px] font-black uppercase tracking-widest">
+                    Staff
+                  </div>
+                )}
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                  selectedRole === role.id ? (role.id === 'admin' ? 'bg-purple-500 text-white' : 'bg-blue-500 text-white') : 'bg-slate-800 text-slate-400'
+                }`}>
+                  <role.icon className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-white font-bold">{role.title}</h3>
+                  <p className="text-zinc-500 text-[10px] leading-relaxed">{role.desc}</p>
+                </div>
+              </button>
           ))}
         </div>
 

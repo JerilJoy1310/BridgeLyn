@@ -1,8 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { collection, setDoc, doc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { 
-  Lock, 
+  Users,
+  User as UserIcon,
   ShieldCheck, 
+  Lock, 
   LogIn, 
   ShieldAlert,
   ArrowLeft,
@@ -18,17 +22,6 @@ import {
   Mail,
   AlertCircle
 } from 'lucide-react';
-import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { 
-  collection, 
-  query, 
-  orderBy, 
-  onSnapshot, 
-  updateDoc, 
-  doc, 
-  deleteDoc,
-  serverTimestamp 
-} from 'firebase/firestore';
 import AdminPortal from './AdminPortal';
 
 export default function SuperAdminPortal() {
@@ -37,7 +30,10 @@ export default function SuperAdminPortal() {
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'notifications' | 'system'>('notifications');
+  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team'>('notifications');
+  const [authorizedAdmins, setAuthorizedAdmins] = useState<any[]>([]);
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [isAdminAdding, setIsAdminAdding] = useState(false);
 
   // Secret password - in production this should be managed via Firebase Auth roles
   // but fulfilling the "username password kind" request for the demo
@@ -90,6 +86,44 @@ export default function SuperAdminPortal() {
 
     return () => unsub();
   }, [isAuthenticated]);
+
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const unsub = onSnapshot(collection(db, 'authorized_admins'), (snap) => {
+      setAuthorizedAdmins(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    });
+
+    return () => unsub();
+  }, [isAuthenticated]);
+
+  const handleAddAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newAdminEmail.trim()) return;
+
+    setIsAdminAdding(true);
+    try {
+      // Use email as doc ID for easy lookup
+      await setDoc(doc(db, 'authorized_admins', newAdminEmail.toLowerCase()), {
+        email: newAdminEmail.toLowerCase(),
+        status: 'approved',
+        addedBy: auth.currentUser?.email || 'SuperAdmin',
+        createdAt: serverTimestamp()
+      });
+      setNewAdminEmail('');
+      alert(`Admin ${newAdminEmail} successfully authorized.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `authorized_admins/${newAdminEmail}`);
+    } finally {
+      setIsAdminAdding(false);
+    }
+  };
+
+  const handleRevokeAdmin = async (email: string) => {
+    if (window.confirm(`Revoke admin access for ${email}?`)) {
+      await deleteDoc(doc(db, 'authorized_admins', email.toLowerCase()));
+    }
+  };
 
   const handleMarkHandled = async (id: string) => {
     await updateDoc(doc(db, 'system_notifications', id), {
@@ -184,6 +218,12 @@ export default function SuperAdminPortal() {
           >
             <Settings className="w-6 h-6" />
           </button>
+          <button 
+            onClick={() => setActiveTab('admin-team')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'admin-team' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+          >
+            <Users className="w-6 h-6" />
+          </button>
         </div>
 
         <button 
@@ -209,6 +249,13 @@ export default function SuperAdminPortal() {
         >
           <Settings className="w-6 h-6" />
           <span className="text-[8px] font-black uppercase tracking-widest">System</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('admin-team')}
+          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'admin-team' ? 'text-blue-400' : 'text-slate-500'}`}
+        >
+          <Users className="w-6 h-6" />
+          <span className="text-[8px] font-black uppercase tracking-widest">Admins</span>
         </button>
         <button 
           onClick={() => setIsAuthenticated(false)}
@@ -243,6 +290,37 @@ export default function SuperAdminPortal() {
               exit={{ opacity: 0, y: -20 }}
               className="space-y-8"
             >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+                <div className="p-8 rounded-[40px] bg-white/5 border border-white/10">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 mb-6">
+                    <Inbox className="w-6 h-6" />
+                  </div>
+                  <p className="text-3xl font-black mb-1">{notifications.length}</p>
+                  <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Total Inquiries</p>
+                </div>
+                <div className="p-8 rounded-[40px] bg-white/5 border border-white/10">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-400 mb-6">
+                    <UserCheck className="w-6 h-6" />
+                  </div>
+                  <p className="text-3xl font-black mb-1">{notifications.filter(n => n.type === 'mentor_interest').length}</p>
+                  <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Mentor Interests</p>
+                </div>
+                <div className="p-8 rounded-[40px] bg-white/5 border border-white/10">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-400 mb-6">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <p className="text-3xl font-black mb-1">{notifications.filter(n => n.status === 'handled').length}</p>
+                  <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Handled Tasks</p>
+                </div>
+                <div className="p-8 rounded-[40px] bg-white/5 border border-white/10">
+                  <div className="w-12 h-12 rounded-2xl bg-red-500/10 flex items-center justify-center text-red-400 mb-6">
+                    <Users className="w-6 h-6" />
+                  </div>
+                  <p className="text-3xl font-black mb-1">{authorizedAdmins.length}</p>
+                  <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Admin Team</p>
+                </div>
+              </div>
+
               <div className="flex items-center justify-between mb-8 pb-4 border-b border-white/5">
                 <h2 className="text-2xl font-bold flex items-center gap-3">
                   <Bell className="w-6 h-6 text-blue-400" /> Interaction Queue
@@ -324,6 +402,90 @@ export default function SuperAdminPortal() {
                   ))}
                 </div>
               )}
+            </motion.div>
+          ) : activeTab === 'admin-team' ? (
+            <motion.div
+              key="admin-team"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-12"
+            >
+              <div className="bg-white/5 rounded-[40px] border border-white/10 p-8 md:p-12">
+                <div className="max-w-2xl">
+                  <h2 className="text-3xl font-bold mb-4 flex items-center gap-3">
+                    <Users className="w-8 h-8 text-blue-400" /> Authorized Admin Whitelist
+                  </h2>
+                  <p className="text-slate-400 mb-10">Only email addresses listed here can access the Bridgelyn Admin Portal. Add new administrators manually below.</p>
+
+                  <form onSubmit={handleAddAdmin} className="flex flex-col sm:flex-row gap-4 mb-12">
+                    <div className="relative flex-1 group">
+                      <Mail className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-600 group-focus-within:text-blue-400 transition-colors" />
+                      <input 
+                        type="email"
+                        required
+                        value={newAdminEmail}
+                        onChange={(e) => setNewAdminEmail(e.target.value)}
+                        placeholder="new.admin@bridgelyn.com"
+                        className="w-full bg-black/40 border border-white/10 rounded-2xl py-4 pl-14 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                      />
+                    </div>
+                    <button 
+                      type="submit"
+                      disabled={isAdminAdding}
+                      className="px-8 py-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl transition-all disabled:opacity-50 flex items-center gap-2 whitespace-nowrap"
+                    >
+                      {isAdminAdding ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                      Authorize Admin
+                    </button>
+                  </form>
+
+                  <div className="space-y-4">
+                    <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest px-2 mb-4">Active Administrative Staff</h3>
+                    {authorizedAdmins.length === 0 ? (
+                      <div className="text-center py-12 bg-black/20 rounded-3xl border border-dashed border-white/5">
+                        <p className="text-slate-500 italic">No administrators whitelisted yet.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-3">
+                        {authorizedAdmins.map((admin) => (
+                          <div key={admin.id} className="flex items-center justify-between p-6 rounded-3xl bg-white/5 border border-white/10 group hover:border-white/20 transition-all">
+                            <div className="flex items-center gap-4">
+                              <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400">
+                                <UserIcon className="w-6 h-6" />
+                              </div>
+                              <div>
+                                <p className="font-bold text-white">{admin.email}</p>
+                                <p className="text-[10px] text-slate-600 font-mono">
+                                  {admin.createdAt?.toDate ? `Joined ${new Date(admin.createdAt.toDate()).toLocaleDateString()}` : 'Active Status'}
+                                </p>
+                              </div>
+                            </div>
+                            <button 
+                              onClick={() => handleRevokeAdmin(admin.id)}
+                              className="p-3 rounded-xl bg-red-500/10 text-red-400 sm:opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-amber-500/5 border border-amber-500/20 rounded-[40px] p-8 md:p-12">
+                <div className="flex items-start gap-6">
+                  <div className="w-14 h-14 rounded-2xl bg-amber-500/20 flex items-center justify-center text-amber-400 flex-shrink-0">
+                    <ShieldAlert className="w-8 h-8" />
+                  </div>
+                  <div>
+                    <h4 className="text-xl font-bold text-amber-400 mb-2">Protocol Warning</h4>
+                    <p className="text-slate-400 text-sm leading-relaxed">Admin authorization grants deep access to user data. Only add verified personnel. Whitelisting is immediate and persistent across all devices.</p>
+                  </div>
+                </div>
+              </div>
             </motion.div>
           ) : (
             <motion.div 

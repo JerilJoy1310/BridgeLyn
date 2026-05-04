@@ -306,12 +306,28 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["type", "fromEmail", "message", "status", "createdAt"]
+    },
+    "AuthorizedAdmin": {
+      "title": "Authorized Admin",
+      "description": "Whitelisted email addresses allowed to access admin functions.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "addedBy": { "type": "string" },
+        "status": { "type": "string", "enum": ["approved", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "status"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
       "description": "User profile documents."
+    },
+    "/authorized_admins/{email}": {
+      "schema": "AuthorizedAdmin",
+      "description": "Whitelist of authorized admin emails."
     },
     "/applications/{applicationId}": {
       "schema": "Application",
