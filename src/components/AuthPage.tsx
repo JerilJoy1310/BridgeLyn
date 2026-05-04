@@ -126,7 +126,7 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
               >
                 {role.id === 'admin' && (
                   <div className="absolute top-4 right-4 px-2 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-[8px] font-black uppercase tracking-widest">
-                    Staff
+                    Authorized Staff Only
                   </div>
                 )}
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${

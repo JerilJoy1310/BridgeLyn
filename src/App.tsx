@@ -83,6 +83,8 @@ export default function App() {
   const [userRole, setUserRole] = useState<string | null>(null);
   const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
   const [isAdminWhitelisted, setIsAdminWhitelisted] = useState<boolean>(false);
+  const [isWhitelistLoading, setIsWhitelistLoading] = useState<boolean>(true);
+  const [authBlockingError, setAuthBlockingError] = useState<string | null>(null);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
 
   useEffect(() => {
@@ -101,14 +103,18 @@ export default function App() {
 
   useEffect(() => {
     if (user?.email) {
+      setIsWhitelistLoading(true);
       const unsub = onSnapshot(doc(db, 'authorized_admins', user.email.toLowerCase()), (snap) => {
         setIsAdminWhitelisted(snap.exists());
+        setIsWhitelistLoading(false);
       }, (err) => {
         console.error("Whitelist check failed:", err);
+        setIsWhitelistLoading(false);
       });
       return () => unsub();
     } else {
       setIsAdminWhitelisted(false);
+      setIsWhitelistLoading(false);
     }
   }, [user]);
 
@@ -117,15 +123,24 @@ export default function App() {
       // 1. Sync User Document
       const userRef = doc(db, 'users', user.uid);
       const unsubUser = onSnapshot(userRef, async (snap) => {
+        // Wait for whitelist check if user is attempting admin role
+        if (isWhitelistLoading && localStorage.getItem('pending_role') === 'admin') return;
+
+        // Special hardcoded admins + whitelist
         const isSpecialAdmin = user.email === ADMIN_EMAIL || user.email === 'jeriljoyjoseph2000@gmail.com' || isAdminWhitelisted;
+        const pendingRole = localStorage.getItem('pending_role');
+
+        // STRICT ADMIN ENFORCEMENT
+        // If they chose admin but aren't whitelisted, block them immediately
+        if (pendingRole === 'admin' && !isSpecialAdmin) {
+          setAuthBlockingError("ACCESS DENIED: Your email is not authorized for administrative access. Please contact the Super Admin to be whitelisted.");
+          localStorage.removeItem('pending_role');
+          await auth.signOut();
+          return;
+        }
         
         if (!snap.exists()) {
-          const pendingRole = localStorage.getItem('pending_role') || 'student';
-          
-          // If they selected admin but aren't whitelisted, force them to mentor or student?
-          // Actually, let's keep the role but mark as UNauthorized if admin and not whitelisted.
-          const role = (pendingRole === 'admin' && !isSpecialAdmin) ? 'student' : (isSpecialAdmin ? 'admin' : pendingRole);
-          
+          const role = isSpecialAdmin ? 'admin' : (pendingRole || 'student');
           localStorage.removeItem('pending_role');
 
           const newUser = {
@@ -154,6 +169,10 @@ export default function App() {
           if (isSpecialAdmin && (data.role !== 'admin' || !data.isAuthorized)) {
             await updateDoc(userRef, { role: 'admin', isAuthorized: true });
             setUserRole('admin');
+          } else if (!isSpecialAdmin && data.role === 'admin') {
+            // Revoked Admin Access: Demote to student
+            await updateDoc(userRef, { role: 'student', isAuthorized: true });
+            setUserRole('student');
           } else {
             setUserRole(data.role);
           }
@@ -242,6 +261,39 @@ export default function App() {
     <div className="min-h-screen font-sans bg-[#020617] text-slate-100 overflow-x-hidden w-full relative">
       <SessionMonitor />
       <SecurityLayer />
+
+      <AnimatePresence>
+        {authBlockingError && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[200] bg-[#020617] flex items-center justify-center p-6 text-center"
+          >
+            <div className="max-w-md w-full space-y-8">
+              <div className="w-24 h-24 rounded-[32px] bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 mx-auto animate-pulse">
+                <XCircle className="w-12 h-12" />
+              </div>
+              <div className="space-y-4">
+                <h2 className="text-3xl font-black text-white tracking-tight font-display">Access Denied</h2>
+                <div className="p-6 rounded-3xl bg-red-500/5 border border-red-500/10 text-red-200/70 text-sm leading-relaxed font-medium">
+                  {authBlockingError}
+                </div>
+              </div>
+              <button 
+                onClick={() => {
+                  setAuthBlockingError(null);
+                  setView('landing');
+                }}
+                className="w-full py-4 rounded-2xl bg-white text-slate-900 font-bold hover:bg-slate-100 transition-all shadow-xl"
+              >
+                Return to Home
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence mode="wait">
         {view === 'dashboard' && user ? (
           <motion.div
