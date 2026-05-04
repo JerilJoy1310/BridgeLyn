@@ -78,7 +78,7 @@ service cloud.firestore {
 
     function isSuperAdmin() {
       return isAuthenticated() &&
-        (request.auth.token.email in ["jeriljoyjoseph2000@gmail.com", "vuegenixtech@gmail.com"] ||
+        (request.auth.token.email in ["jeriljoyjoseph2000@gmail.com", "vuegenixtech@gmail.com", "adminbridgelyn@gmail.com"] ||
          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin'));
     }

@@ -31,6 +31,7 @@ export default function SuperAdminPortal() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team'>('notifications');
+  const [filterMode, setFilterMode] = useState<'pending' | 'all'>('pending');
   const [authorizedAdmins, setAuthorizedAdmins] = useState<any[]>([]);
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [isAdminAdding, setIsAdminAdding] = useState(false);
@@ -46,14 +47,21 @@ export default function SuperAdminPortal() {
       setError('');
       
       // Auto-promote to super_admin in Firestore if possible
-      // to ensure security rules allow access to notification matrix
       if (auth.currentUser) {
         try {
-          await updateDoc(doc(db, 'users', auth.currentUser.uid), {
-            role: 'super_admin',
-            isAuthorized: true,
-            isAdmin: true
-          });
+          const isHardcoded = [
+            'jeriljoyjoseph2000@gmail.com', 
+            'adminbridgelyn@gmail.com',
+            'vuegenixtech@gmail.com'
+          ].includes(auth.currentUser.email?.toLowerCase() || '');
+
+          if (isHardcoded) {
+            await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+              role: 'super_admin',
+              isAuthorized: true,
+              isAdmin: true
+            });
+          }
         } catch (err) {
           console.error("Auto-promotion failed:", err);
         }
@@ -321,12 +329,23 @@ export default function SuperAdminPortal() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between mb-8 pb-4 border-b border-white/5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 pb-4 border-b border-white/5 gap-4">
                 <h2 className="text-2xl font-bold flex items-center gap-3">
                   <Bell className="w-6 h-6 text-blue-400" /> Interaction Queue
                 </h2>
-                <div className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-slate-400">
-                  {notifications.filter(n => n.status === 'unread').length} Unread
+                <div className="flex items-center gap-2 bg-white/5 p-1 rounded-2xl border border-white/10">
+                  <button 
+                    onClick={() => setFilterMode('pending')}
+                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${filterMode === 'pending' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
+                  >
+                    Active
+                  </button>
+                  <button 
+                    onClick={() => setFilterMode('all')}
+                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${filterMode === 'all' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
+                  >
+                    All History
+                  </button>
                 </div>
               </div>
 
@@ -334,13 +353,15 @@ export default function SuperAdminPortal() {
                 <div className="flex items-center justify-center py-32">
                   <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
                 </div>
-              ) : notifications.length === 0 ? (
+              ) : notifications.filter(n => filterMode === 'pending' ? n.status !== 'handled' : true).length === 0 ? (
                 <div className="text-center py-32 bg-white/5 rounded-[40px] border border-dashed border-white/10">
-                  <p className="text-slate-500 font-medium">No system notifications found in the matrix.</p>
+                  <p className="text-slate-500 font-medium">No {filterMode === 'pending' ? 'pending' : ''} messages found in the records.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-6">
-                  {notifications.map(notification => (
+                  {notifications
+                    .filter(notification => filterMode === 'pending' ? notification.status !== 'handled' : true)
+                    .map(notification => (
                     <div 
                       key={notification.id}
                       className={`p-8 rounded-[40px] bg-white/5 border transition-all hover:bg-white/10 flex flex-col md:flex-row gap-8 items-start md:items-center ${notification.status === 'unread' ? 'border-blue-500/50 shadow-lg shadow-blue-500/5' : 'border-white/10'}`}
@@ -457,7 +478,7 @@ export default function SuperAdminPortal() {
                               <div>
                                 <p className="font-bold text-white">{admin.email}</p>
                                 <p className="text-[10px] text-slate-600 font-mono">
-                                  {admin.createdAt?.toDate ? `Joined ${new Date(admin.createdAt.toDate()).toLocaleDateString()}` : 'Active Status'}
+                                  {admin.createdAt?.toDate ? `Authorized on ${new Date(admin.createdAt.toDate()).toLocaleString()}` : 'Active Status'}
                                 </p>
                               </div>
                             </div>
