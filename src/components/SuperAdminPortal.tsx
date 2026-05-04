@@ -114,21 +114,26 @@ export default function SuperAdminPortal() {
 
   const handleAddAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAdminEmail.trim()) return;
+    const email = newAdminEmail.trim().toLowerCase();
+    if (!email) return;
+
+    if (authorizedAdmins.some(a => a.email === email)) {
+      alert(`Admin ${email} is already whitelisted.`);
+      return;
+    }
 
     setIsAdminAdding(true);
     try {
       // Use email as doc ID for easy lookup
-      await setDoc(doc(db, 'authorized_admins', newAdminEmail.toLowerCase()), {
-        email: newAdminEmail.toLowerCase(),
+      await setDoc(doc(db, 'authorized_admins', email), {
+        email: email,
         status: 'approved',
         addedBy: auth.currentUser?.email || 'SuperAdmin',
         createdAt: serverTimestamp()
       });
       setNewAdminEmail('');
-      alert(`Admin ${newAdminEmail} successfully authorized.`);
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `authorized_admins/${newAdminEmail}`);
+      handleFirestoreError(err, OperationType.WRITE, `authorized_admins/${email}`);
     } finally {
       setIsAdminAdding(false);
     }
@@ -437,86 +442,87 @@ export default function SuperAdminPortal() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              className="space-y-12"
+              className="space-y-6 md:space-y-12"
             >
-              <div className="bg-white/5 rounded-[40px] border border-white/10 p-8 md:p-12">
-                <div className="max-w-2xl">
-                  <h2 className="text-3xl font-bold mb-4 flex items-center gap-3">
-                    <Users className="w-8 h-8 text-blue-400" /> Authorized Admin Whitelist
+              <div className="bg-white/5 rounded-[32px] md:rounded-[40px] border border-white/10 p-5 md:p-12">
+                <div className="w-full">
+                  <h2 className="text-2xl md:text-3xl font-bold mb-3 md:mb-4 flex items-center gap-3">
+                    <Users className="w-6 h-6 md:w-8 h-8 text-blue-400" /> Authorized Admin Whitelist
                   </h2>
-                  <p className="text-slate-400 mb-10">Only email addresses listed here can access the Bridgelyn Admin Portal. Add new administrators manually below.</p>
+                  <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Only email addresses listed here can access the Bridgelyn Admin Portal.</p>
 
-                  <form onSubmit={handleAddAdmin} className="flex flex-col sm:flex-row gap-4 mb-12">
+                  <form onSubmit={handleAddAdmin} className="flex flex-col sm:flex-row gap-3 mb-10 md:mb-12 max-w-2xl">
                     <div className="relative flex-1 group">
-                      <Mail className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-600 group-focus-within:text-blue-400 transition-colors" />
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-blue-400 transition-colors" />
                       <input 
                         type="email"
                         required
                         value={newAdminEmail}
                         onChange={(e) => setNewAdminEmail(e.target.value)}
-                        placeholder="new.admin@bridgelyn.com"
-                        className="w-full bg-black/40 border border-white/10 rounded-2xl py-4 pl-14 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                        placeholder="admin@bridgelyn.com"
+                        className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-medium"
                       />
                     </div>
                     <button 
                       type="submit"
                       disabled={isAdminAdding}
-                      className="px-8 py-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl transition-all disabled:opacity-50 flex items-center gap-2 whitespace-nowrap"
+                      className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl transition-all disabled:opacity-50 flex items-center justify-center gap-2 whitespace-nowrap"
                     >
                       {isAdminAdding ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                      Authorize Admin
+                      Authorize
                     </button>
                   </form>
 
-                  <div className="space-y-6">
-                    <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Active Administrative Staff</h3>
+                  <div className="space-y-4">
+                    <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Active Administrative Staff</h3>
                     
                     {authorizedAdmins.length === 0 ? (
-                      <div className="text-center py-20 bg-black/20 rounded-[40px] border border-dashed border-white/5">
-                        <UserIcon className="w-12 h-12 text-slate-700 mx-auto mb-4" />
-                        <p className="text-slate-500 italic font-medium">No administrators whitelisted in the secure vault.</p>
+                      <div className="text-center py-20 bg-black/20 rounded-[32px] border border-dashed border-white/5">
+                        <UserIcon className="w-10 h-10 text-slate-700 mx-auto mb-4" />
+                        <p className="text-slate-500 text-sm italic font-medium">No administrators whitelisted yet.</p>
                       </div>
                     ) : (
-                      <div className="overflow-hidden rounded-[40px] border border-white/10 bg-white/5">
-                        <table className="w-full text-left border-collapse">
+                      <div className="overflow-x-auto -mx-5 md:mx-0 rounded-[32px] md:rounded-[40px] border border-white/10 bg-white/5">
+                        <table className="w-full text-left border-collapse min-w-[600px]">
                           <thead>
                             <tr className="border-b border-white/10 bg-white/5">
-                              <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Administrator</th>
-                              <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Authorized At</th>
-                              <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Added By</th>
-                              <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                              <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-widest">Administrator</th>
+                              <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-widest">Authorized At</th>
+                              <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-widest">Added By</th>
+                              <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/5">
                             {authorizedAdmins.map((admin) => (
                               <tr key={admin.id} className="group hover:bg-white/5 transition-colors">
-                                <td className="px-8 py-6">
-                                  <div className="flex items-center gap-4">
-                                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
-                                      <UserIcon className="w-5 h-5" />
+                                <td className="px-6 py-5">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400 flex-shrink-0">
+                                      <UserIcon className="w-4 h-4" />
                                     </div>
-                                    <div>
-                                      <p className="font-bold text-white mb-0.5">{admin.email}</p>
-                                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-xs border border-emerald-500/20">Active</span>
+                                    <div className="min-w-0">
+                                      <p className="font-bold text-white text-sm truncate">{admin.email}</p>
+                                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 text-[9px] border border-emerald-500/20 font-bold">Active</span>
                                     </div>
                                   </div>
                                 </td>
-                                <td className="px-8 py-6">
-                                  <div className="flex items-center gap-2 text-slate-400 font-mono text-xs">
-                                    <Clock className="w-3.5 h-3.5" />
-                                    {admin.createdAt?.toDate ? new Date(admin.createdAt.toDate()).toLocaleString() : 'N/A'}
+                                <td className="px-6 py-5">
+                                  <div className="flex items-center gap-2 text-slate-400 font-mono text-[10px] whitespace-nowrap">
+                                    <Clock className="w-3 h-3" />
+                                    {admin.createdAt?.toDate ? new Date(admin.createdAt.toDate()).toLocaleDateString() : 'N/A'}
                                   </div>
                                 </td>
-                                <td className="px-8 py-6 text-sm text-slate-400 font-medium italic">
-                                  {admin.addedBy || 'System'}
+                                <td className="px-6 py-5">
+                                  <div className="text-[10px] text-slate-500 font-medium whitespace-nowrap max-w-[120px] truncate">
+                                    {admin.addedBy || 'System'}
+                                  </div>
                                 </td>
-                                <td className="px-8 py-6 text-right">
+                                <td className="px-6 py-5 text-right">
                                   <button 
                                     onClick={() => handleRevokeAdmin(admin.id)}
-                                    className="p-3 rounded-xl bg-red-500/10 text-red-400 sm:opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white"
-                                    title="Revoke Access"
+                                    className="p-2 rounded-lg bg-red-500/10 text-red-500 md:opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white"
                                   >
-                                    <Trash2 className="w-4 h-4" />
+                                    <Trash2 className="w-3.5 h-3.5" />
                                   </button>
                                 </td>
                               </tr>
@@ -529,18 +535,19 @@ export default function SuperAdminPortal() {
                 </div>
               </div>
 
-              <div className="bg-amber-500/5 border border-amber-500/20 rounded-[40px] p-8 md:p-12">
-                <div className="flex items-start gap-6">
-                  <div className="w-14 h-14 rounded-2xl bg-amber-500/20 flex items-center justify-center text-amber-400 flex-shrink-0">
-                    <ShieldAlert className="w-8 h-8" />
+              <div className="bg-amber-500/5 border border-amber-500/20 rounded-[32px] md:rounded-[40px] p-6 md:p-12">
+                <div className="flex items-start gap-4 md:gap-6">
+                  <div className="w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-amber-500/20 flex items-center justify-center text-amber-400 flex-shrink-0">
+                    <ShieldAlert className="w-5 h-5 md:w-8 h-8" />
                   </div>
                   <div>
-                    <h4 className="text-xl font-bold text-amber-400 mb-2">Protocol Warning</h4>
-                    <p className="text-slate-400 text-sm leading-relaxed">Admin authorization grants deep access to user data. Only add verified personnel. Whitelisting is immediate and persistent across all devices.</p>
+                    <h4 className="text-lg md:text-xl font-bold text-amber-400 mb-1 md:mb-2">Security Protocol</h4>
+                    <p className="text-slate-400 text-xs md:text-sm leading-relaxed">Admin authorization grants full portal access. Only add verified personnel. Revocation is immediate.</p>
                   </div>
                 </div>
               </div>
             </motion.div>
+
           ) : (
             <motion.div 
               key="system"
