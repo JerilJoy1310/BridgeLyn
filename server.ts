@@ -45,7 +45,7 @@ async function startServer() {
          5. Only return strictly valid JSON. No markdown blocks.`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
+        model: "gemini-1.5-pro-latest",
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         config: {
           tools: [{ googleSearch: {} }],
@@ -77,7 +77,7 @@ async function startServer() {
         Return JSON with score (0-100), corrections (array of issues/suggestions), and summary.`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
+        model: "gemini-1.5-pro-latest",
         contents: [{
           role: "user",
           parts: [
@@ -152,7 +152,7 @@ async function startServer() {
       `;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
+        model: "gemini-1.5-pro-latest",
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         config: {
           responseMimeType: "application/json",

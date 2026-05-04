@@ -307,6 +307,11 @@ export default function AdminPortal() {
     }
   };
 
+  const filteredApps = studentApps.filter(app => {
+    const searchStr = (app.name + (app.email || '') + (app.college || app.organization || '') + (app.role || '')).toLowerCase();
+    return searchStr.includes(searchTerm.toLowerCase());
+  });
+
   return (
     <div className="space-y-12 pb-20">
       <AnimatePresence>
@@ -396,9 +401,23 @@ export default function AdminPortal() {
         {activeView === 'student_apps' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
              <div className="flex items-center justify-between">
-                <h3 className="text-xl md:text-3xl font-bold text-white tracking-tight">Candidate Discovery <span className="text-blue-500">Queue</span></h3>
-                <div className="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-500">
-                  {studentApps.length} Pulse Signals
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+                   <h3 className="text-xl md:text-3xl font-bold text-white tracking-tight">Candidate Discovery <span className="text-blue-500">Queue</span></h3>
+                   <div className="flex items-center gap-3 w-full md:w-auto">
+                     <div className="relative flex-1 md:w-64 group">
+                       <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
+                       <input 
+                         type="text"
+                         placeholder="Search candidates..."
+                         value={searchTerm}
+                         onChange={(e) => setSearchTerm(e.target.value)}
+                         className="w-full pl-11 pr-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500/50 focus:bg-white/10 transition-all font-medium"
+                       />
+                     </div>
+                     <div className="px-4 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-500 whitespace-nowrap">
+                       {filteredApps.length} Pulse Signals
+                     </div>
+                   </div>
                 </div>
              </div>
 
@@ -419,7 +438,7 @@ export default function AdminPortal() {
                      </tr>
                    </thead>
                    <tbody className="divide-y divide-white/5">
-                     {studentApps.map(app => (
+                     {filteredApps.map(app => (
                        <tr key={app.id} className="group hover:bg-white/5 transition-all">
                          <td className="px-10 py-8">
                            <div className="flex items-center gap-4">
@@ -492,7 +511,7 @@ export default function AdminPortal() {
                                 className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:bg-red-900/50 hover:text-white transition-all"
                                 title="Wipe Trace"
                               >
-                                <Trash2 className="w-5 h-15" />
+                                <Trash2 className="w-5 h-5" />
                               </button>
                               <button 
                                 className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:bg-blue-600 hover:text-white transition-all"

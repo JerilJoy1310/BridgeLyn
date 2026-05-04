@@ -22,6 +22,7 @@ import {
   Mail,
   AlertCircle
 } from 'lucide-react';
+import { Notification, NotificationType } from './Notification';
 import AdminPortal from './AdminPortal';
 
 export default function SuperAdminPortal() {
@@ -31,10 +32,11 @@ export default function SuperAdminPortal() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team'>('notifications');
-  const [filterMode, setFilterMode] = useState<'pending' | 'all'>('pending');
+  const [filterMode, setFilterMode] = useState<'pending' | 'all'>('all');
   const [authorizedAdmins, setAuthorizedAdmins] = useState<any[]>([]);
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [isAdminAdding, setIsAdminAdding] = useState(false);
+  const [uiNotification, setUiNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   // Secret password - in production this should be managed via Firebase Auth roles
   // but fulfilling the "username password kind" request for the demo
@@ -74,25 +76,26 @@ export default function SuperAdminPortal() {
   React.useEffect(() => {
     if (!isAuthenticated) return;
 
-    const unsub = onSnapshot(
+    const unsubNotifs = onSnapshot(
       collection(db, 'system_notifications'),
       (snap) => {
         const docs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         // Sort in memory to avoid index requirements
         setNotifications(docs.sort((a: any, b: any) => {
-          const tA = a.createdAt?.seconds || 0;
-          const tB = b.createdAt?.seconds || 0;
+          const tA = (a.createdAt?.seconds || 0);
+          const tB = (b.createdAt?.seconds || 0);
           return tB - tA;
         }));
         setLoading(false);
       },
       (err) => {
         setLoading(false);
-        handleFirestoreError(err, OperationType.LIST, 'system_notifications');
+        console.error("System notifications sync failed:", err);
+        setUiNotification({ message: 'Failed to sync system alerts.', type: 'error' });
       }
     );
 
-    return () => unsub();
+    return () => unsubNotifs();
   }, [isAuthenticated]);
 
   React.useEffect(() => {
@@ -105,7 +108,7 @@ export default function SuperAdminPortal() {
       },
       (err) => {
         console.error("Admin list sync failed:", err);
-        handleFirestoreError(err, OperationType.LIST, 'authorized_admins');
+        setUiNotification({ message: 'Failed to sync authorized admin list.', type: 'error' });
       }
     );
 
@@ -132,8 +135,10 @@ export default function SuperAdminPortal() {
         createdAt: serverTimestamp()
       });
       setNewAdminEmail('');
+      setUiNotification({ message: `Admin ${email} authorized successfully.`, type: 'success' });
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `authorized_admins/${email}`);
+      console.error("Failed to add admin:", err);
+      setUiNotification({ message: 'Authorization failed. Permission denied or network error.', type: 'error' });
     } finally {
       setIsAdminAdding(false);
     }
@@ -219,6 +224,15 @@ export default function SuperAdminPortal() {
 
   return (
     <div className="min-h-screen bg-[#020617] text-white pt-9 pb-20 md:pb-0">
+      <AnimatePresence>
+        {uiNotification && (
+          <Notification 
+            message={uiNotification.message}
+            type={uiNotification.type}
+            onClose={() => setUiNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       {/* Sidebar / Navigation (Desktop) */}
       <div className="hidden md:flex fixed left-0 top-9 bottom-0 w-24 bg-black/40 border-r border-white/5 flex-col items-center py-10 z-50 backdrop-blur-xl">
         <div className="w-12 h-12 bg-blue-500/20 rounded-2xl flex items-center justify-center mb-12">
@@ -347,16 +361,16 @@ export default function SuperAdminPortal() {
                 </h2>
                 <div className="flex items-center gap-2 bg-white/5 p-1 rounded-2xl border border-white/10">
                   <button 
-                    onClick={() => setFilterMode('pending')}
-                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${filterMode === 'pending' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
-                  >
-                    Active
-                  </button>
-                  <button 
                     onClick={() => setFilterMode('all')}
                     className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${filterMode === 'all' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
                   >
-                    All History
+                    Archive
+                  </button>
+                  <button 
+                    onClick={() => setFilterMode('pending')}
+                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${filterMode === 'pending' ? 'bg-amber-600 text-white shadow-lg' : 'text-slate-500 hover:text-white'}`}
+                  >
+                    Active
                   </button>
                 </div>
               </div>
@@ -477,63 +491,67 @@ export default function SuperAdminPortal() {
                     <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Active Administrative Staff</h3>
                     
                     {authorizedAdmins.length === 0 ? (
-                      <div className="text-center py-20 bg-black/20 rounded-[32px] border border-dashed border-white/5">
-                        <UserIcon className="w-10 h-10 text-slate-700 mx-auto mb-4" />
-                        <p className="text-slate-500 text-sm italic font-medium">No administrators whitelisted yet.</p>
+                      <div className="text-center py-24 bg-black/20 rounded-[32px] border border-dashed border-white/5">
+                        <UserIcon className="w-12 h-12 text-slate-800 mx-auto mb-6" />
+                        <p className="text-slate-600 text-sm font-medium">No system administrators detected.</p>
                       </div>
                     ) : (
-                      <div className="overflow-x-auto -mx-5 md:mx-0 rounded-[32px] md:rounded-[40px] border border-white/10 bg-white/5">
-                        <table className="w-full text-left border-collapse min-w-[700px]">
+                      <div className="overflow-x-auto -mx-5 md:mx-0 rounded-[32px] md:rounded-[40px] border border-white/10 bg-[#020617]/50 backdrop-blur-xl">
+                        <table className="w-full text-left border-collapse min-w-[950px]">
                           <thead>
                             <tr className="border-b border-white/10 bg-white/5">
-                              <th className="px-8 py-5 text-[9px] font-black text-slate-500 uppercase tracking-widest min-w-[280px]">Administrator Identity</th>
-                              <th className="px-6 py-5 text-[9px] font-black text-slate-500 uppercase tracking-widest">Authorization Matrix</th>
-                              <th className="px-6 py-5 text-[9px] font-black text-slate-500 uppercase tracking-widest">Origin Source</th>
-                              <th className="px-8 py-5 text-[9px] font-black text-slate-500 uppercase tracking-widest text-right">Access Management</th>
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] min-w-[350px]">Administrator Identity</th>
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Matrix Status</th>
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Assignment Context</th>
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">Access Controls</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/5">
                             {authorizedAdmins.map((admin) => (
-                              <tr key={admin.id} className="group hover:bg-white/5 transition-colors">
-                                <td className="px-8 py-6">
-                                  <div className="flex items-center gap-4">
-                                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 flex-shrink-0">
-                                      <UserIcon className="w-5 h-5" />
+                              <tr key={admin.id} className="group hover:bg-white/5 transition-all">
+                                <td className="px-10 py-10">
+                                  <div className="flex items-center gap-6">
+                                    <div className="w-16 h-16 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 border border-blue-500/10 group-hover:scale-110 transition-transform">
+                                      <Mail className="w-8 h-8" />
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="font-bold text-white text-base truncate mb-1">{admin.email}</p>
-                                      <div className="flex items-center gap-2">
-                                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] border border-emerald-500/20 font-bold uppercase tracking-tighter">Active Protocol</span>
-                                        {admin.id === auth.currentUser?.email?.toLowerCase() && (
-                                          <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 text-[10px] border border-blue-500/20 font-bold uppercase tracking-tighter">Current User</span>
-                                        )}
+                                      <p className="font-bold text-white text-xl tracking-tight mb-1 truncate">{admin.email}</p>
+                                      <div className="flex items-center gap-3">
+                                        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
+                                        <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest ont-mono">Core Protocol Access</p>
                                       </div>
                                     </div>
                                   </div>
                                 </td>
-                                <td className="px-6 py-6">
-                                  <div className="flex items-center gap-2 text-slate-400 font-mono text-xs">
-                                    <Clock className="w-4 h-4 text-slate-500" />
-                                    <span className="text-slate-300">{admin.createdAt?.toDate ? new Date(admin.createdAt.toDate()).toLocaleString() : 'Legacy Record'}</span>
+                                <td className="px-10 py-10">
+                                  <div className="space-y-1.5">
+                                    <div className="text-[8px] font-black text-slate-600 uppercase tracking-[0.2em]">Timestamp</div>
+                                    <div className="flex items-center gap-2 text-slate-300 font-mono text-xs">
+                                      <Clock className="w-3.5 h-3.5" />
+                                      {admin.createdAt?.toDate ? new Date(admin.createdAt.toDate()).toLocaleString() : 'LEGACY SOURCE'}
+                                    </div>
                                   </div>
                                 </td>
-                                <td className="px-6 py-6">
-                                  <div className="flex items-center gap-2">
-                                    <ShieldCheck className="w-3.5 h-3.5 text-slate-600" />
-                                    <span className="text-xs text-slate-500 font-medium whitespace-nowrap italic">
-                                      {admin.addedBy || 'System Core'}
-                                    </span>
+                                <td className="px-10 py-10">
+                                  <div className="space-y-1.5">
+                                    <div className="text-[8px] font-black text-slate-600 uppercase tracking-[0.2em]">Origin Agent</div>
+                                    <div className="flex items-center gap-2">
+                                      <ShieldCheck className="w-3.5 h-3.5 text-blue-500/50" />
+                                      <span className="text-xs text-slate-400 font-medium whitespace-nowrap">{admin.addedBy}</span>
+                                    </div>
                                   </div>
                                 </td>
-                                <td className="px-8 py-6 text-right">
-                                  <button 
-                                    onClick={() => handleRevokeAdmin(admin.id)}
-                                    disabled={admin.id === auth.currentUser?.email?.toLowerCase()}
-                                    className="p-3 rounded-xl bg-red-500/10 text-red-500 md:opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white disabled:opacity-0"
-                                    title="Revoke Protocol Access"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
+                                <td className="px-10 py-10 text-right">
+                                  {admin.id === auth.currentUser?.email?.toLowerCase() ? (
+                                    <span className="px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[9px] font-black uppercase tracking-widest">Self Node</span>
+                                  ) : (
+                                    <button 
+                                      onClick={() => handleRevokeAdmin(admin.id)}
+                                      className="px-6 py-3 rounded-2xl bg-red-500/10 border border-red-500/10 text-red-500 font-black uppercase text-[10px] tracking-widest hover:bg-red-500 hover:text-white transition-all shadow-xl shadow-red-500/5"
+                                    >
+                                      Revoke
+                                    </button>
+                                  )}
                                 </td>
                               </tr>
                             ))}

@@ -145,9 +145,9 @@ export default function App() {
       const unsubUser = onSnapshot(userRef, async (snap) => {
         // Special hardcoded admins + whitelist
         const isSpecialAdmin = 
-          user.email === ADMIN_EMAIL || 
-          user.email === 'jeriljoyjoseph2000@gmail.com' || 
-          user.email === 'adminbridgelyn@gmail.com' ||
+          (user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) || 
+          (user.email?.toLowerCase() === 'jeriljoyjoseph2000@gmail.com') || 
+          (user.email?.toLowerCase() === 'adminbridgelyn@gmail.com') ||
           isAdminWhitelisted;
         
         const pendingRole = localStorage.getItem('pending_role');
@@ -180,10 +180,12 @@ export default function App() {
             }).catch(e => console.error("Error updating online status:", e));
           }
           // If special admin is somehow not admin or not authorized, fix it
-          if (isSpecialAdmin && (data.role !== 'admin' || !data.isAuthorized)) {
-            await updateDoc(userRef, { role: 'admin', isAuthorized: true });
-            setUserRole('admin');
-          } else if (!isSpecialAdmin && data.role === 'admin') {
+          const isCurrentAdmin = data.role === 'admin' || data.role === 'super_admin' || data.role === 'editor';
+          if (isSpecialAdmin && (!isCurrentAdmin || !data.isAuthorized)) {
+            const finalRole = data.role === 'super_admin' ? 'super_admin' : 'admin';
+            await updateDoc(userRef, { role: finalRole, isAuthorized: true });
+            setUserRole(finalRole);
+          } else if (!isSpecialAdmin && isCurrentAdmin) {
             // Revoked Admin Access: Demote to student
             await updateDoc(userRef, { role: 'student', isAuthorized: true });
             setUserRole('student');

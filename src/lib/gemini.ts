@@ -18,7 +18,7 @@ const getAI = () => {
 // 1. Gemini Chatbot with Thinking Mode and Tools
 export const getChatResponse = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3-flash-preview";
+  const model = "gemini-1.5-pro-latest";
   const config: any = {
     systemInstruction,
   };
@@ -39,7 +39,7 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
 // 1b. Streaming Chat Response
 export const getChatResponseStream = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3-flash-preview";
+  const model = "gemini-1.5-pro-latest";
   const config: any = {
     systemInstruction,
   };
@@ -60,7 +60,7 @@ export const analyzeMedia = async (file: File, prompt: string, mimeType: string)
   const ai = getAI();
   const base64Data = await fileToBase64(file);
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-1.5-pro-latest",
     contents: {
       parts: [
         { inlineData: { data: base64Data, mimeType } },
@@ -207,7 +207,7 @@ export const getGroundedResponse = async (prompt: string, useMaps: boolean = fal
   const ai = getAI();
   const tools: any[] = useMaps ? [{ googleMaps: {} }] : [{ googleSearch: {} }];
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-1.5-pro-latest",
     contents: prompt,
     config: { tools },
   });
@@ -268,11 +268,11 @@ export const scoreApplication = async (applicationData: any) => {
   };
 
   try {
-    return await runScore("gemini-3.1-pro-preview");
+    return await runScore("gemini-1.5-pro-latest");
   } catch (e) {
     console.warn("Pro model failed for scoring, falling back to Flash:", e);
     try {
-      return await runScore("gemini-3-flash-preview");
+      return await runScore("gemini-1.5-flash-latest");
     } catch (fallbackError) {
       console.error("Both models failed for scoring:", fallbackError);
       return { score: 50, reasoning: "Evaluation failed." };
@@ -310,7 +310,7 @@ export const getProjectFeedback = async (project: { title: string; description: 
   `;
  
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-1.5-pro-latest",
     contents: prompt,
   });
 
@@ -344,9 +344,9 @@ export const getMentorSkillMatch = async (studentProfile: any, studentShowcase: 
     - "experienceOverlap": ["string"]
     - "pairingSummary": "string"
   `;
-
+ 
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-1.5-pro-latest",
     contents: prompt,
     config: {
       responseMimeType: "application/json",
@@ -519,11 +519,11 @@ export const checkResume = async (file: File, jobTitle: string, companyName: str
   };
 
   try {
-    return await analyze("gemini-3.1-pro-preview");
+    return await analyze("gemini-1.5-pro-latest");
   } catch (e: any) {
     console.warn("Pro model failed for resume check, falling back to Flash:", e);
     try {
-      return await analyze("gemini-3-flash-preview");
+      return await analyze("gemini-1.5-flash-latest");
     } catch (fallbackError: any) {
       console.error("Both Pro and Flash models failed for resume check:", fallbackError);
       throw fallbackError;
