@@ -483,46 +483,56 @@ export default function SuperAdminPortal() {
                       </div>
                     ) : (
                       <div className="overflow-x-auto -mx-5 md:mx-0 rounded-[32px] md:rounded-[40px] border border-white/10 bg-white/5">
-                        <table className="w-full text-left border-collapse min-w-[600px]">
+                        <table className="w-full text-left border-collapse min-w-[700px]">
                           <thead>
                             <tr className="border-b border-white/10 bg-white/5">
-                              <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-widest">Administrator</th>
-                              <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-widest">Authorized At</th>
-                              <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-widest">Added By</th>
-                              <th className="px-6 py-4 text-[9px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                              <th className="px-8 py-5 text-[9px] font-black text-slate-500 uppercase tracking-widest min-w-[280px]">Administrator Identity</th>
+                              <th className="px-6 py-5 text-[9px] font-black text-slate-500 uppercase tracking-widest">Authorization Matrix</th>
+                              <th className="px-6 py-5 text-[9px] font-black text-slate-500 uppercase tracking-widest">Origin Source</th>
+                              <th className="px-8 py-5 text-[9px] font-black text-slate-500 uppercase tracking-widest text-right">Access Management</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/5">
                             {authorizedAdmins.map((admin) => (
                               <tr key={admin.id} className="group hover:bg-white/5 transition-colors">
-                                <td className="px-6 py-5">
-                                  <div className="flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400 flex-shrink-0">
-                                      <UserIcon className="w-4 h-4" />
+                                <td className="px-8 py-6">
+                                  <div className="flex items-center gap-4">
+                                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 flex-shrink-0">
+                                      <UserIcon className="w-5 h-5" />
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="font-bold text-white text-sm truncate">{admin.email}</p>
-                                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 text-[9px] border border-emerald-500/20 font-bold">Active</span>
+                                      <p className="font-bold text-white text-base truncate mb-1">{admin.email}</p>
+                                      <div className="flex items-center gap-2">
+                                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] border border-emerald-500/20 font-bold uppercase tracking-tighter">Active Protocol</span>
+                                        {admin.id === auth.currentUser?.email?.toLowerCase() && (
+                                          <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 text-[10px] border border-blue-500/20 font-bold uppercase tracking-tighter">Current User</span>
+                                        )}
+                                      </div>
                                     </div>
                                   </div>
                                 </td>
-                                <td className="px-6 py-5">
-                                  <div className="flex items-center gap-2 text-slate-400 font-mono text-[10px] whitespace-nowrap">
-                                    <Clock className="w-3 h-3" />
-                                    {admin.createdAt?.toDate ? new Date(admin.createdAt.toDate()).toLocaleDateString() : 'N/A'}
+                                <td className="px-6 py-6">
+                                  <div className="flex items-center gap-2 text-slate-400 font-mono text-xs">
+                                    <Clock className="w-4 h-4 text-slate-500" />
+                                    <span className="text-slate-300">{admin.createdAt?.toDate ? new Date(admin.createdAt.toDate()).toLocaleString() : 'Legacy Record'}</span>
                                   </div>
                                 </td>
-                                <td className="px-6 py-5">
-                                  <div className="text-[10px] text-slate-500 font-medium whitespace-nowrap max-w-[120px] truncate">
-                                    {admin.addedBy || 'System'}
+                                <td className="px-6 py-6">
+                                  <div className="flex items-center gap-2">
+                                    <ShieldCheck className="w-3.5 h-3.5 text-slate-600" />
+                                    <span className="text-xs text-slate-500 font-medium whitespace-nowrap italic">
+                                      {admin.addedBy || 'System Core'}
+                                    </span>
                                   </div>
                                 </td>
-                                <td className="px-6 py-5 text-right">
+                                <td className="px-8 py-6 text-right">
                                   <button 
                                     onClick={() => handleRevokeAdmin(admin.id)}
-                                    className="p-2 rounded-lg bg-red-500/10 text-red-500 md:opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white"
+                                    disabled={admin.id === auth.currentUser?.email?.toLowerCase()}
+                                    className="p-3 rounded-xl bg-red-500/10 text-red-500 md:opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white disabled:opacity-0"
+                                    title="Revoke Protocol Access"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <Trash2 className="w-4 h-4" />
                                   </button>
                                 </td>
                               </tr>

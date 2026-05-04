@@ -105,7 +105,8 @@ export default function App() {
     if (user?.email) {
       setIsWhitelistLoading(true);
       const unsub = onSnapshot(doc(db, 'authorized_admins', user.email.toLowerCase()), (snap) => {
-        setIsAdminWhitelisted(snap.exists());
+        const whitelisted = snap.exists();
+        setIsAdminWhitelisted(whitelisted);
         setIsWhitelistLoading(false);
       }, (err) => {
         console.error("Whitelist check failed:", err);
@@ -118,27 +119,40 @@ export default function App() {
     }
   }, [user]);
 
+  // Reactive Access Enforcement
+  useEffect(() => {
+    if (!user || isWhitelistLoading) return;
+
+    const isSpecialAdmin = 
+      user.email === ADMIN_EMAIL || 
+      user.email === 'jeriljoyjoseph2000@gmail.com' || 
+      user.email === 'adminbridgelyn@gmail.com' ||
+      isAdminWhitelisted;
+      
+    const pendingRole = localStorage.getItem('pending_role');
+
+    if (pendingRole === 'admin' && !isSpecialAdmin) {
+      setAuthBlockingError("ACCESS DENIED: Your email is not authorized for administrative access. Please contact the Super Admin to be whitelisted.");
+      localStorage.removeItem('pending_role');
+      auth.signOut();
+    }
+  }, [user, isAdminWhitelisted, isWhitelistLoading]);
+
   useEffect(() => {
     if (user) {
       // 1. Sync User Document
       const userRef = doc(db, 'users', user.uid);
       const unsubUser = onSnapshot(userRef, async (snap) => {
-        // Wait for whitelist check if user is attempting admin role
-        if (isWhitelistLoading && localStorage.getItem('pending_role') === 'admin') return;
-
         // Special hardcoded admins + whitelist
-        const isSpecialAdmin = user.email === ADMIN_EMAIL || user.email === 'jeriljoyjoseph2000@gmail.com' || isAdminWhitelisted;
+        const isSpecialAdmin = 
+          user.email === ADMIN_EMAIL || 
+          user.email === 'jeriljoyjoseph2000@gmail.com' || 
+          user.email === 'adminbridgelyn@gmail.com' ||
+          isAdminWhitelisted;
+        
         const pendingRole = localStorage.getItem('pending_role');
 
-        // STRICT ADMIN ENFORCEMENT
-        // If they chose admin but aren't whitelisted, block them immediately
-        if (pendingRole === 'admin' && !isSpecialAdmin) {
-          setAuthBlockingError("ACCESS DENIED: Your email is not authorized for administrative access. Please contact the Super Admin to be whitelisted.");
-          localStorage.removeItem('pending_role');
-          await auth.signOut();
-          return;
-        }
-        
+        // Role determination logic moved to be safer
         if (!snap.exists()) {
           const role = isSpecialAdmin ? 'admin' : (pendingRole || 'student');
           localStorage.removeItem('pending_role');
