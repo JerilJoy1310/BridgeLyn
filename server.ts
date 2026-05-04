@@ -119,6 +119,62 @@ async function startServer() {
     }
   });
 
+  // API Route: Analyze Candidate
+  app.post("/api/analyze-candidate", async (req, res) => {
+    const { candidateData } = req.body;
+    
+    if (!ai) {
+      return res.status(500).json({ error: "Gemini API Key missing on server" });
+    }
+
+    try {
+      const prompt = `
+        Conduct a professional evaluation of the following candidate application for Bridgelyn.
+        Bridgelyn is a premier talent platform connecting top students and mentors.
+        
+        Candidate Data:
+        - Name: ${candidateData.name}
+        - Institution: ${candidateData.college || 'Not provided'}
+        - Role Interested: ${candidateData.role || 'Not provided'}
+        - Organization: ${candidateData.organization || 'Not provided'}
+        - Message/Bio: ${candidateData.message || candidateData.reason || 'Not provided'}
+        - Skills: ${Array.isArray(candidateData.skills) ? candidateData.skills.join(', ') : (candidateData.skills || 'Not provided')}
+        
+        Task:
+        1. Score the candidate from 0 to 100 based on their apparent potential, clarity of intent, and background relevance.
+        2. Provide a concise, professional reasoning (max 20 words) for the score.
+        
+        Output Format (JSON):
+        {
+          "score": number,
+          "reasoning": "string"
+        }
+      `;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              score: { type: Type.NUMBER },
+              reasoning: { type: Type.STRING }
+            },
+            required: ["score", "reasoning"]
+          }
+        } as any,
+      });
+
+      const text = response.text || "{}";
+      res.json(JSON.parse(text.replace(/```json\n?|```/g, "").trim()));
+    } catch (err) {
+      console.error("AI Candidate Analysis Error:", err);
+      res.status(500).json({ error: String(err) });
+    }
+  });
+
   // Generic API: Send Email (Proxied to keep API key safe and avoid CORS)
   app.post("/api/send-email", async (req, res) => {
     const { to, subject, html, from } = req.body;

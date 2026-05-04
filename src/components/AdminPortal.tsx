@@ -29,11 +29,14 @@ import {
   GraduationCap,
   User as UserIcon,
   Bell,
-  MessageSquare
+  MessageSquare,
+  BrainCircuit,
+  Sparkles
 } from 'lucide-react';
 import { Palette } from 'lucide-react';
 import FigmaConfig from './FigmaConfig';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { analyzeCandidate } from '../services/aiService';
 import { 
   collection, 
   query, 
@@ -82,6 +85,7 @@ export default function AdminPortal() {
   const [dataRequests, setDataRequests] = useState<any[]>([]);
   const [studentApps, setStudentApps] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
@@ -285,6 +289,24 @@ export default function AdminPortal() {
     }
   };
 
+  const handleAIAnalysis = async (app: any) => {
+    setAnalyzingId(app.id);
+    try {
+      const result = await analyzeCandidate(app);
+      await updateDoc(doc(db, 'applications', app.id), {
+        aiScore: result.score,
+        aiReasoning: result.reasoning,
+        aiAnalyzedAt: serverTimestamp()
+      });
+      setNotification({ message: 'AI Sequence Complete: Score generated', type: 'success' });
+    } catch (err) {
+      console.error("Analysis trigger failed:", err);
+      setNotification({ message: 'AI Pulse Error: Neural network unreachable', type: 'error' });
+    } finally {
+      setAnalyzingId(null);
+    }
+  };
+
   return (
     <div className="space-y-12 pb-20">
       <AnimatePresence>
@@ -372,58 +394,118 @@ export default function AdminPortal() {
         )}
 
         {activeView === 'student_apps' && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-             <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Matrix Discovery Queue</h3>
-             {studentApps.length === 0 ? <p className="text-slate-500 text-center py-20">Zero signals in pipeline.</p> : (
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                 {studentApps.map(app => (
-                    <div key={app.id} className="p-6 md:p-8 rounded-3xl md:rounded-[40px] bg-slate-900 border border-white/10 space-y-6 group hover:border-blue-500/30 transition-all relative overflow-hidden">
-                       <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 blur-3xl -z-10" />
-                       
-                       {/* AI Data Layer */}
-                       <div className="absolute top-4 right-4 md:top-6 md:right-6">
-                          <div className={`p-2 md:p-3 rounded-xl md:rounded-2xl border border-white/10 bg-black/40 backdrop-blur-md text-center ${
-                            (app.aiScore || 0) >= 85 ? 'text-emerald-400' : 
-                            (app.aiScore || 0) >= 70 ? 'text-blue-400' : 'text-amber-400'
-                          }`}>
-                            <p className="text-[6px] md:text-[7px] font-black uppercase tracking-[0.2em] mb-0.5 md:mb-1 opacity-60">AI Sync</p>
-                            <p className="text-sm md:text-lg font-black">{app.aiScore || '??'}%</p>
-                          </div>
-                       </div>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
+             <div className="flex items-center justify-between">
+                <h3 className="text-xl md:text-3xl font-bold text-white tracking-tight">Candidate Discovery <span className="text-blue-500">Queue</span></h3>
+                <div className="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                  {studentApps.length} Pulse Signals
+                </div>
+             </div>
 
-                       <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3 md:gap-4">
-                            <div className="w-12 h-12 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 border border-blue-500/20">
-                              {app.type === 'Student' ? <GraduationCap className="w-6 h-6 md:w-7 md:h-7" /> : <Briefcase className="w-6 h-6 md:w-7 md:h-7" />}
+             {studentApps.length === 0 ? (
+               <div className="text-center py-32 bg-white/5 rounded-[40px] border border-dashed border-white/10">
+                 <p className="text-slate-500 font-medium">No candidate signals detected in the pipeline.</p>
+               </div>
+             ) : (
+               <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-[#020617]/40 backdrop-blur-3xl shadow-2xl">
+                 <table className="w-full text-left border-collapse min-w-[900px]">
+                   <thead>
+                     <tr className="border-b border-white/10 bg-white/5">
+                       <th className="px-10 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Student Profile</th>
+                       <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Status</th>
+                       <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">AI Score</th>
+                       <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">AI Feedback</th>
+                       <th className="px-10 py-6 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">Actions</th>
+                     </tr>
+                   </thead>
+                   <tbody className="divide-y divide-white/5">
+                     {studentApps.map(app => (
+                       <tr key={app.id} className="group hover:bg-white/5 transition-all">
+                         <td className="px-10 py-8">
+                           <div className="flex items-center gap-4">
+                             <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:bg-blue-600/20 transition-all border border-blue-500/20">
+                               {app.type === 'Student' ? <GraduationCap className="w-6 h-6" /> : <Briefcase className="w-6 h-6" />}
+                             </div>
+                             <div>
+                               <p className="font-bold text-white text-lg leading-tight mb-1">{app.name}</p>
+                               <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest leading-none">
+                                 {app.college || app.organization || 'Independent'} • {app.role || 'General'}
+                               </p>
+                             </div>
+                           </div>
+                         </td>
+                         <td className="px-8 py-8">
+                           <span className={`px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${
+                             app.status === 'pending' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                             app.status === 'reviewed' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
+                             'bg-slate-500/10 text-slate-500 border-slate-500/20'
+                           }`}>
+                             {app.status || 'PENDING'}
+                           </span>
+                         </td>
+                         <td className="px-8 py-8">
+                            <div className="flex items-center gap-3">
+                              {analyzingId === app.id ? (
+                                <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20">
+                                  <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
+                                </div>
+                              ) : (
+                                <button 
+                                  onClick={() => handleAIAnalysis(app)}
+                                  className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-sm border transition-all ${
+                                    app.aiScore >= 80 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 shadow-lg shadow-emerald-500/5' :
+                                    app.aiScore >= 60 ? 'bg-blue-500/10 border-blue-500/30 text-blue-400' :
+                                    app.aiScore ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' :
+                                    'bg-white/5 border-white/10 text-slate-500 hover:border-indigo-500/50 hover:bg-indigo-500/10 hover:text-indigo-400'
+                                  }`}
+                                >
+                                  {app.aiScore ? `${app.aiScore}%` : <Sparkles className="w-5 h-5" />}
+                                </button>
+                              )}
                             </div>
-                            <div>
-                              <div className="text-[7px] md:text-[8px] font-black text-blue-500 uppercase tracking-widest">{app.type} Application</div>
-                              <h4 className="text-lg md:text-xl font-bold text-white mt-0.5">{app.name}</h4>
-                              <p className="text-[9px] md:text-[10px] text-slate-500 font-mono italic break-all">{app.email}</p>
-                            </div>
-                          </div>
-                       </div>
-                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div className="space-y-1">
-                             <p className="text-[7px] md:text-[8px] font-bold text-slate-500 uppercase tracking-wider">Institution / Organism</p>
-                             <p className="text-xs text-slate-300 font-medium">{app.college || app.organization || 'N/A'}</p>
-                          </div>
-                          <div className="space-y-1">
-                             <p className="text-[7px] md:text-[8px] font-bold text-slate-500 uppercase tracking-wider">Target Role</p>
-                             <p className="text-xs text-slate-300 font-medium">{app.role || 'N/A'}</p>
-                          </div>
-                       </div>
-                       {app.aiReasoning && (
-                         <div className="p-3 md:p-4 rounded-xl md:rounded-2xl bg-indigo-500/5 border border-indigo-500/10 text-[9px] md:text-[10px] text-slate-400 italic">
-                            AI Reasoning: {app.aiReasoning}
-                         </div>
-                       )}
-                       <div className="flex flex-col sm:flex-row gap-3">
-                          <button onClick={async () => { if(window.confirm('Archive?')) await deleteDoc(doc(db, 'applications', app.id)) }} className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-slate-500 font-bold uppercase text-[9px] hover:bg-red-500/10 transition-all">Archive</button>
-                          <button onClick={async () => { await updateDoc(doc(db, 'applications', app.id), { status: 'reviewed', updatedAt: serverTimestamp() }); setNotification({ message: 'Reviewed', type: 'success' }) }} className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl bg-blue-600 text-white font-black uppercase text-[9px] shadow-xl hover:bg-blue-500 transition-all">Mark Reviewed</button>
-                       </div>
-                    </div>
-                 ))}
+                         </td>
+                         <td className="px-8 py-8">
+                           <div className="max-w-[280px]">
+                              <p className="text-xs text-slate-400 font-medium italic line-clamp-2 group-hover:line-clamp-none transition-all">
+                                {app.aiReasoning || 'No feedback available'}
+                              </p>
+                           </div>
+                         </td>
+                         <td className="px-10 py-8 text-right">
+                           <div className="flex items-center justify-end gap-3 opacity-0 group-hover:opacity-100 transition-all transform translate-x-2 group-hover:translate-x-0">
+                              <button 
+                                onClick={async () => { await updateDoc(doc(db, 'applications', app.id), { status: 'reviewed', updatedAt: serverTimestamp() }); setNotification({ message: 'Candidate Verified', type: 'success' }) }}
+                                className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500 hover:text-white transition-all shadow-lg shadow-emerald-500/10"
+                                title="Approve Verification"
+                              >
+                                <CheckCircle2 className="w-5 h-5" />
+                              </button>
+                              <button 
+                                onClick={async () => { if(window.confirm('Mark as Rejected?')) await updateDoc(doc(db, 'applications', app.id), { status: 'rejected', updatedAt: serverTimestamp() }) }}
+                                className="p-3 rounded-2xl bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white transition-all shadow-lg shadow-red-500/10"
+                                title="Block Signal"
+                              >
+                                <XCircle className="w-5 h-5" />
+                              </button>
+                              <button 
+                                onClick={async () => { if(window.confirm('Permanently Erase Record?')) await deleteDoc(doc(db, 'applications', app.id)) }}
+                                className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:bg-red-900/50 hover:text-white transition-all"
+                                title="Wipe Trace"
+                              >
+                                <Trash2 className="w-5 h-15" />
+                              </button>
+                              <button 
+                                className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:bg-blue-600 hover:text-white transition-all"
+                                title="Open Intelligence dossier"
+                              >
+                                <ExternalLink className="w-5 h-5" />
+                              </button>
+                           </div>
+                         </td>
+                       </tr>
+                     ))}
+                   </tbody>
+                 </table>
                </div>
              )}
           </motion.div>
