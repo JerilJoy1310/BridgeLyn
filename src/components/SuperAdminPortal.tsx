@@ -98,9 +98,16 @@ export default function SuperAdminPortal() {
   React.useEffect(() => {
     if (!isAuthenticated) return;
 
-    const unsub = onSnapshot(collection(db, 'authorized_admins'), (snap) => {
-      setAuthorizedAdmins(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
+    const unsub = onSnapshot(
+      collection(db, 'authorized_admins'), 
+      (snap) => {
+        setAuthorizedAdmins(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      },
+      (err) => {
+        console.error("Admin list sync failed:", err);
+        handleFirestoreError(err, OperationType.LIST, 'authorized_admins');
+      }
+    );
 
     return () => unsub();
   }, [isAuthenticated]);
@@ -461,35 +468,61 @@ export default function SuperAdminPortal() {
                     </button>
                   </form>
 
-                  <div className="space-y-4">
-                    <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest px-2 mb-4">Active Administrative Staff</h3>
+                  <div className="space-y-6">
+                    <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Active Administrative Staff</h3>
+                    
                     {authorizedAdmins.length === 0 ? (
-                      <div className="text-center py-12 bg-black/20 rounded-3xl border border-dashed border-white/5">
-                        <p className="text-slate-500 italic">No administrators whitelisted yet.</p>
+                      <div className="text-center py-20 bg-black/20 rounded-[40px] border border-dashed border-white/5">
+                        <UserIcon className="w-12 h-12 text-slate-700 mx-auto mb-4" />
+                        <p className="text-slate-500 italic font-medium">No administrators whitelisted in the secure vault.</p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 gap-3">
-                        {authorizedAdmins.map((admin) => (
-                          <div key={admin.id} className="flex items-center justify-between p-6 rounded-3xl bg-white/5 border border-white/10 group hover:border-white/20 transition-all">
-                            <div className="flex items-center gap-4">
-                              <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400">
-                                <UserIcon className="w-6 h-6" />
-                              </div>
-                              <div>
-                                <p className="font-bold text-white">{admin.email}</p>
-                                <p className="text-[10px] text-slate-600 font-mono">
-                                  {admin.createdAt?.toDate ? `Authorized on ${new Date(admin.createdAt.toDate()).toLocaleString()}` : 'Active Status'}
-                                </p>
-                              </div>
-                            </div>
-                            <button 
-                              onClick={() => handleRevokeAdmin(admin.id)}
-                              className="p-3 rounded-xl bg-red-500/10 text-red-400 sm:opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ))}
+                      <div className="overflow-hidden rounded-[40px] border border-white/10 bg-white/5">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="border-b border-white/10 bg-white/5">
+                              <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Administrator</th>
+                              <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Authorized At</th>
+                              <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Added By</th>
+                              <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/5">
+                            {authorizedAdmins.map((admin) => (
+                              <tr key={admin.id} className="group hover:bg-white/5 transition-colors">
+                                <td className="px-8 py-6">
+                                  <div className="flex items-center gap-4">
+                                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
+                                      <UserIcon className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                      <p className="font-bold text-white mb-0.5">{admin.email}</p>
+                                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-xs border border-emerald-500/20">Active</span>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-8 py-6">
+                                  <div className="flex items-center gap-2 text-slate-400 font-mono text-xs">
+                                    <Clock className="w-3.5 h-3.5" />
+                                    {admin.createdAt?.toDate ? new Date(admin.createdAt.toDate()).toLocaleString() : 'N/A'}
+                                  </div>
+                                </td>
+                                <td className="px-8 py-6 text-sm text-slate-400 font-medium italic">
+                                  {admin.addedBy || 'System'}
+                                </td>
+                                <td className="px-8 py-6 text-right">
+                                  <button 
+                                    onClick={() => handleRevokeAdmin(admin.id)}
+                                    className="p-3 rounded-xl bg-red-500/10 text-red-400 sm:opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white"
+                                    title="Revoke Access"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                     )}
                   </div>
