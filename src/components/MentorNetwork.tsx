@@ -4,21 +4,35 @@ import { MENTOR_CATEGORIES, PERSONAS } from '../constants';
 import * as LucideIcons from 'lucide-react';
 import { Phone, Video, Users, MapPin } from 'lucide-react';
 
-const MentorNetwork: React.FC = () => {
+interface MentorNetworkProps {
+  onViewMentors?: () => void;
+}
+
+const MentorNetwork: React.FC<MentorNetworkProps> = ({ onViewMentors }) => {
   return (
-    <section id="mentors" className="py-24 bg-black">
+    <section id="mentors" className="py-24 bg-black relative overflow-hidden">
+      {/* Background Glow */}
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-600/5 rounded-full blur-[120px] -z-10" />
+      
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
-            The Mentor Network
+          <motion.div
+            initial={{ opacity: 0, scale: 0.5 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            className="w-12 h-12 rounded-2xl bg-blue-600/10 flex items-center justify-center mx-auto mb-6 text-blue-400 border border-blue-500/20"
+          >
+            <LucideIcons.UserCheck className="w-6 h-6" />
+          </motion.div>
+          <h2 className="text-4xl md:text-6xl font-black text-white mb-6 font-display tracking-tight">
+            The Mentor <span className="text-gradient-blue italic">Network</span>
           </h2>
-          <p className="text-zinc-400 max-w-2xl mx-auto">
-            Connect with industry experts across diverse sectors through our structured 3-stage connection model.
+          <p className="text-zinc-400 max-w-2xl mx-auto text-lg font-medium leading-relaxed">
+            Connect with industry experts across diverse sectors through our structured 3-stage connection model and gain exclusive insights.
           </p>
         </div>
 
         {/* Connection Stages */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-24">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-20">
           {[
             { id: 'inperson', title: 'In-Person Meet', icon: MapPin, desc: 'Meet mentors in your city for face-to-face guidance.' },
             { id: 'virtual', title: 'Virtual Meeting', icon: Video, desc: 'Connect globally via high-quality video sessions.' },
@@ -116,6 +130,26 @@ const MentorNetwork: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* View All Mentors CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          className="mt-20 text-center"
+        >
+          <button
+            onClick={onViewMentors}
+            className="group relative inline-flex items-center gap-3 px-10 py-5 rounded-[24px] bg-white text-slate-900 font-bold text-lg hover:bg-slate-100 transition-all shadow-2xl shadow-white/5 active:scale-95"
+          >
+            Explore Public Mentor Directory
+            <LucideIcons.ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          </button>
+          <div className="mt-6 flex items-center justify-center gap-6 text-zinc-600 text-[10px] font-black uppercase tracking-[0.2em]">
+            <span className="flex items-center gap-2 italic"><LucideIcons.ShieldCheck className="w-4 h-4 text-emerald-500" /> Verified Faculty</span>
+            <span className="w-1 h-1 rounded-full bg-zinc-800" />
+            <span className="flex items-center gap-2 italic"><LucideIcons.Star className="w-4 h-4 text-blue-500" /> Premium Access</span>
+          </div>
+        </motion.div>
       </div>
     </section>
   );

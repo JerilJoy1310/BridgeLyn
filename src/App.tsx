@@ -67,6 +67,7 @@ import SecurityLayer from './components/SecurityLayer';
 import { AboutCreator } from './components/AboutCreator';
 import SuperAdminPortal from './components/SuperAdminPortal';
 import ContactModal from './components/ContactModal';
+import OurMentors from './components/OurMentors';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { ADMIN_EMAIL } from './services/emailService';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -77,7 +78,7 @@ export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeMegaMenu, setActiveMegaMenu] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker' | 'admin_portal'>('landing');
+  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker' | 'admin_portal' | 'mentors'>('landing');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [user, loading, error] = useAuthState(auth);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -422,6 +423,30 @@ export default function App() {
               onShowProfile={() => setView('dashboard')} 
             />
           </motion.div>
+        ) : view === 'mentors' ? (
+          <motion.div
+            key="mentors"
+            initial={{ opacity: 0, x: 100 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -100, scale: 0.95 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="min-h-screen bg-[#020617]"
+          >
+            <nav className={`fixed top-9 w-full z-50 bg-[#020617]/80 backdrop-blur-xl border-b border-white/5 py-3`}>
+              <div className="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center">
+                <button onClick={() => setView('landing')} className="flex items-center gap-2 text-xl font-bold tracking-tight text-white font-display">
+                  <Globe className="w-6 h-6 text-blue-500" /> Bridgelyn
+                </button>
+                <button 
+                  onClick={() => setView('landing')}
+                  className="px-5 py-1.5 rounded-full bg-white/5 border border-white/10 text-white text-xs font-bold hover:bg-white/10 transition-all"
+                >
+                  Back to Home
+                </button>
+              </div>
+            </nav>
+            <OurMentors onShowAuth={() => setView('auth')} />
+          </motion.div>
         ) : view === 'apply' ? (
           <motion.div
             key="apply"
@@ -541,7 +566,8 @@ export default function App() {
                                   'Eligibility': 'eligibility',
                                   'Jobs': 'jobs',
                                   'Resume Checker': 'resume-checker',
-                                  'Apply': 'apply'
+                                  'Apply': 'apply',
+                                  'Mentors': 'mentors'
                                 };
                                 
                                 if (viewMap[item.label]) {
@@ -630,7 +656,8 @@ export default function App() {
                                 'Eligibility': 'eligibility',
                                 'Jobs': 'jobs',
                                 'Resume Checker': 'resume-checker',
-                                'Apply': 'apply'
+                                'Apply': 'apply',
+                                'Mentors': 'mentors'
                               };
 
                               if (viewMap[item.label]) {
@@ -805,7 +832,7 @@ export default function App() {
         onShowAuth={() => setView('auth')} 
         onShowProfile={() => setView('dashboard')} 
       />
-      <MentorNetwork />
+      <MentorNetwork onViewMentors={() => setView('mentors')} />
       <CommunityLinks />
 
       {/* The Problem Section */}
@@ -1036,6 +1063,7 @@ export default function App() {
                 <a href="#problem" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold">Problem</a>
                 <a href="#solution" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold">Solution</a>
                 <button onClick={() => setView('apply')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Apply</button>
+                <button onClick={() => setView('mentors')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Our Mentors</button>
                 <button onClick={() => setView('eligibility')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Eligibility</button>
                 <a href="#support" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Support</a>
               </div>
