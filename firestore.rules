@@ -402,7 +402,7 @@ service cloud.firestore {
         return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
                data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
                data.description is string && data.description.size() > 0 && data.description.size() < 2000 &&
-               data.image is string && (data.image.matches("^https://.*") || data.image.matches("^http://.*")) &&
+               data.image is string && (data.image.matches("^https://.*") || data.image.matches("^http://.*") || data.image.matches("^data:image/.*")) &&
                (data.linkedin is string || !('linkedin' in data)) &&
                (data.company is string || !('company' in data));
       }

@@ -26,7 +26,11 @@ import {
   Briefcase,
   GraduationCap,
   ExternalLink,
-  Search
+  Search,
+  Camera,
+  Image as ImageIcon,
+  Upload,
+  X
 } from 'lucide-react';
 import { Notification, NotificationType } from './Notification';
 import { sendEmail } from '../services/emailService';
@@ -71,6 +75,37 @@ export default function SuperAdminPortal() {
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [isAdminAdding, setIsAdminAdding] = useState(false);
   const [uiNotification, setUiNotification] = useState<{ message: string; type: NotificationType } | null>(null);
+
+  const fileToBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = (error) => reject(error);
+    });
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>, type: 'mentor' | 'achievement') => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 500 * 1024) {
+      setUiNotification({ message: 'Image too large. Please use a file under 500KB.', type: 'error' });
+      return;
+    }
+
+    try {
+      const base64 = await fileToBase64(file);
+      if (type === 'mentor') {
+        setMentorFormData({ ...mentorFormData, image: base64 });
+      } else {
+        setAchievementFormData({ ...achievementFormData, image: base64 });
+      }
+    } catch (err) {
+      console.error("File conversion failed:", err);
+      setUiNotification({ message: 'Failed to process image.', type: 'error' });
+    }
+  };
 
   // Secret password - in production this should be managed via Firebase Auth roles
   // but fulfilling the "username password kind" request for the demo
@@ -1109,15 +1144,48 @@ export default function SuperAdminPortal() {
                           </div>
                         </div>
 
-                        <div className="space-y-2">
-                          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Image URL</label>
-                          <input 
-                            required
-                            value={mentorFormData.image}
-                            onChange={(e) => setMentorFormData({...mentorFormData, image: e.target.value})}
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
-                            placeholder="https://images.unsplash.com/..."
-                          />
+                        <div className="space-y-4">
+                          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 block">Mentor Identity Photo</label>
+                          <div className="flex items-center gap-8">
+                            <div className="w-32 h-32 rounded-[32px] overflow-hidden bg-black border-2 border-white/10 flex items-center justify-center relative group">
+                              {mentorFormData.image ? (
+                                <>
+                                  <img src={mentorFormData.image} alt="Preview" className="w-full h-full object-cover" />
+                                  <button 
+                                    type="button"
+                                    onClick={() => setMentorFormData({ ...mentorFormData, image: '' })}
+                                    className="absolute inset-0 bg-red-500/80 items-center justify-center hidden group-hover:flex"
+                                  >
+                                    <X className="w-8 h-8 text-white" />
+                                  </button>
+                                </>
+                              ) : (
+                                <Camera className="w-8 h-8 text-slate-700" />
+                              )}
+                            </div>
+                            <div className="flex-1">
+                              <label className="cursor-pointer">
+                                <input 
+                                  type="file" 
+                                  accept="image/*"
+                                  className="hidden" 
+                                  onChange={(e) => handleFileChange(e, 'mentor')}
+                                />
+                                <div className="flex items-center gap-3 px-6 py-4 rounded-2xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all">
+                                  <Upload className="w-4 h-4 text-blue-400" />
+                                  <div className="text-left">
+                                    <p className="text-xs font-bold uppercase tracking-widest">Upload Profile Photo</p>
+                                    <p className="text-[10px] text-slate-500 font-medium">PNG, JPG or WEBP (Max 500KB)</p>
+                                  </div>
+                                </div>
+                              </label>
+                              {mentorFormData.image && (
+                                <p className="mt-2 text-[9px] text-emerald-500 font-black uppercase tracking-widest flex items-center gap-1.5">
+                                  <CheckCircle2 className="w-3 h-3" /> Image Captured Successfully
+                                </p>
+                              )}
+                            </div>
+                          </div>
                         </div>
 
                         <div className="space-y-2">
@@ -1288,15 +1356,31 @@ export default function SuperAdminPortal() {
                               placeholder="https://news.com/..."
                             />
                           </div>
-                          <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Image URL (Optional)</label>
-                            <input 
-                              value={achievementFormData.image}
-                              onChange={(e) => setAchievementFormData({...achievementFormData, image: e.target.value})}
-                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
-                              placeholder="https://images.unsplash.com/..."
-                            />
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 block">Achievement Visual (Optional)</label>
+                          <div className="flex items-center gap-6">
+                            {achievementFormData.image && (
+                              <div className="w-16 h-16 rounded-xl bg-black overflow-hidden border border-white/10">
+                                <img src={achievementFormData.image} alt="Achievement" className="w-full h-full object-cover" />
+                              </div>
+                            )}
+                            <label className="flex-1 cursor-pointer">
+                              <input 
+                                type="file" 
+                                accept="image/*"
+                                className="hidden" 
+                                onChange={(e) => handleFileChange(e, 'achievement')}
+                              />
+                              <div className="flex items-center gap-3 px-6 py-4 rounded-2xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all">
+                                <ImageIcon className="w-4 h-4 text-amber-400" />
+                                <div className="text-left">
+                                  <p className="text-xs font-bold tracking-widest uppercase">{achievementFormData.image ? 'Change Media' : 'Attach visual proof'}</p>
+                                  <p className="text-[9px] text-slate-600 font-medium">Visuals increase engagement by 40%</p>
+                                </div>
+                              </div>
+                            </label>
                           </div>
+                        </div>
                         </div>
 
                         <div className="flex gap-4 pt-4">
