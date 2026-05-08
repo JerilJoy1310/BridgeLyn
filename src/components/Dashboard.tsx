@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { handleImageError } from '../lib/utils';
 import { 
   Users, 
   CheckCircle2, 
@@ -350,6 +351,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                       alt="Avatar"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
+                      onError={(e) => handleImageError(e, user?.displayName || 'User')}
                     />
                   </div>
                 </div>

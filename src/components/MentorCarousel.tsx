@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useAnimationControls } from 'motion/react';
-import { collection, getDocs, query, limit } from 'firebase/firestore';
-import { db } from '../firebase';
+import { fetchMentors } from '../services/mentorService';
 import { Linkedin, ExternalLink } from 'lucide-react';
+import { handleImageError } from '../lib/utils';
 
 interface Mentor {
   id: string;
@@ -19,24 +19,15 @@ export default function MentorCarousel() {
   const controls = useAnimationControls();
 
   useEffect(() => {
-    const fetchMentors = async () => {
+    const loadMentors = async () => {
       try {
-        const cached = sessionStorage.getItem('carousel_mentors');
-        if (cached) {
-          setMentors(JSON.parse(cached));
-          // Optionally still fetch in background but maybe skip if we just fetched
-          return; 
-        }
-
-        const snap = await getDocs(query(collection(db, 'mentors'), limit(15)));
-        const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
-        setMentors(mentorList);
-        sessionStorage.setItem('carousel_mentors', JSON.stringify(mentorList));
+        const data = await fetchMentors();
+        setMentors(data.slice(0, 15));
       } catch (err) {
-        console.warn("MentorCarousel: Quota or fetch error", err);
+        console.warn("MentorCarousel: Load failed", err);
       }
     };
-    fetchMentors();
+    loadMentors();
   }, []);
 
   if (mentors.length === 0) return null;
@@ -93,6 +84,7 @@ export default function MentorCarousel() {
                           alt={mentor.name} 
                           className="w-full h-full object-cover"
                           referrerPolicy="no-referrer"
+                          onError={(e) => handleImageError(e, mentor.name)}
                         />
                       </div>
                       {mentor.linkedin && (

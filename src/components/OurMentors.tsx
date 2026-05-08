@@ -17,9 +17,9 @@ import {
   ExternalLink,
   MessageSquare
 } from 'lucide-react';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { fetchMentors } from '../services/mentorService';
 import { Mentor } from '../types';
+import { handleImageError } from '../lib/utils';
 
 export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   const [mentors, setMentors] = useState<Mentor[]>([]);
@@ -28,29 +28,18 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   const [isTableExpanded, setIsTableExpanded] = useState(false);
 
   useEffect(() => {
-    const fetchMentors = async () => {
+    const loadMentors = async () => {
       try {
-        const cached = sessionStorage.getItem('cached_mentors');
-        if (cached) {
-          setMentors(JSON.parse(cached));
-          setLoading(false);
-          return; // Skip background fetch to save quota
-        }
-
-        const snap = await getDocs(collection(db, 'mentors'));
-        const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
-        const sorted = mentorData.sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0));
-        
-        setMentors(sorted);
-        sessionStorage.setItem('cached_mentors', JSON.stringify(sorted));
-        setLoading(false);
+        const data = await fetchMentors();
+        setMentors(data);
       } catch (err) {
-        handleFirestoreError(err, OperationType.GET, 'mentors');
+        console.error("OurMentors: Load failed", err);
+      } finally {
         setLoading(false);
       }
     };
 
-    fetchMentors();
+    loadMentors();
   }, []);
 
   const featuredMentors = mentors.length > 0 ? mentors.slice(0, 3) : [
@@ -146,6 +135,7 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                         alt={mentor.name} 
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                         referrerPolicy="no-referrer"
+                        onError={(e) => handleImageError(e, mentor.name)}
                       />
                     </div>
                     <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center border-4 border-[#020617] group-hover:scale-110 transition-all">

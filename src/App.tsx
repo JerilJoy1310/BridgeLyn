@@ -2,6 +2,7 @@ import BuildProgress from './components/BuildProgress';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import * as LucideIcons from 'lucide-react';
+import { handleImageError } from './lib/utils';
 import { 
   Users, 
   ShieldCheck as Shield, 
@@ -936,6 +937,7 @@ export default function App() {
                 alt="Professional environment" 
                 className="w-full h-[300px] md:h-[600px] object-cover rounded-[32px] md:rounded-[40px] shadow-2xl border border-white/5"
                 referrerPolicy="no-referrer"
+                onError={(e) => handleImageError(e, 'Environment')}
               />
             </div>
             <div className="order-1 lg:order-2">
