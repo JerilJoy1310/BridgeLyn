@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, Reorder } from 'motion/react';
 import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { 
@@ -30,7 +30,8 @@ import {
   Camera,
   Image as ImageIcon,
   Upload,
-  X
+  X,
+  GripVertical
 } from 'lucide-react';
 import { Notification, NotificationType } from './Notification';
 import { sendEmail } from '../services/emailService';
@@ -190,7 +191,9 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
     const unsub = onSnapshot(
       collection(db, 'mentors'),
       (snap) => {
-        setMentors(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+        const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        // Sort by order field, fallback to 0
+        setMentors(mentorList.sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)));
       },
       (err) => {
         handleFirestoreError(err, OperationType.GET, 'mentors');
@@ -240,6 +243,25 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
       unsubStudents();
     };
   }, [isAuthenticated]);
+
+  const handleMentorReorder = async (newOrder: any[]) => {
+    // Update local state immediately for smooth UI
+    setMentors(newOrder);
+    
+    // Persist changes to Firestore
+    try {
+      const batchPromises = newOrder.map((mentor, index) => 
+        updateDoc(doc(db, 'mentors', mentor.id), { 
+          order: index,
+          updatedAt: serverTimestamp()
+        })
+      );
+      await Promise.all(batchPromises);
+    } catch (err) {
+      console.error("Reorder failed:", err);
+      setUiNotification({ message: 'Failed to save new order.', type: 'error' });
+    }
+  };
 
   const handleMentorAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
     try {
@@ -343,6 +365,7 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
         const id = mentorFormData.name.toLowerCase().replace(/\s+/g, '-');
         await setDoc(doc(db, 'mentors', id), {
           ...mentorFormData,
+          order: mentors.length,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
@@ -1066,13 +1089,27 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
                 </button>
               </div>
 
-              {/* Mentor Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Mentor Grid - Reorderable */}
+              <Reorder.Group 
+                axis="y" 
+                values={mentors} 
+                onReorder={handleMentorReorder}
+                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+              >
                 {mentors.map(mentor => (
-                  <div key={mentor.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 group hover:border-blue-500/30 transition-all">
+                  <Reorder.Item 
+                    key={mentor.id} 
+                    value={mentor}
+                    className="p-8 rounded-[40px] bg-white/5 border border-white/10 group hover:border-blue-500/30 transition-all cursor-default"
+                  >
                     <div className="flex items-center gap-6 mb-6">
-                      <div className="w-20 h-20 rounded-3xl overflow-hidden bg-black border border-white/10">
-                        <img src={mentor.image || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop'} alt={mentor.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      <div className="flex flex-col gap-4">
+                        <div className="w-6 h-6 flex items-center justify-center text-slate-700 group-hover:text-blue-500/50 cursor-grab active:cursor-grabbing transition-colors">
+                          <GripVertical className="w-5 h-5" />
+                        </div>
+                        <div className="w-20 h-20 rounded-3xl overflow-hidden bg-black border border-white/10 shrink-0">
+                          <img src={mentor.image || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop'} alt={mentor.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                        </div>
                       </div>
                       <div>
                         <h4 className="text-xl font-bold text-white">{mentor.name}</h4>
@@ -1095,9 +1132,9 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
                         Delete
                       </button>
                     </div>
-                  </div>
+                  </Reorder.Item>
                 ))}
-              </div>
+              </Reorder.Group>
 
               {/* Add/Edit Modal */}
               <AnimatePresence>

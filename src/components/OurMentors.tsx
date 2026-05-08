@@ -40,7 +40,7 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   useEffect(() => {
     const unsub = onSnapshot(collection(db, 'mentors'), (snap) => {
       const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
-      setMentors(mentorData);
+      setMentors(mentorData.sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)));
       setLoading(false);
     }, (err) => {
       handleFirestoreError(err, OperationType.GET, 'mentors');
