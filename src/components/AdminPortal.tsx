@@ -31,7 +31,9 @@ import {
   Bell,
   MessageSquare,
   BrainCircuit,
-  Sparkles
+  Sparkles,
+  Linkedin,
+  Globe
 } from 'lucide-react';
 import { Palette } from 'lucide-react';
 import FigmaConfig from './FigmaConfig';
@@ -74,7 +76,7 @@ interface Task {
 }
 
 export default function AdminPortal() {
-  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests' | 'student_apps' | 'notifications' | 'design'>('tasks');
+  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests' | 'student_apps' | 'notifications' | 'design' | 'recruiter_apps' | 'students'>('tasks');
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accessRequests, setAccessRequests] = useState<any[]>([]);
@@ -84,6 +86,7 @@ export default function AdminPortal() {
   const [pendingApprovals, setPendingApprovals] = useState<User[]>([]);
   const [dataRequests, setDataRequests] = useState<any[]>([]);
   const [studentApps, setStudentApps] = useState<any[]>([]);
+  const [recruiterApps, setRecruiterApps] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -168,6 +171,11 @@ export default function AdminPortal() {
       setDataRequests(docs.filter((r: any) => r.status === 'pending'));
     }, (err) => handleFirestoreError(err, OperationType.LIST, 'bulk_data_requests'));
 
+    const unsubRecruiters = onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
+      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setRecruiterApps(docs.filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
+    }, (err) => handleFirestoreError(err, OperationType.LIST, 'recruiter_applications'));
+
     return () => {
       unsubUsers();
       unsubApps();
@@ -177,6 +185,7 @@ export default function AdminPortal() {
       unsubEscalations();
       unsubSystemNotifs();
       unsubDataRequests();
+      unsubRecruiters();
     };
   }, []);
 
@@ -307,6 +316,34 @@ export default function AdminPortal() {
     }
   };
 
+  const handleRecruiterAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
+    try {
+      await updateDoc(doc(db, 'recruiter_applications', appId), { status, updatedAt: serverTimestamp() });
+      if (status === 'approved') {
+        const appSnap = await getDoc(doc(db, 'recruiter_applications', appId));
+        const appData = appSnap.exists() ? appSnap.data() : {};
+        
+        await updateDoc(doc(db, 'users', userId), { 
+          role: 'recruiter',
+          isAuthorized: true,
+          company: appData.companyName || '',
+          designation: appData.designation || '',
+          linkedin: appData.linkedinProfile || ''
+        });
+      }
+      
+      await sendEmail(
+        email,
+        `RECRUITER APPLICATION STATUS: ${status.toUpperCase()}`,
+        `<p>Your recruiter application for Bridgelyn has been <strong>${status}</strong>.</p>`
+      );
+      setNotification({ message: 'Request submitted successfully', type: 'success' });
+    } catch (err) { 
+      setNotification({ message: 'Request in queue', type: 'error' });
+      console.error(err); 
+    }
+  };
+
   const filteredApps = studentApps.filter(app => {
     const searchStr = (app.name + (app.email || '') + (app.college || app.organization || '') + (app.role || '')).toLowerCase();
     return searchStr.includes(searchTerm.toLowerCase());
@@ -327,12 +364,13 @@ export default function AdminPortal() {
       {/* Metrics Header */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-6">
         {[
-          { label: 'Inductions', count: pendingApprovals.length, icon: UserIcon, color: 'emerald', view: 'approvals' },
+          { label: 'All Students', count: users.filter(u => u.role === 'student').length, icon: Users, color: 'blue', view: 'students' },
           { label: 'Talent Apps', count: studentApps.length, icon: GraduationCap, color: 'blue', view: 'student_apps' },
+          { label: 'Recruiters', count: recruiterApps.length, icon: Briefcase, color: 'emerald', view: 'recruiter_apps' },
+          { label: 'Mentors', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
           { label: 'Security', count: accessRequests.length, icon: Lock, color: 'amber', view: 'access' },
           { label: 'Queries', count: systemNotifications.filter(n => n.type === 'query_portal' && n.status === 'unread').length, icon: MessageSquare, color: 'blue', view: 'notifications' },
           { label: 'Alerts', count: systemNotifications.filter(n => n.type !== 'query_portal' && n.status === 'unread').length, icon: Bell, color: 'indigo', view: 'notifications' },
-          { label: 'Mentors', count: mentorApps.length, icon: UserCheck, color: 'blue', view: 'mentors' },
           { label: 'Shield', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' },
           { label: 'Data', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' },
           { label: 'Figma', count: 'SYS', icon: Palette, color: 'slate', view: 'design' }
@@ -354,47 +392,134 @@ export default function AdminPortal() {
       </div>
 
       <AnimatePresence mode="wait">
-        {activeView === 'approvals' && (
+        {activeView === 'recruiter_apps' && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Professional Onboarding Queue</h3>
-            {pendingApprovals.length === 0 ? <p className="text-slate-500 text-center py-20">No pending inductions.</p> : (
+            <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Recruiter Trust Verification</h3>
+            {recruiterApps.length === 0 ? <p className="text-slate-500 text-center py-20">No pending recruiter applications.</p> : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                 {pendingApprovals.map(u => (
-                  <div key={u.id} className="p-6 md:p-8 rounded-3xl md:rounded-[40px] bg-white/5 border border-white/10 space-y-6 group">
-                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className={`w-10 h-10 md:w-12 md:h-12 rounded-lg md:rounded-2xl flex items-center justify-center ${u.role === 'recruiter' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-blue-500/10 text-blue-500'}`}>
-                            {u.role === 'recruiter' ? <Briefcase className="w-5 h-5 md:w-6 md:h-6" /> : <UserCheck className="w-5 h-5 md:w-6 md:h-6" />}
-                          </div>
-                          <div>
-                            <div className={`text-[7px] md:text-[8px] font-black uppercase tracking-widest ${u.role === 'recruiter' ? 'text-emerald-500' : 'text-blue-500'}`}>
-                              New {u.role?.toUpperCase()} Node
-                            </div>
-                            <h4 className="font-bold text-white text-sm leading-none mt-1">{u.displayName || 'System User'}</h4>
-                            <p className="text-[9px] md:text-[10px] text-slate-500 mt-1 font-mono break-all">{u.email}</p>
-                          </div>
+                {recruiterApps.map(app => (
+                  <div key={app.id} className="p-6 md:p-8 rounded-3xl md:rounded-[40px] bg-white/5 border border-white/10 space-y-6 group hover:border-emerald-500/30 transition-all">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3 md:gap-4">
+                        <div className="w-10 h-10 md:w-12 md:h-12 rounded-lg md:rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                          <Briefcase className="w-5 h-5 md:w-6 md:h-6" />
                         </div>
-                     </div>
-                     <div className="flex flex-col sm:flex-row gap-3">
-                        <button onClick={async () => { if (window.confirm('Reject?')) await deleteDoc(doc(db, 'users', u.id)) }} className="flex-1 py-3 rounded-xl bg-white/5 text-slate-400 font-bold uppercase text-[9px] hover:bg-red-500/10 border border-white/5 transition-all">Reject</button>
-                        <button 
-                          onClick={async () => { 
-                            try {
-                              await updateDoc(doc(db, 'users', u.id), { isAuthorized: true }); 
-                              setNotification({ message: `Access granted to ${u.displayName || u.email}`, type: 'success' });
-                            } catch (err) {
-                              setNotification({ message: 'Approval failed', type: 'error' });
-                            }
-                          }} 
-                          className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-black uppercase text-[9px] shadow-xl hover:scale-[1.02] active:scale-95 transition-all"
-                        >
-                          Approve
-                        </button>
-                     </div>
+                        <div>
+                          <h4 className="font-bold text-white text-base md:text-lg leading-none">{app.name}</h4>
+                          <p className="text-[9px] md:text-[10px] text-slate-500 font-mono mt-1 break-all">{app.email}</p>
+                        </div>
+                      </div>
+                      <div className="px-2 py-0.5 md:px-3 md:py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[7px] md:text-[8px] font-black uppercase text-emerald-400 tracking-widest">
+                        {app.status}
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Company</p>
+                          <p className="text-xs md:text-sm text-slate-300 font-medium">{app.companyName || 'Not Specified'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-widest mb-1">Designation</p>
+                          <p className="text-xs md:text-sm text-slate-300 font-medium">{app.designation || 'Not Specified'}</p>
+                        </div>
+                      </div>
+                      <div className="p-3 md:p-4 rounded-xl md:rounded-2xl bg-black/20 text-[10px] md:text-xs text-slate-400">
+                        <p className="font-bold text-emerald-400 mb-1">Goals:</p>
+                        "{app.recruitmentGoals}"
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {app.linkedinProfile && (
+                          <a href={app.linkedinProfile} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[10px] text-blue-400 hover:underline">
+                            <Linkedin className="w-3 h-3" /> Professional Dossier
+                          </a>
+                        )}
+                        {app.website && (
+                          <a href={app.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-[10px] text-slate-500 hover:underline">
+                            <Globe className="w-3 h-3" /> Website
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                      <button 
+                        onClick={() => handleRecruiterAction(app.id, 'rejected', app.email, app.uid)} 
+                        className="flex-1 py-3 rounded-xl bg-white/5 text-slate-500 font-bold uppercase text-[9px] hover:bg-red-500/10 border border-white/5 transition-all"
+                      >
+                        Decline
+                      </button>
+                      <button 
+                        onClick={() => handleRecruiterAction(app.id, 'approved', app.email, app.uid)} 
+                        className="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-black uppercase text-[9px] shadow-xl hover:bg-emerald-500 transition-all"
+                      >
+                        Validate Recruiter
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             )}
+          </motion.div>
+        )}
+
+        {activeView === 'students' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl md:text-2xl font-bold text-white tracking-tight">Ecosystem Directory: <span className="text-blue-500">Students</span></h3>
+              <div className="w-64 relative group">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-500 transition-colors" />
+                <input 
+                  type="text"
+                  placeholder="Filter users..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-11 pr-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-[32px] border border-white/5 bg-white/5">
+              <table className="w-full text-left min-w-[800px]">
+                <thead>
+                  <tr className="border-b border-white/10">
+                    <th className="px-8 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Identity</th>
+                    <th className="px-8 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Email Node</th>
+                    <th className="px-8 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Major / Role</th>
+                    <th className="px-8 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Registry Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {users.filter(u => u.role === 'student' && (u.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) || u.email.toLowerCase().includes(searchTerm.toLowerCase()))).map(u => (
+                    <tr key={u.id} className="hover:bg-white/5 transition-all">
+                      <td className="px-8 py-6">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400">
+                             <UserIcon className="w-4 h-4" />
+                          </div>
+                          <span className="font-bold text-white text-sm">{u.displayName || 'Anonymous'}</span>
+                        </div>
+                      </td>
+                      <td className="px-8 py-6">
+                        <span className="text-xs text-slate-400 font-mono">{u.email}</span>
+                      </td>
+                      <td className="px-8 py-6">
+                        <span className="text-xs text-slate-300 font-medium">{(u as any).collegeName || (u as any).designation || 'Scholar'}</span>
+                      </td>
+                      <td className="px-8 py-6 text-right">
+                        <span className="text-[10px] text-slate-500 font-bold">{(u as any).createdAt ? new Date((u as any).createdAt.seconds * 1000).toLocaleDateString() : 'Historical'}</span>
+                      </td>
+                    </tr>
+                  ))}
+                  {users.filter(u => u.role === 'student').length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="py-20 text-center text-slate-600 italic">No students registered in current timeline.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </motion.div>
         )}
 

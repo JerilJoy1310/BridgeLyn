@@ -9,7 +9,12 @@
         "displayName": { "type": "string", "description": "The display name of the user." },
         "email": { "type": "string", "format": "email", "description": "The email address of the user." },
         "photoURL": { "type": "string", "format": "uri", "description": "The URL of the user's profile picture." },
-        "role": { "type": "string", "enum": ["student", "professional", "editor", "admin", "super_admin"], "description": "The user's role in the platform." },
+        "role": { "type": "string", "enum": ["student", "professional", "editor", "admin", "super_admin", "mentor", "recruiter"], "description": "The user's role in the platform." },
+        "status": { "type": "string", "enum": ["online", "offline", "away"], "description": "Current presence status." },
+        "isAuthorized": { "type": "boolean", "description": "Whether the user is authorized for their role." },
+        "applicationSubmitted": { "type": "boolean", "description": "Whether the verification application has been submitted." },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "none"], "description": "The status of the professional approval." },
+        "lastActive": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time", "description": "When the profile was created." }
       },
       "required": ["uid", "email", "role"]
@@ -28,6 +33,7 @@
         "year": { "type": "string", "description": "Current year of study." },
         "portfolio": { "type": "string", "format": "uri", "description": "Portfolio or GitHub URL." },
         "whyBridgelyn": { "type": "string", "description": "Reason for joining Bridgelyn." },
+        "loginMethod": { "type": "string", "description": "Method used for signup (e.g., google.com)." },
         "status": { "type": "string", "enum": ["pending", "reviewing", "accepted", "rejected"], "description": "Current status of the application." },
         "score": { "type": "number", "description": "AI-generated talent score." },
         "aiReasoning": { "type": "string", "description": "AI-generated reasoning for the talent score." },
@@ -230,23 +236,46 @@
     },
     "MentorApplication": {
       "title": "Mentor Application",
-      "description": "Stores applications for becoming a mentor.",
+      "description": "Stores professional details for mentor verification.",
       "type": "object",
       "properties": {
         "uid": { "type": "string" },
-        "category": { "type": "string", "enum": ["Industry Professional", "Other"] },
-        "company": { "type": "string" },
+        "fullName": { "type": "string" },
+        "officialEmail": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
         "designation": { "type": "string" },
+        "company": { "type": "string" },
+        "linkedin": { "type": "string", "format": "uri" },
         "experience": { "type": "string" },
-        "linkedin": { "type": "string" },
-        "expertise": { "type": "array", "items": { "type": "string" } },
-        "interests": { "type": "array", "items": { "type": "string" } },
-        "projects": { "type": "array", "items": { "type": "string" } },
-        "motivation": { "type": "string" },
+        "specialization": { "type": "string" },
+        "location": { "type": "string" },
+        "photoURL": { "type": "string", "format": "uri" },
+        "category": { "type": "string" },
         "status": { "type": "string", "enum": ["pending", "reviewing", "approved", "rejected"] },
         "submittedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["uid", "category", "status"]
+      "required": ["uid", "fullName", "officialEmail", "linkedin", "status"]
+    },
+    "RecruiterApplication": {
+      "title": "Recruiter Application",
+      "description": "Stores professional details for recruiter verification.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "fullName": { "type": "string" },
+        "officialEmail": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "designation": { "type": "string" },
+        "companyName": { "type": "string" },
+        "linkedin": { "type": "string", "format": "uri" },
+        "experience": { "type": "string" },
+        "domain": { "type": "string" },
+        "location": { "type": "string" },
+        "photoURL": { "type": "string", "format": "uri" },
+        "status": { "type": "string", "enum": ["pending", "reviewing", "approved", "rejected"] },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "officialEmail", "linkedin", "status"]
     },
     "ConnectionRequest": {
       "title": "Mentor Connection Request",
@@ -318,9 +347,44 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "status"]
+    },
+    "Mentor": {
+      "title": "Public Mentor",
+      "description": "Stores publicly visible mentor profiles managed by super admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "image": { "type": "string", "format": "uri" },
+        "linkedin": { "type": "string", "format": "uri" },
+        "company": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["name", "title", "description", "image"]
+    },
+    "ManualAchievement": {
+      "title": "Manual Achievement",
+      "description": "Student achievements manually added by super admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "author": { "type": "string" },
+        "field": { "type": "string" },
+        "content": { "type": "string" },
+        "image": { "type": "string" },
+        "link": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["title", "author", "content"]
     }
   },
   "firestore": {
+    "/manual_achievements/{achievementId}": {
+      "schema": "ManualAchievement",
+      "description": "Curated student achievements."
+    },
     "/users/{userId}": {
       "schema": "UserProfile",
       "description": "User profile documents."
@@ -369,6 +433,10 @@
       "schema": "MentorApplication",
       "description": "Applications to become a mentor."
     },
+    "/recruiter_applications/{userId}": {
+      "schema": "RecruiterApplication",
+      "description": "Applications to become a recruiter or company partner."
+    },
     "/escalation_tickets/{ticketId}": {
       "schema": "EscalationTicket",
       "description": "Issue tracking tickets."
@@ -388,6 +456,10 @@
     "/system_notifications/{notificationId}": {
       "schema": "SystemNotification",
       "description": "General inbox for admin notifications."
+    },
+    "/mentors/{mentorId}": {
+      "schema": "Mentor",
+      "description": "Public directory of industry mentors."
     }
   }
 }

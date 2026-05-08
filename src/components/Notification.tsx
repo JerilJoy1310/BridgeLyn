@@ -45,10 +45,10 @@ export const Notification: React.FC<NotificationProps> = ({ message, type, onClo
       
       <div className="flex-1 pr-4">
         <h4 className="text-[10px] font-black uppercase tracking-widest opacity-50 mb-0.5">
-          {isSuccess ? 'System Success' : 'Request Registry'}
+          {type === 'success' ? 'System Success' : type === 'error' ? 'Registry Error' : 'System Information'}
         </h4>
         <p className="text-sm font-bold tracking-tight">
-          {isSuccess ? 'Request submitted successfully' : message || 'Request in queue'}
+          {message || (type === 'success' ? 'Request completed successfully' : 'Request in queue')}
         </p>
       </div>
 

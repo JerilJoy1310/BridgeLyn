@@ -108,26 +108,7 @@ export default function ResumeChecker({ user, isProfileComplete, onShowAuth, onS
     setLoading(true);
     setError(null);
     try {
-      const base64Data = await fileToBase64(file);
-      const response = await fetch('/api/analyze-resume', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          base64Data,
-          mimeType: file.type,
-          jobTitle,
-          companyName,
-        }),
-      });
-
-      if (!response.ok) {
-        const errData = await response.json();
-        throw new Error(errData.error || `API error: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await checkResume(file, jobTitle, companyName);
       if (data) {
         setResult(data);
       } else {

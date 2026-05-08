@@ -47,11 +47,14 @@ import QueryPortal from './QueryPortal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Notification, NotificationType } from './Notification';
 
-export default function Dashboard({ onBack, userRole, onViewShowcase, user }: { 
+import RecruiterOnboarding from './RecruiterOnboarding';
+
+export default function Dashboard({ onBack, userRole, onViewShowcase, user, applicationStatus }: { 
   onBack: () => void, 
   userRole: string | null,
   onViewShowcase: (uid: string) => void,
-  user: any
+  user: any,
+  applicationStatus: 'pending' | 'reviewing' | 'approved' | 'rejected' | null
 }) {
   const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
   const isRecruiter = userRole === 'recruiter' || userRole === 'company';
@@ -496,37 +499,67 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user }: {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
-        {userData && (isRecruiter || userData.role === 'mentor') && !userData.isAuthorized && activeTab !== 'profile' && (
+        {/* Mentor/Recruiter Onboarding Flow */}
+        {((isRecruiter || userRole === 'mentor') && applicationStatus === null) && (
+          <div className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-2xl flex items-center justify-center p-4 md:p-12 overflow-y-auto">
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="w-full max-w-4xl"
+            >
+              <div className="flex justify-end mb-4">
+                <button 
+                  onClick={onBack}
+                  className="p-3 rounded-full bg-white/5 border border-white/10 text-zinc-500 hover:text-white transition-all"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+              {userRole === 'mentor' ? <MentorOnboarding /> : <RecruiterOnboarding />}
+            </motion.div>
+          </div>
+        )}
+
+        {/* Access Pending Approval */}
+        {((isRecruiter || userRole === 'mentor') && (applicationStatus === 'pending' || applicationStatus === 'reviewing' || applicationStatus === 'rejected')) && activeTab !== 'profile' && (
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-12 p-8 rounded-[40px] bg-amber-500/10 border border-amber-500/30 backdrop-blur-2xl text-center space-y-6"
+            className={`mb-12 p-8 rounded-[40px] border backdrop-blur-2xl text-center space-y-6 ${applicationStatus === 'rejected' ? 'bg-red-500/10 border-red-500/30' : 'bg-amber-500/10 border-amber-500/30'}`}
           >
-            <div className="w-20 h-20 rounded-full bg-amber-500/20 flex items-center justify-center mx-auto shadow-2xl">
-              <LockIcon className="w-10 h-10 text-amber-400" />
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto shadow-2xl ${applicationStatus === 'rejected' ? 'bg-red-500/20' : 'bg-amber-500/20'}`}>
+              {applicationStatus === 'rejected' ? <ShieldAlert className="w-10 h-10 text-red-400" /> : <LockIcon className="w-10 h-10 text-amber-400" />}
             </div>
             <div className="space-y-2">
-              <h3 className="text-3xl font-bold text-white tracking-tight">Access Pending Approval</h3>
+              <h3 className="text-3xl font-bold text-white tracking-tight italic uppercase">
+                {applicationStatus === 'rejected' ? 'Application Rejected' : 'Account under review'}
+              </h3>
               <p className="text-zinc-400 max-w-lg mx-auto">
-                Your account is currently being reviewed by the Bridgelyn admin team. 
-                Recruiter and Mentor access is granted to verified professionals only.
+                {applicationStatus === 'rejected' 
+                  ? 'Your professional application has been rejected by the admin board. Please reach out to support if you believe this is an error.' 
+                  : 'Your credentials have been submitted. Professional Access is granted after verification by the Bridgelyn admin board.'}
               </p>
             </div>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-              <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[10px] font-black uppercase tracking-widest">
-                Status: Under Review
+              <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest">
+                <CheckCircle2 className="w-3 h-3" /> Submitted Successfully
               </div>
-              <button 
-                onClick={() => setActiveTab('profile')}
-                className="px-6 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-xs font-bold hover:bg-white/10 transition-all"
-              >
-                Complete Profile
-              </button>
+              <div className={`flex items-center gap-2 px-4 py-2 rounded-full border text-[10px] font-black uppercase tracking-widest ${applicationStatus === 'rejected' ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-amber-500/10 border-amber-500/20 text-amber-400'}`}>
+                Status: {applicationStatus === 'rejected' ? 'REJECTED' : 'PENDING APPROVAL'}
+              </div>
             </div>
+            {applicationStatus === 'rejected' && (
+              <button 
+                onClick={onBack}
+                className="mt-4 px-8 py-3 rounded-2xl bg-white text-black font-bold hover:bg-zinc-200 transition-all"
+              >
+                Return to Home
+              </button>
+            )}
           </motion.div>
         )}
 
-        {userXP && (
+        {userXP && applicationStatus === 'approved' && (
           <div className="mb-12 space-y-6">
             <div className="p-6 md:p-8 rounded-[32px] bg-gradient-to-br from-blue-600/10 to-indigo-600/5 border border-blue-500/20 backdrop-blur-xl flex flex-col md:flex-row items-center justify-between gap-8">
               <div className="flex items-center gap-6">

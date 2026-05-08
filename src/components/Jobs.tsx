@@ -24,6 +24,8 @@ import { db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
 import { getLiveJobFeeds } from '../lib/gemini';
+import { Notification, NotificationType } from './Notification';
+import * as aiService from '../services/aiService';
 
 interface Job {
   title: string;
@@ -107,6 +109,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [refreshCooldown, setRefreshCooldown] = useState(0);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   const fetchJobs = async (force = false) => {
     if (force && refreshCooldown > 0) return;
@@ -133,23 +136,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
     setError(null);
     setUsingFallback(false);
     try {
-      const response = await fetch('/api/jobs', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          experienceLevel: selectedLevel.query,
-          timeFilter: selectedTime.query,
-          customQuery: searchQuery,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await aiService.fetchLiveJobs(searchQuery || selectedLevel.query);
       
       if (!data || data.length === 0) {
         setJobs(FALLBACK_JOBS);
@@ -165,6 +152,7 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
       
       if (force) {
         setRefreshCooldown(10); // Reduced to 10s
+        setNotification({ message: 'Live job feed updated with latest matching opportunities', type: 'success' });
       }
     } catch (err: any) {
       console.error("Error fetching jobs:", err);
@@ -303,7 +291,16 @@ export default function Jobs({ user, isProfileComplete, setView }: JobsProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] pt-40 pb-20 px-6">
+    <div className="min-h-screen bg-[#020617] pt-40 pb-20 px-6 relative">
+      <AnimatePresence>
+        {notification && (
+          <Notification 
+            message={notification.message}
+            type={notification.type}
+            onClose={() => setNotification(null)}
+          />
+        )}
+      </AnimatePresence>
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-12">
           <div className="space-y-4">

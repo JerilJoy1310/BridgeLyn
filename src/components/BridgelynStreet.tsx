@@ -1,254 +1,297 @@
-import React, { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useRef } from 'react';
+import { motion, useScroll, useTransform, useSpring, useInView } from 'motion/react';
 import { 
-  MapPin, 
-  Search, 
   Users, 
   TrendingUp, 
   Trophy, 
   ArrowRight,
-  Sparkles,
-  Globe,
-  Brain,
-  Cpu,
   Rocket,
-  ShieldCheck,
   Navigation2,
   Compass,
-  ArrowUpRight
+  Zap,
+  Cpu,
+  Activity,
+  Code2,
+  Lightbulb,
+  ShieldCheck,
+  Globe
 } from 'lucide-react';
 
 const STAGES = [
   {
     id: 'discover',
     title: 'Curiosity Corner',
-    subtitle: 'The Awareness Phase',
-    description: 'Where every dream begins. Our scouts identify high-potential talent in unconventional spaces.',
+    subtitle: 'Sector 01: Awareness',
+    description: 'The genesis of your technical legacy. We identify raw potential through deep-context scouting.',
     icon: Compass,
-    industryIcon: Sparkles,
-    color: 'from-blue-600 to-cyan-400',
+    techIcon: Lightbulb,
+    color: 'from-blue-500 to-cyan-500',
     accent: 'text-blue-400',
-    details: ['Potential Analysis', 'Aspiration Check', 'Skill Audit'],
-    landmark: 'The Genesis Node'
+    metric: '95% Compatibility',
+    side: 'left'
   },
   {
     id: 'explore',
     title: 'Skill Boulevard',
-    subtitle: 'The Navigation Phase',
-    description: 'Charting your course through modern engineering, product design, and strategic thinking.',
+    subtitle: 'Sector 02: Navigation',
+    description: 'Accelerated skill acquisition through production-grade environments. No fluff—just architecture.',
     icon: Navigation2,
-    industryIcon: Globe,
-    color: 'from-sky-500 to-blue-400',
-    accent: 'text-sky-400',
-    details: ['Adaptive Learning', 'Live Projects', 'Sandbox Access'],
-    landmark: 'Knowledge Hub'
+    techIcon: Code2,
+    color: 'from-indigo-500 to-blue-500',
+    accent: 'text-indigo-400',
+    metric: '4.8x Velocity',
+    side: 'right'
   },
   {
     id: 'connect',
     title: 'Mentor Square',
-    subtitle: 'The Integration Phase',
-    description: 'Direct entry into elite architectural circles. Bridging the gap between theory and boardrooms.',
+    subtitle: 'Sector 03: Integration',
+    description: 'Direct architectural handshakes. We bring boardrooms to you, bypassing traditional barriers.',
     icon: Users,
-    industryIcon: Brain,
-    color: 'from-indigo-600 to-purple-400',
-    accent: 'text-indigo-400',
-    details: ['1-on-1 Guidance', 'Peer Networks', 'Closed Door Chats'],
-    landmark: 'Founders Hall'
+    techIcon: Activity,
+    color: 'from-purple-500 to-indigo-500',
+    accent: 'text-purple-400',
+    metric: 'Elite Network',
+    side: 'left'
   },
   {
     id: 'grow',
     title: 'Builder Avenue',
-    subtitle: 'The Acceleration Phase',
-    description: 'Precision-guided execution. Turning your conceptual architecture into production-ready assets.',
+    subtitle: 'Sector 04: Acceleration',
+    description: 'Converting potential energy into kinetic production force. Real projects, real ownership.',
     icon: TrendingUp,
-    industryIcon: Cpu,
-    color: 'from-emerald-600 to-teal-400',
+    techIcon: Cpu,
+    color: 'from-emerald-500 to-teal-500',
     accent: 'text-emerald-400',
-    details: ['Rapid Prototyping', 'Code Reviews', 'Market Validation'],
-    landmark: 'The Forge'
+    metric: '12+ Ships',
+    side: 'right'
   },
   {
     id: 'succeed',
     title: 'Victory Plaza',
-    subtitle: 'The Zenith Phase',
-    description: 'Transforming legacy into influence. Join the ranks of mentors and shape the future of tech.',
+    subtitle: 'Sector 05: Zenith',
+    description: 'The final transition. Leadership placement and legacy establishment in the elite tech circles.',
     icon: Trophy,
-    industryIcon: Rocket,
-    color: 'from-amber-500 to-orange-400',
+    techIcon: Rocket,
+    color: 'from-amber-500 to-orange-500',
     accent: 'text-amber-400',
-    details: ['Elite Placement', 'Board Influence', 'Legacy Building'],
-    landmark: 'Inspiration Spire'
+    metric: 'Peak Authority',
+    side: 'left'
   }
 ];
 
-export default function BridgelynStreet({ onStart }: { onStart?: () => void }) {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const containerRef = useRef(null);
+export default function BridgelynStreet({ onStart }: { onStart: () => void }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ["start center", "end center"]
+  });
+
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 30,
+    restDelta: 0.001
+  });
+
+  // Car movement mapping
+  const carY = useTransform(smoothProgress, [0, 1], ["0%", "100%"]);
+  const carRotation = useTransform(smoothProgress, [0, 0.4, 0.6, 1], [0, 2, -2, 0]);
 
   return (
-    <section className="w-full bg-[#020617] py-32 px-6 relative overflow-hidden" ref={containerRef}>
-      {/* Cinematic Fog & Background Elements */}
+    <section ref={containerRef} className="w-full bg-[#020617] py-32 px-6 relative overflow-hidden">
+      {/* Cinematic Background */}
       <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-0 left-1/4 w-px h-full bg-gradient-to-b from-transparent via-blue-500/10 to-transparent" />
-        <div className="absolute top-0 right-1/4 w-px h-full bg-gradient-to-b from-transparent via-indigo-500/10 to-transparent" />
-        
-        <div className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] bg-blue-600/5 blur-[160px] rounded-full animate-pulse" />
-        <div className="absolute bottom-[-20%] right-[-10%] w-[60%] h-[60%] bg-indigo-600/5 blur-[160px] rounded-full" />
+        <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_0%,#1e293b_0%,transparent_50%)] opacity-30" />
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.01)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.01)_1px,transparent_1px)] bg-[size:60px_60px] md:bg-[size:100px_100px] opacity-20" />
       </div>
 
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Superior Header */}
-        <div className="flex flex-col items-center mb-32 text-center">
+        <div className="text-center mb-48">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            className="px-5 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-[0.3em] mb-10 shadow-[0_0_20px_rgba(59,130,246,0.1)]"
+            className="inline-flex items-center gap-3 px-6 py-2 rounded-full bg-blue-500/5 border border-blue-500/10 text-blue-400 text-[10px] font-black uppercase tracking-[0.4em] mb-8"
           >
-            Tactical Career Navigation
+            <ShieldCheck className="w-4 h-4" /> Tactical Career Highway
           </motion.div>
           <motion.h2 
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="text-6xl md:text-8xl font-black text-white font-display tracking-tight leading-[0.9] mb-10"
+            initial={{ opacity: 0, scale: 0.9 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            className="text-6xl md:text-9xl font-black text-white tracking-tighter leading-none mb-10 font-display"
           >
-            The Street of <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 italic">Bridgelyn Ascent.</span>
+            THE <span className="text-gradient-blue italic">STREET</span> <br /> OF POWER.
           </motion.h2>
           <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="text-slate-500 text-xl max-w-2xl font-medium"
+            initial={{ opacity: 0 }}
+            whileInView={{ opacity: 1 }}
+            className="text-slate-500 text-xl max-w-2xl mx-auto font-medium"
           >
-            A high-fidelity roadmap designed to move you from high-potential talent to recognized industry architect.
+            Scroll to accelerate your journey through the districts of high-tech excellence.
           </motion.p>
         </div>
 
-        {/* The Interactive Streetscape */}
-        <div className="relative group/street">
-          {/* Connector Line (Street markings) */}
-          <div className="absolute top-1/2 left-0 w-full h-[2px] bg-white/[0.03] -translate-y-1/2 hidden lg:block" />
+        {/* The Digital Highway */}
+        <div className="relative min-h-[2500px] py-20 pb-40">
+          {/* Central Roadway */}
+          <div className="absolute left-1/2 top-0 bottom-0 w-24 md:w-32 -translate-x-1/2 bg-white/[0.02] border-x border-white/5 overflow-hidden">
+            {/* Lane Markings Animation */}
+            <div className="absolute inset-0 flex flex-col items-center gap-20 py-20">
+              {[...Array(20)].map((_, i) => (
+                <div key={i} className="w-1.5 h-12 bg-white/10 rounded-full" />
+              ))}
+            </div>
+            {/* Speed Glow */}
+            <div className="absolute inset-0 bg-gradient-to-b from-blue-500/0 via-blue-500/10 to-blue-500/0 opacity-50" />
+          </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:h-[750px] items-stretch">
+          {/* The Pulse Vehicle (The moving car/shuttle) */}
+          <motion.div 
+            style={{ top: carY, rotateZ: carRotation }}
+            className="sticky top-1/2 left-1/2 -translate-x-1/2 z-50 pointer-events-none"
+          >
+            {/* Vehicle Shadow/Glow */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 bg-blue-500/40 blur-[40px] rounded-full animate-pulse" />
+            
+            {/* The Vehicle */}
+            <div className="relative w-16 h-24 md:w-20 md:h-28 bg-[#0a0a0a] border-2 border-white/20 rounded-[20px] shadow-2xl flex flex-col items-center justify-center">
+              <div className="w-full h-8 bg-blue-500/10 border-b border-white/10 rounded-t-[18px] mb-2 flex items-center justify-center">
+                <div className="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_10px_rgba(96,165,250,0.8)]" />
+              </div>
+              <Rocket className="w-8 h-8 text-white stroke-[1.5]" />
+              <div className="mt-2 text-[8px] font-black text-blue-500 uppercase tracking-widest">Active</div>
+              {/* Thrusters */}
+              <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 flex gap-3">
+                <div className="w-2 h-6 bg-gradient-to-t from-transparent to-blue-500/50 rounded-full animate-bounce" />
+                <div className="w-2 h-6 bg-gradient-to-t from-transparent to-blue-500/50 rounded-full animate-bounce delay-75" />
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Stage Hubs */}
+          <div className="space-y-[400px]">
             {STAGES.map((stage, index) => (
-              <motion.div
-                key={stage.id}
-                onMouseEnter={() => setHoveredIndex(index)}
-                onMouseLeave={() => setHoveredIndex(null)}
-                className="relative cursor-pointer group flex flex-col pt-20 lg:pt-0"
-                initial={{ opacity: 0, y: 50 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                viewport={{ once: true }}
-              >
-                {/* District Label (Signage) */}
-                <div className="mb-6 lg:mb-10 text-center lg:text-left absolute top-0 lg:static w-full">
-                  <div className={`text-[9px] font-black uppercase tracking-[0.3em] ${stage.accent} mb-1 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-all duration-500 lg:translate-y-3 group-hover:translate-y-0`}>
-                    District 0{index + 1}
-                  </div>
-                  <h4 className="text-white font-black text-[10px] uppercase tracking-widest font-mono opacity-50 group-hover:opacity-100 transition-opacity">
-                    {stage.landmark}
-                  </h4>
-                </div>
-
-                {/* Main Card */}
-                <div className="relative flex-1 overflow-hidden rounded-[48px] border border-white/5 bg-white/[0.02] backdrop-blur-3xl transition-all duration-700 group-hover:border-white/20 group-hover:bg-white/[0.05] group-hover:-translate-y-4 group-hover:shadow-[0_40px_100px_rgba(0,0,0,0.5)] min-h-[500px] lg:min-h-0">
-                  {/* Internal Glow */}
-                  <div className={`absolute inset-0 bg-gradient-to-br ${stage.color} opacity-0 group-hover:opacity-10 transition-opacity duration-700`} />
-                  
-                  {/* Atmospheric Noise & Grid */}
-                  <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03]" />
-                  <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:40px_40px] opacity-20" />
-
-                  <div className="absolute inset-0 p-8 flex flex-col h-full">
-                    {/* Top Content */}
-                    <div className="flex justify-between items-start mb-12">
-                      <div className={`w-14 h-14 rounded-3xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-white ${stage.accent} group-hover:scale-110 transition-transform duration-500 shadow-2xl`}>
-                        <stage.icon className="w-7 h-7" />
-                      </div>
-                      <stage.industryIcon className="w-12 h-12 text-white/5 group-hover:text-white/20 transition-all duration-700" />
-                    </div>
-
-                    {/* Stage Info */}
-                    <div className="mt-auto space-y-6">
-                      <div className="space-y-1">
-                        <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest">{stage.subtitle}</p>
-                        <h3 className="text-3xl font-black text-white tracking-tighter leading-none group-hover:text-amber-400 transition-colors">
-                          {stage.title}
-                        </h3>
-                      </div>
-                      
-                      <p className="text-slate-400 text-sm font-medium leading-relaxed opacity-100 lg:opacity-0 group-hover:opacity-100 transition-all duration-500 lg:translate-y-4 group-hover:translate-y-0">
-                        {stage.description}
-                      </p>
-
-                      {/* Micro-Details (District Stats) */}
-                      <div className="flex flex-wrap gap-2 pt-4 border-t border-white/5 opacity-100 lg:opacity-0 group-hover:opacity-100 transition-all duration-700 delay-100">
-                        {stage.details.map((detail) => (
-                          <span key={detail} className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/5 text-slate-500 text-[9px] font-black uppercase tracking-wider">
-                            {detail}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* High Tech Edge Highlight */}
-                  <div className={`absolute bottom-0 inset-x-0 h-1 bg-gradient-to-r ${stage.color} opacity-0 group-hover:opacity-100 transition-opacity`} />
-                </div>
-
-                {/* Progress Node (Physics Indicator) */}
-                <div className="hidden lg:flex items-center justify-center mt-12 relative h-12">
-                   <div className={`w-4 h-4 rounded-full border-4 border-[#020617] transition-all duration-700 ${hoveredIndex === index ? 'bg-white scale-150 shadow-[0_0_20px_rgba(255,255,255,0.8)]' : 'bg-slate-800'}`} />
-                   {index < STAGES.length - 1 && (
-                     <div className="absolute left-[calc(50%+12px)] w-[calc(100%-24px)] h-px bg-white/5 group-hover:bg-white/10 transition-colors" />
-                   )}
-                </div>
-              </motion.div>
+              <StageDistrict key={stage.id} stage={stage} index={index} onStart={onStart} />
             ))}
           </div>
         </div>
 
-        {/* Narrative CTA Section */}
-        <motion.div 
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          className="mt-40 flex flex-col items-center"
+        {/* Final Outro */}
+        <motion.div
+           initial={{ opacity: 0, y: 50 }}
+           whileInView={{ opacity: 1, y: 0 }}
+           className="mt-60 text-center relative z-20"
         >
-          <div className="relative group">
-            {/* Pulsing Outer Ring */}
-            <div className="absolute inset-0 bg-blue-600/20 rounded-[32px] blur-2xl group-hover:bg-amber-500/30 transition-all" />
-            
-            <button 
+          <div className="mb-20">
+            <h3 className="text-4xl md:text-6xl font-black text-white tracking-tighter mb-4">ARRIVED AT DESTINATION.</h3>
+            <p className="text-slate-500 text-lg font-bold uppercase tracking-widest">Your career ascent is ready for launch.</p>
+          </div>
+
+          <div className="relative inline-block group">
+            <div className="absolute inset-0 bg-blue-600/20 rounded-[40px] blur-[100px] group-hover:bg-blue-500/40 transition-all duration-700" />
+            <button
               onClick={onStart}
-              className="relative px-16 py-7 rounded-[32px] bg-white text-slate-950 font-black uppercase tracking-[0.4em] text-sm hover:translate-y-[-4px] active:translate-y-0 transition-all shadow-2xl flex items-center justify-center gap-6 group/btn"
+              className="relative px-20 py-8 rounded-[40px] bg-white text-slate-950 font-black uppercase tracking-[0.5em] text-sm hover:scale-110 active:scale-95 transition-all shadow-2xl flex items-center gap-6 overflow-hidden"
             >
-               <span>Begin Ascent</span>
-               <div className="flex items-center gap-1 group-hover/btn:translate-x-2 transition-transform">
-                 <ArrowRight className="w-6 h-6" />
-               </div>
+              <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+              <span className="relative z-10 group-hover:text-white transition-colors">Start Final Protocol</span>
+              <Zap className="relative z-10 w-6 h-6 group-hover:text-white transition-colors animate-pulse" />
             </button>
           </div>
 
-          <div className="mt-24 flex flex-wrap justify-center items-center gap-16 md:gap-24">
-            <div className="text-center">
-              <div className="text-white font-black text-4xl tracking-tighter mb-1">5,000+</div>
-              <div className="text-slate-600 text-[10px] font-black uppercase tracking-[0.2em]">Active Protagonists</div>
-            </div>
-            <div className="hidden md:block w-px h-12 bg-white/5" />
-            <div className="text-center">
-              <div className="text-white font-black text-4xl tracking-tighter mb-1">100%</div>
-              <div className="text-slate-600 text-[10px] font-black uppercase tracking-[0.2em]">Guidance Integrity</div>
-            </div>
-            <div className="hidden md:block w-px h-12 bg-white/5" />
-            <div className="text-center">
-              <div className="text-white font-black text-4xl tracking-tighter mb-1">24/7</div>
-              <div className="text-slate-600 text-[10px] font-black uppercase tracking-[0.2em]">Ascent Monitoring</div>
-            </div>
+          <div className="mt-32 grid grid-cols-2 md:grid-cols-4 gap-12 max-w-4xl mx-auto">
+             <StatBox label="Active Nodes" value="12,401" />
+             <StatBox label="Sync Rate" value="99.9%" />
+             <StatBox label="Latency" value="14ms" />
+             <StatBox label="Security" value="Lvl 10" />
           </div>
         </motion.div>
       </div>
     </section>
+  );
+}
+
+function StageDistrict({ stage, index, onStart }: { stage: any, index: number, onStart: () => void }) {
+  const ref = useRef(null);
+  const isInView = useInView(ref, { amount: 0.4 });
+
+  return (
+    <div 
+      ref={ref}
+      className={`relative flex flex-col ${stage.side === 'left' ? 'md:flex-row' : 'md:flex-row-reverse'} items-center gap-12 lg:gap-32`}
+    >
+      {/* Circuit Connector */}
+      <div className={`hidden md:block absolute top-1/2 ${stage.side === 'left' ? 'right-1/2 translate-x-12' : 'left-1/2 -translate-x-12'} w-32 h-px bg-white/10 z-0`}>
+        <div className={`absolute top-0 ${stage.side === 'left' ? 'right-0' : 'left-0'} w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.8)] -translate-y-1/2`} />
+      </div>
+
+      {/* District Card */}
+      <motion.div
+        initial={{ opacity: 0, x: stage.side === 'left' ? -100 : 100 }}
+        whileInView={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.8 }}
+        className="w-full md:w-[45%] group"
+      >
+        <div className="relative p-8 md:p-12 rounded-[48px] bg-white/[0.03] border border-white/5 backdrop-blur-3xl overflow-hidden hover:border-white/10 transition-all duration-500 shadow-2xl">
+          {/* Animated District Glow */}
+          <div className={`absolute inset-0 bg-gradient-to-br ${stage.color} opacity-0 group-hover:opacity-10 transition-opacity duration-700`} />
+          
+          <div className="relative z-10 flex flex-col gap-8">
+            <div className="flex justify-between items-start">
+              <div className={`w-16 h-16 rounded-3xl bg-white/5 border border-white/10 flex items-center justify-center text-white ${stage.accent} group-hover:scale-110 transition-transform`}>
+                <stage.icon className="w-8 h-8" />
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mb-1">Status: Online</p>
+                <p className={`text-[10px] font-black uppercase tracking-widest ${stage.accent}`}>{stage.metric}</p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.2em]">{stage.subtitle}</p>
+              <h4 className="text-4xl md:text-5xl font-black text-white tracking-tighter leading-none group-hover:text-blue-400 transition-colors">
+                {stage.title}
+              </h4>
+              <p className="text-slate-400 text-lg leading-relaxed font-medium">
+                {stage.description}
+              </p>
+            </div>
+
+            <button 
+              onClick={onStart}
+              className={`flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.3em] ${stage.accent} hover:translate-x-2 transition-transform self-start`}
+            >
+              Enter District <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* Holographic Visualizer */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.8 }}
+        whileInView={{ opacity: 1, scale: 1 }}
+        className="hidden lg:flex w-[45%] items-center justify-center"
+      >
+        <div className="relative w-64 h-64 border border-white/5 rounded-full flex items-center justify-center">
+          <div className="absolute inset-0 rounded-full border border-white/10 animate-ping opacity-20" />
+          <div className="absolute inset-4 rounded-full border border-white/10 animate-spin opacity-40 [animation-duration:8s]" />
+          <div className="absolute inset-8 rounded-full border border-white/10 animate-spin opacity-30 [animation-duration:12s] reverse" />
+          
+          <div className={`w-32 h-32 rounded-3xl bg-white/5 border border-white/10 flex items-center justify-center ${stage.accent} shadow-2xl`}>
+             <stage.techIcon className="w-16 h-16 stroke-[1]" />
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function StatBox({ label, value }: { label: string, value: string }) {
+  return (
+    <div className="space-y-1">
+      <div className="text-white text-3xl font-black tracking-tighter">{value}</div>
+      <div className="text-slate-600 text-[10px] font-black uppercase tracking-[0.2em]">{label}</div>
+    </div>
   );
 }

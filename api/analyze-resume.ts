@@ -82,11 +82,11 @@ export default async function handler(req: any, res: any) {
     };
 
     try {
-      const analysis = await runAnalysis("gemini-3.1-pro-preview");
+      const analysis = await runAnalysis("gemini-1.5-pro");
       res.status(200).json(analysis);
     } catch (proErr) {
       console.warn("Pro model failed, trying Flash:", proErr);
-      const analysis = await runAnalysis("gemini-3-flash-preview");
+      const analysis = await runAnalysis("gemini-1.5-flash");
       res.status(200).json(analysis);
     }
   } catch (err: any) {

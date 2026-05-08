@@ -55,8 +55,10 @@ export default function MentorOnboarding() {
       await addDoc(collection(db, 'mentor_applications'), {
         userId: auth.currentUser.uid,
         email: auth.currentUser.email,
+        name: auth.currentUser.displayName,
         ...formData,
-        status: 'screening',
+        status: 'pending',
+        type: 'mentor',
         evaluation: {
           proactiveness: 0,
           expertise: 0,
@@ -68,11 +70,12 @@ export default function MentorOnboarding() {
 
       // Push to system_notifications for admin reflection
       await addDoc(collection(db, 'system_notifications'), {
-        type: 'mentor_interest',
-        fromEmail: auth.currentUser.email,
-        fromName: auth.currentUser.displayName || 'Wizard Applicant',
-        subject: 'New Mentor Application',
-        message: `WIZARD-SCREEN: ${auth.currentUser.email} applied as ${formData.category} mentor. Experience: ${formData.experience}.`,
+        type: 'mentor_application',
+        userId: auth.currentUser.uid,
+        userName: auth.currentUser.displayName || 'Wizard Applicant',
+        userEmail: auth.currentUser.email,
+        title: 'New Mentor Application',
+        message: `${auth.currentUser.displayName || auth.currentUser.email} applied as ${formData.category} mentor. Experience: ${formData.experience}.`,
         status: 'unread',
         createdAt: serverTimestamp()
       });
@@ -118,17 +121,29 @@ export default function MentorOnboarding() {
 
   if (success) {
     return (
-      <div className="p-20 text-center space-y-8 bg-blue-600 rounded-[60px] text-white shadow-2xl">
+      <div className="p-12 md:p-20 text-center space-y-10 bg-zinc-900 border border-emerald-500/30 rounded-[60px] text-white shadow-2xl relative overflow-hidden">
+        <div className="absolute inset-0 bg-emerald-500/5 blur-[120px] -z-10" />
         <motion.div 
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          className="w-24 h-24 rounded-[32px] bg-white/20 flex items-center justify-center mx-auto scale-110 shadow-2xl overflow-hidden relative"
+          initial={{ scale: 0, rotate: -20 }}
+          animate={{ scale: 1, rotate: 0 }}
+          className="w-24 h-24 rounded-[32px] bg-emerald-500 flex items-center justify-center mx-auto shadow-2xl shadow-emerald-500/20"
         >
-          <CheckCircle2 className="w-12 h-12" />
+          <ShieldCheck className="w-12 h-12 text-white" />
         </motion.div>
-        <div className="space-y-4">
-          <h2 className="text-5xl font-bold font-display tracking-tight">Application Transmitted</h2>
-          <p className="text-xl text-blue-100 max-w-xl mx-auto font-medium">Your credentials have been encrypted and sent to the Head Mentor for strategic screening.</p>
+        
+        <div className="space-y-6">
+          <h2 className="text-4xl md:text-6xl font-black italic tracking-tighter uppercase">Submission Success</h2>
+          <p className="text-lg md:text-xl text-emerald-400 font-bold uppercase tracking-widest">Account submitted successfully</p>
+          <p className="text-zinc-400 max-w-xl mx-auto font-medium">
+            Your application is currently being reviewed by our strategic screening council. 
+            Standard verification window: 24 - 48 hours.
+          </p>
+        </div>
+
+        <div className="pt-8">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[10px] font-black uppercase tracking-widest">
+            Status: Under Review
+          </div>
         </div>
       </div>
     );
@@ -201,6 +216,17 @@ export default function MentorOnboarding() {
                       onChange={(e) => setFormData(p => ({ ...p, experience: e.target.value }))}
                     />
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">LinkedIn Profile URL</label>
+                  <input 
+                    type="url" required
+                    className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium"
+                    placeholder="https://linkedin.com/in/username"
+                    value={formData.linkedin}
+                    onChange={(e) => setFormData(p => ({ ...p, linkedin: e.target.value }))}
+                  />
                 </div>
               </motion.div>
             )}

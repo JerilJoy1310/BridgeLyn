@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Globe, 
@@ -18,10 +18,15 @@ import {
   Trophy,
   Star,
   Camera,
-  AlertCircle
+  AlertCircle,
+  ExternalLink as ExternalLinkIcon,
+  Sparkles
 } from 'lucide-react';
-import { auth } from '../firebase';
+import { auth, db } from '../firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Notification, NotificationType } from './Notification';
+import { sendEmail } from '../services/emailService';
+import * as aiService from '../services/aiService';
 
 interface Conference {
   id: string;
@@ -57,100 +62,12 @@ const MOCK_CONFERENCES: Conference[] = [
     region: 'International',
     banner: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80&w=2070',
     link: 'https://build.microsoft.com/'
-  },
-  {
-    id: '3',
-    title: 'TechCrunch Disrupt',
-    date: 'Oct 28-30, 2024',
-    location: 'San Francisco, CA',
-    type: 'Offline',
-    category: 'Non-Technical',
-    region: 'International',
-    banner: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80&w=2069',
-    link: 'https://techcrunch.com/events/disrupt-2024/'
-  },
-  {
-    id: '4',
-    title: 'PyCon India 2024',
-    date: 'Sep 20-23, 2024',
-    location: 'Bangalore, India',
-    type: 'Offline',
-    category: 'Technical',
-    region: 'India',
-    banner: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://in.pycon.org/2024/'
-  },
-  {
-    id: '5',
-    title: 'AWS re:Invent 2024',
-    date: 'Dec 2-6, 2024',
-    location: 'Las Vegas, NV',
-    type: 'Offline',
-    category: 'Technical',
-    region: 'International',
-    banner: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=2072',
-    link: 'https://reinvent.awsevents.com/'
-  },
-  {
-    id: '6',
-    title: 'KubeCon Europe',
-    date: 'Mar 19-22, 2025',
-    location: 'Paris, France',
-    type: 'Offline',
-    category: 'Technical',
-    region: 'International',
-    banner: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/'
-  },
-  {
-    id: '7',
-    title: 'Figma Config 2024',
-    date: 'June 26-27, 2024',
-    location: 'San Francisco, CA',
-    type: 'Online',
-    category: 'Non-Technical',
-    region: 'International',
-    banner: 'https://images.unsplash.com/photo-1586717791821-3f44a563cc4c?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://config.figma.com/'
-  },
-  {
-    id: '8',
-    title: 'JSConf India',
-    date: 'June 1-2, 2024',
-    location: 'Bangalore, India',
-    type: 'Offline',
-    category: 'Technical',
-    region: 'India',
-    banner: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://jsconf.in/'
-  },
-  {
-    id: '9',
-    title: 'Apple WWDC 24',
-    date: 'June 10-14, 2024',
-    location: 'Cupertino, CA',
-    type: 'Online',
-    category: 'Technical',
-    region: 'International',
-    banner: 'https://images.unsplash.com/photo-1491933382434-500287f9b54b?auto=format&fit=crop&q=80&w=1964',
-    link: 'https://developer.apple.com/wwdc24/'
-  },
-  {
-    id: '10',
-    title: 'React India',
-    date: 'Oct 18-19, 2024',
-    location: 'Goa, India',
-    type: 'Offline',
-    category: 'Technical',
-    region: 'India',
-    banner: 'https://images.unsplash.com/photo-1633356122544-f134324a6cee?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://www.reactindia.io/'
   }
 ];
 
-import { sendEmail } from '../services/emailService';
-
 export default function Conferences() {
+  const [liveConferences, setLiveConferences] = useState<Conference[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'Online' | 'Offline'>('all');
   const [showQuickLook, setShowQuickLook] = useState(false);
   const [registering, setRegistering] = useState<string | null>(null);
@@ -167,8 +84,37 @@ export default function Conferences() {
   const [submittingProof, setSubmittingProof] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
+  
+  useEffect(() => {
+    const fetchLiveEvents = async () => {
+      try {
+        const data = await aiService.fetchLiveEvents();
+        if (data && data.length > 0) {
+          // Adapt AI data to Conference interface if needed
+          const adaptedData = data.map((item: any) => ({
+            id: item.id || String(Math.random()),
+            title: item.title || item.name,
+            date: item.date || 'TBA',
+            location: item.location || 'Hybrid',
+            type: (item.type as any) || 'Online',
+            category: (item.category as any) || 'Technical',
+            region: (item.region as any) || (Math.random() > 0.5 ? 'India' : 'International'),
+            banner: item.banner || `https://images.unsplash.com/photo-1540575861501-7ce0e220bed1?auto=format&fit=crop&q=80&w=2070`,
+            link: item.link || '#'
+          }));
+          setLiveConferences(adaptedData);
+        }
+      } catch (err) {
+        console.error("Failed to fetch live events:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchLiveEvents();
+  }, []);
 
-  const filtered = filter === 'all' ? MOCK_CONFERENCES : MOCK_CONFERENCES.filter(c => c.type === filter);
+  const conferencesToDisplay = liveConferences.length > 0 ? liveConferences : MOCK_CONFERENCES;
+  const filtered = filter === 'all' ? conferencesToDisplay : conferencesToDisplay.filter(c => c.type === filter);
 
   const handleProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -376,7 +322,7 @@ export default function Conferences() {
                       className="group/btn relative w-full h-14 rounded-2xl bg-white/5 border border-white/10 text-white text-sm font-black uppercase tracking-widest flex items-center justify-center gap-3 overflow-hidden hover:bg-white/10 transition-all"
                     >
                       <span className="relative z-10 flex items-center gap-2">
-                         Official Portal <ExternalLink className="w-4 h-4" />
+                         Official Portal <ExternalLinkIcon className="w-4 h-4" />
                       </span>
                     </a>
                   </div>
@@ -635,8 +581,17 @@ export default function Conferences() {
       </div>
 
       <div className="max-w-[1600px] mx-auto space-y-32">
-        {renderSlider("Indian Circuit", filtered.filter(c => c.region === 'India'))}
-        {renderSlider("International Summits", filtered.filter(c => c.region === 'International'))}
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-20 space-y-4">
+             <Loader2 className="w-12 h-12 text-blue-500 animate-spin" />
+             <p className="text-slate-500 font-black uppercase text-xs tracking-[0.3em] animate-pulse">Syncing with Global Protocol...</p>
+          </div>
+        ) : (
+          <>
+            {renderSlider("Indian Circuit", filtered.filter(c => c.region === 'India'))}
+            {renderSlider("International Summits", filtered.filter(c => c.region === 'International'))}
+          </>
+        )}
       </div>
 
       {/* Trust Quote / Banner */}

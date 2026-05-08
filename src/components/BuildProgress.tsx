@@ -26,12 +26,14 @@ export default function BuildProgress() {
         currentProgress += 0.05; // Slow (80-85)
       } else if (currentProgress < 90) {
         currentProgress += 0.12; // Medium speed (85-90)
+      } else if (currentProgress < 94) {
+        currentProgress += 0.08; // Slow crawl towards 94%
       } else {
-        setProgress(90);
+        setProgress(94);
         return;
       }
 
-      if (currentProgress > 90) currentProgress = 90;
+      if (currentProgress > 94) currentProgress = 94;
       setProgress(currentProgress);
       requestAnimationFrame(animate);
     };
@@ -121,7 +123,7 @@ export default function BuildProgress() {
               >
                 <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">{item.label}</p>
                 <p className={`text-xl font-bold ${item.color}`}>
-                  {Math.min(Math.floor((progress / 90) * item.target), item.target)}%
+                  {Math.min(Math.floor((progress / 94) * item.target), item.target)}%
                 </p>
               </motion.div>
             ))}

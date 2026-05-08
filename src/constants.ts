@@ -215,3 +215,69 @@ export const SUCCESS_STORIES = [
     fullStory: "Rohan Mehta, a 22-year-old developer, identified a gap in the digital payment ecosystem for small-scale vendors. He developed a lightweight, secure micro-payment gateway that integrates seamlessly with existing UPI systems. His innovation has empowered local businesses to accept digital payments without high transaction fees, contributing significantly to the Digital India initiative."
   }
 ];
+
+export const MOCK_JOBS = [
+  {
+    title: "Graduate Engineer Trainee",
+    company: "Tech Mahindra",
+    location: "Pune, India",
+    experience: "Fresher",
+    description: "Join our next-gen developer program focusing on cloud architecture and full-stack development. Looking for curious minds with strong foundations in Java or Python.",
+    link: "https://www.techmahindra.com/en-in/careers/"
+  },
+  {
+    title: "Junior Software Engineer",
+    company: "ZOHO Corporation",
+    location: "Chennai, India",
+    experience: "0-1 Years",
+    description: "Building scalable enterprise applications. Strong problem-solving skills and passion for clean code required. Exposure to web technologies is a plus.",
+    link: "https://www.zoho.com/careers/"
+  },
+  {
+    title: "Associate Product Analyst",
+    company: "Paytm",
+    location: "Noida, India",
+    experience: "Fresher",
+    description: "Help us shape the future of digital payments. Analyze user behavior, conduct market research, and work closely with product and engineering teams.",
+    link: "https://paytm.com/careers"
+  }
+];
+
+export const MOCK_EVENTS = [
+  {
+    id: "e1",
+    name: "NASSCOM Technology & Leadership Forum",
+    date: "Feb 20-22, 2025",
+    location: "Mumbai, India",
+    organizer: "NASSCOM",
+    description: "Asia's largest tech leadership forum bringing together global executives, tech entrepreneurs, and policy makers.",
+    link: "https://nasscom.in/events"
+  },
+  {
+    id: "e2",
+    name: "Devfest India 2024",
+    date: "Dec 1-3, 2024",
+    location: "Multi-city / Online",
+    organizer: "GDG India",
+    description: "The largest community-led developer event in India focusing on Google technologies and open source.",
+    link: "https://devfestindia.com"
+  },
+  {
+    id: "e3",
+    name: "AWS Community Day India",
+    date: "Jan 15, 2025",
+    location: "Bangalore, India",
+    organizer: "AWS UG India",
+    description: "A community-led conference for AWS users to share insights, best practices, and network with experts.",
+    link: "https://awsugindia.in"
+  },
+  {
+    id: "e4",
+    name: "Global Tech Summit India",
+    date: "Mar 10-12, 2025",
+    location: "Hyderabad, India",
+    organizer: "Tech Summit Series",
+    description: "Exploring advancements in AI, Robotics, and Sustainable Tech within the Indian ecosystem.",
+    link: "https://globaltechsummit.com"
+  }
+];

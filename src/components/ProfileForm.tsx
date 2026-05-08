@@ -165,6 +165,8 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
         displayName: formData.name,
         photoURL: formData.photoURL,
         profileComplete: true,
+        designation: formData.designation,
+        collegeName: formData.collegeName,
         // Sync matching factors
         expertise: formData.expertise || [],
         interests: formData.interests || [],

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { collection, setDoc, doc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { 
   Users,
@@ -20,10 +20,18 @@ import {
   Trash2,
   Clock,
   Mail,
-  AlertCircle
+  AlertCircle,
+  Trophy,
+  Newspaper,
+  Briefcase,
+  GraduationCap,
+  ExternalLink,
+  Search
 } from 'lucide-react';
 import { Notification, NotificationType } from './Notification';
+import { sendEmail } from '../services/emailService';
 import AdminPortal from './AdminPortal';
+import ProfileForm from './ProfileForm';
 
 export default function SuperAdminPortal() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -31,9 +39,35 @@ export default function SuperAdminPortal() {
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team'>('notifications');
+  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentors' | 'achievements' | 'onboarding' | 'students'>('notifications');
   const [filterMode, setFilterMode] = useState<'pending' | 'all'>('all');
   const [authorizedAdmins, setAuthorizedAdmins] = useState<any[]>([]);
+  const [mentors, setMentors] = useState<any[]>([]);
+  const [achievements, setAchievements] = useState<any[]>([]);
+  const [mentorApps, setMentorApps] = useState<any[]>([]);
+  const [recruiterApps, setRecruiterApps] = useState<any[]>([]);
+  const [students, setStudents] = useState<any[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isMentorModalOpen, setIsMentorModalOpen] = useState(false);
+  const [isAchievementModalOpen, setIsAchievementModalOpen] = useState(false);
+  const [editingMentor, setEditingMentor] = useState<any>(null);
+  const [editingAchievement, setEditingAchievement] = useState<any>(null);
+  const [mentorFormData, setMentorFormData] = useState({
+    name: '',
+    title: '',
+    description: '',
+    image: '',
+    linkedin: '',
+    company: ''
+  });
+  const [achievementFormData, setAchievementFormData] = useState({
+    title: '',
+    author: '',
+    field: '',
+    content: '',
+    image: '',
+    link: ''
+  });
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [isAdminAdding, setIsAdminAdding] = useState(false);
   const [uiNotification, setUiNotification] = useState<{ message: string; type: NotificationType } | null>(null);
@@ -114,6 +148,238 @@ export default function SuperAdminPortal() {
 
     return () => unsub();
   }, [isAuthenticated]);
+
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const unsub = onSnapshot(
+      collection(db, 'mentors'),
+      (snap) => {
+        setMentors(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.GET, 'mentors');
+      }
+    );
+
+    return () => unsub();
+  }, [isAuthenticated]);
+
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const unsub = onSnapshot(
+      collection(db, 'manual_achievements'),
+      (snap) => {
+        setAchievements(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.GET, 'manual_achievements');
+      }
+    );
+
+    return () => unsub();
+  }, [isAuthenticated]);
+
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const unsubMentor = onSnapshot(collection(db, 'mentor_applications'), (snap) => {
+      setMentorApps(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    });
+
+    const unsubRecruiter = onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
+      setRecruiterApps(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    });
+
+    const unsubStudents = onSnapshot(collection(db, 'users'), (snap) => {
+      // Filter for students based on role or if role is missing/student
+      setStudents(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter((u: any) => 
+        !u.role || u.role === 'student' || u.role === 'scholar'
+      ));
+    });
+
+    return () => {
+      unsubMentor();
+      unsubRecruiter();
+      unsubStudents();
+    };
+  }, [isAuthenticated]);
+
+  const handleMentorAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
+    try {
+      await updateDoc(doc(db, 'mentor_applications', appId), { status, updatedAt: serverTimestamp() });
+      
+      // Audit Log
+      await addDoc(collection(db, 'audit_logs'), {
+        action: `MENTOR_${status.toUpperCase()}`,
+        targetEmail: email,
+        targetUserId: userId,
+        appId: appId,
+        performedBy: auth.currentUser?.email,
+        timestamp: serverTimestamp()
+      });
+
+      if (status === 'approved') {
+        const appSnap = await getDoc(doc(db, 'mentor_applications', appId));
+        const appData = appSnap.exists() ? appSnap.data() : {};
+        
+        await updateDoc(doc(db, 'users', userId), { 
+          role: 'mentor',
+          isAuthorized: true,
+          expertise: appData.expertise || [],
+          interests: appData.interests || [],
+          projects: appData.projects || [],
+          company: appData.company || '',
+          experience: appData.experience || ''
+        });
+      }
+      
+      await sendEmail(
+        email,
+        `MENTOR APPLICATION STATUS: ${status.toUpperCase()}`,
+        `<p>Your mentor application screening is complete. Result: <strong>${status}</strong></p>`
+      );
+      setUiNotification({ message: `Mentor application ${status}`, type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setUiNotification({ message: 'Action failed', type: 'error' });
+    }
+  };
+
+  const handleRecruiterAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
+    try {
+      await updateDoc(doc(db, 'recruiter_applications', appId), { 
+        status, 
+        updatedAt: serverTimestamp() 
+      });
+
+      // Audit Log
+      await addDoc(collection(db, 'audit_logs'), {
+        action: `RECRUITER_${status.toUpperCase()}`,
+        targetEmail: email,
+        targetUserId: userId,
+        appId: appId,
+        performedBy: auth.currentUser?.email,
+        timestamp: serverTimestamp()
+      });
+      
+      if (status === 'approved') {
+        const appSnap = await getDoc(doc(db, 'recruiter_applications', appId));
+        const appData = appSnap.exists() ? appSnap.data() : {};
+
+        await updateDoc(doc(db, 'users', userId), { 
+          role: 'recruiter',
+          isAuthorized: true,
+          company: appData.companyName || '',
+          designation: appData.designation || '',
+          industry: appData.industry || '',
+          linkedin: appData.linkedin || ''
+        });
+      }
+      
+      await sendEmail(
+        email,
+        `RECRUITER APPLICATION STATUS: ${status.toUpperCase()}`,
+        `<div style="font-family: sans-serif; padding: 20px;">
+           <h2 style="color: ${status === 'approved' ? '#10b981' : '#ef4444'};">Application ${status.toUpperCase()}</h2>
+           <p>The Bridgelyn Governance Team has reviewed your recruiter application.</p>
+           <p>Outcome: <strong>${status.toUpperCase()}</strong></p>
+           ${status === 'approved' ? '<p>You can now log in to access recruiter tools and talent dashboards.</p>' : '<p>Thank you for your interest. Unfortunately, we cannot approve your application at this time.</p>'}
+         </div>`
+      );
+      setUiNotification({ message: `Recruiter application ${status}`, type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setUiNotification({ message: 'Action failed', type: 'error' });
+    }
+  };
+
+  const handleMentorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      if (editingMentor) {
+        await updateDoc(doc(db, 'mentors', editingMentor.id), {
+          ...mentorFormData,
+          updatedAt: serverTimestamp()
+        });
+        setUiNotification({ message: 'Mentor updated successfully', type: 'success' });
+      } else {
+        const id = mentorFormData.name.toLowerCase().replace(/\s+/g, '-');
+        await setDoc(doc(db, 'mentors', id), {
+          ...mentorFormData,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        setUiNotification({ message: 'New mentor added', type: 'success' });
+      }
+      setIsMentorModalOpen(false);
+      setEditingMentor(null);
+      setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'mentors');
+    }
+  };
+
+  const handleEditMentor = (mentor: any) => {
+    setEditingMentor(mentor);
+    setMentorFormData({
+      name: mentor.name,
+      title: mentor.title,
+      description: mentor.description,
+      image: mentor.image,
+      linkedin: mentor.linkedin,
+      company: mentor.company
+    });
+    setIsMentorModalOpen(true);
+  };
+
+  const handleDeleteMentor = async (id: string) => {
+    if (window.confirm('Erase this mentor from the public directory?')) {
+      try {
+        await deleteDoc(doc(db, 'mentors', id));
+        setUiNotification({ message: 'Mentor deleted', type: 'success' });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, 'mentors');
+      }
+    }
+  };
+
+  const handleAchievementSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      if (editingAchievement) {
+        await updateDoc(doc(db, 'manual_achievements', editingAchievement.id), {
+          ...achievementFormData,
+          updatedAt: serverTimestamp()
+        });
+        setUiNotification({ message: 'Achievement updated', type: 'success' });
+      } else {
+        const id = `ach-${Date.now()}`;
+        await setDoc(doc(db, 'manual_achievements', id), {
+          ...achievementFormData,
+          createdAt: serverTimestamp()
+        });
+        setUiNotification({ message: 'Manual achievement published', type: 'success' });
+      }
+      setIsAchievementModalOpen(false);
+      setEditingAchievement(null);
+      setAchievementFormData({ title: '', author: '', field: '', content: '', image: '', link: '' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'manual_achievements');
+    }
+  };
+
+  const handleDeleteAchievement = async (id: string) => {
+    if (window.confirm('Delete this achievement?')) {
+      try {
+        await deleteDoc(doc(db, 'manual_achievements', id));
+        setUiNotification({ message: 'Achievement removed', type: 'success' });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, 'manual_achievements');
+      }
+    }
+  };
 
   const handleAddAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,6 +513,20 @@ export default function SuperAdminPortal() {
             <Inbox className="w-6 h-6" />
           </button>
           <button 
+            onClick={() => setActiveTab('onboarding')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'onboarding' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Entity Onboarding"
+          >
+            <Briefcase className="w-6 h-6" />
+          </button>
+          <button 
+            onClick={() => setActiveTab('students')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'students' ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Student Directory"
+          >
+            <GraduationCap className="w-6 h-6" />
+          </button>
+          <button 
             onClick={() => setActiveTab('system')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'system' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
           >
@@ -257,6 +537,18 @@ export default function SuperAdminPortal() {
             className={`p-4 rounded-2xl transition-all ${activeTab === 'admin-team' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
           >
             <Users className="w-6 h-6" />
+          </button>
+          <button 
+            onClick={() => setActiveTab('mentors')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'mentors' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+          >
+            <UserCheck className="w-6 h-6" />
+          </button>
+          <button 
+            onClick={() => setActiveTab('achievements')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'achievements' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+          >
+            <Trophy className="w-6 h-6" />
           </button>
         </div>
 
@@ -278,6 +570,20 @@ export default function SuperAdminPortal() {
           <span className="text-[8px] font-black uppercase tracking-widest">Queue</span>
         </button>
         <button 
+          onClick={() => setActiveTab('onboarding')}
+          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'onboarding' ? 'text-indigo-400' : 'text-slate-500'}`}
+        >
+          <Briefcase className="w-6 h-6" />
+          <span className="text-[8px] font-black uppercase tracking-widest">Applying</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('students')}
+          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'students' ? 'text-emerald-400' : 'text-slate-500'}`}
+        >
+          <GraduationCap className="w-6 h-6" />
+          <span className="text-[8px] font-black uppercase tracking-widest">Students</span>
+        </button>
+        <button 
           onClick={() => setActiveTab('system')}
           className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'system' ? 'text-blue-400' : 'text-slate-500'}`}
         >
@@ -290,6 +596,20 @@ export default function SuperAdminPortal() {
         >
           <Users className="w-6 h-6" />
           <span className="text-[8px] font-black uppercase tracking-widest">Admins</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('mentors')}
+          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'mentors' ? 'text-blue-400' : 'text-slate-500'}`}
+        >
+          <UserCheck className="w-6 h-6" />
+          <span className="text-[8px] font-black uppercase tracking-widest">Mentors</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('achievements')}
+          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'achievements' ? 'text-blue-400' : 'text-slate-500'}`}
+        >
+          <Trophy className="w-6 h-6" />
+          <span className="text-[8px] font-black uppercase tracking-widest">News</span>
         </button>
         <button 
           onClick={() => setIsAuthenticated(false)}
@@ -316,7 +636,226 @@ export default function SuperAdminPortal() {
         </header>
 
         <AnimatePresence mode="wait">
-          {activeTab === 'notifications' ? (
+          {activeTab === 'onboarding' ? (
+            <motion.div
+              key="onboarding"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-12"
+            >
+              <div>
+                <h2 className="text-3xl font-bold mb-8 flex items-center gap-3">
+                  <Briefcase className="w-8 h-8 text-indigo-400" /> Mentor Applications
+                </h2>
+                <div className="grid grid-cols-1 gap-6">
+                  {mentorApps.length === 0 ? (
+                    <p className="text-slate-500 py-12 text-center bg-white/5 rounded-3xl border border-dashed border-white/10">No mentor applications found.</p>
+                  ) : (
+                    mentorApps.map(app => (
+                      <div key={app.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 flex flex-col md:flex-row gap-8 items-start md:items-center">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-2">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest ${app.status === 'pending' ? 'bg-amber-500/10 text-amber-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
+                              {app.status || 'pending'}
+                            </span>
+                          </div>
+                          <h4 className="text-2xl font-bold text-white mb-1">{app.fullName || app.name || 'External Mentor'}</h4>
+                          <p className="text-slate-400 font-medium mb-1">{app.email}</p>
+                          <p className="text-indigo-400 text-sm font-bold mb-4">{app.designation} @ {app.company}</p>
+                          
+                          <div className="grid grid-cols-2 gap-4 mb-6 text-xs bg-black/20 p-4 rounded-2xl border border-white/5">
+                            <div>
+                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">Experience</p>
+                              <p className="text-slate-200 font-bold">{app.experience} Years</p>
+                            </div>
+                            <div>
+                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">Location</p>
+                              <p className="text-slate-200 font-bold">{app.location}</p>
+                            </div>
+                            <div className="col-span-2">
+                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">LinkedIn</p>
+                              <a href={app.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 font-bold flex items-center gap-1.5 hover:underline">
+                                {app.linkedin} <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2 mb-4">
+                            {(app.expertise || [app.specialization]).filter(Boolean).map((exp: string) => (
+                              <span key={exp} className="px-3 py-1 rounded-full bg-blue-500/10 text-[10px] font-bold text-blue-300 border border-blue-500/20">{exp}</span>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex gap-3">
+                          {app.status === 'pending' && (
+                            <>
+                              <button 
+                                onClick={() => handleMentorAction(app.id, 'approved', app.email, app.userId)}
+                                className="px-6 py-3 rounded-2xl bg-emerald-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-emerald-500"
+                              >
+                                Approve
+                              </button>
+                              <button 
+                                onClick={() => handleMentorAction(app.id, 'rejected', app.email, app.userId)}
+                                className="px-6 py-3 rounded-2xl bg-red-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-red-500"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h2 className="text-3xl font-bold mb-8 flex items-center gap-3">
+                  <Users className="w-8 h-8 text-blue-400" /> Recruiter Applications
+                </h2>
+                <div className="grid grid-cols-1 gap-6">
+                  {recruiterApps.length === 0 ? (
+                    <p className="text-slate-500 py-12 text-center bg-white/5 rounded-3xl border border-dashed border-white/10">No recruiter applications found.</p>
+                  ) : (
+                    recruiterApps.map(app => (
+                      <div key={app.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 flex flex-col md:flex-row gap-8 items-start md:items-center">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-2">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest ${app.status === 'pending' ? 'bg-amber-500/10 text-amber-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
+                              {app.status || 'pending'}
+                            </span>
+                          </div>
+                          <h4 className="text-2xl font-bold text-white mb-1">{app.fullName || app.name || app.companyName}</h4>
+                          <p className="text-slate-400 font-medium mb-1">{app.email}</p>
+                          <p className="text-emerald-400 text-sm font-bold mb-4">{app.designation} @ {app.companyName}</p>
+
+                          <div className="grid grid-cols-2 gap-4 mb-6 text-xs bg-black/20 p-4 rounded-2xl border border-white/5">
+                            <div>
+                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">Experience</p>
+                              <p className="text-slate-200 font-bold">{app.experience} Years</p>
+                            </div>
+                            <div>
+                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">Contact</p>
+                              <p className="text-slate-200 font-bold">{app.phone || 'N/A'}</p>
+                            </div>
+                            <div className="col-span-2">
+                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">LinkedIn</p>
+                              <a href={app.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 font-bold flex items-center gap-1.5 hover:underline">
+                                {app.linkedin} <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex gap-3">
+                          {app.status === 'pending' && (
+                            <>
+                              <button 
+                                onClick={() => handleRecruiterAction(app.id, 'approved', app.email, app.userId)}
+                                className="px-6 py-3 rounded-2xl bg-emerald-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-emerald-500"
+                              >
+                                Approve
+                              </button>
+                              <button 
+                                onClick={() => handleRecruiterAction(app.id, 'rejected', app.email, app.userId)}
+                                className="px-6 py-3 rounded-2xl bg-red-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-red-500"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          ) : activeTab === 'students' ? (
+            <motion.div
+              key="students"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-8"
+            >
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+                <h2 className="text-3xl font-bold flex items-center gap-3">
+                  <GraduationCap className="w-8 h-8 text-emerald-400" /> Student Matrix
+                </h2>
+                <div className="relative group w-full md:w-96">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input 
+                    type="text"
+                    placeholder="Search by name, email, or college..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                  />
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-white/5">
+                <table className="w-full text-left border-collapse min-w-[800px]">
+                  <thead>
+                    <tr className="border-b border-white/10 bg-white/5">
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Scholar Identity</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Institution / Path</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Signup Link</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {students
+                      .filter(s => 
+                        s.displayName?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                        s.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        s.collegeName?.toLowerCase().includes(searchQuery.toLowerCase())
+                      )
+                      .map(student => (
+                      <tr key={student.id} className="group hover:bg-white/5 transition-all">
+                        <td className="px-8 py-8">
+                          <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 font-bold border border-blue-500/10">
+                              {student.displayName?.[0] || student.email?.[0]}
+                            </div>
+                            <div>
+                                <p className="font-bold text-white text-lg">{student.displayName || 'Unnamed Scholar'}</p>
+                                <p className="text-xs text-slate-500">{student.email}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-8 py-8">
+                           <p className="text-sm text-slate-200 font-bold mb-1">{student.collegeName || 'General Path'}</p>
+                           <p className="text-xs text-emerald-400 font-black uppercase tracking-widest">{student.designation || 'Scholar'}</p>
+                        </td>
+                        <td className="px-8 py-8">
+                           <div className="flex flex-col gap-1">
+                             <p className="text-[10px] text-white font-mono">{student.loginMethod || 'GOOGLE_AUTH'}</p>
+                             <p className="text-[10px] text-slate-500 font-mono italic">
+                               {student.createdAt?.toDate ? new Date(student.createdAt.toDate()).toLocaleDateString() : 'N/A'}
+                             </p>
+                           </div>
+                        </td>
+                        <td className="px-8 py-8">
+                          <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${student.isAuthorized ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-500/10 text-slate-400'}`}>
+                            {student.isAuthorized ? 'Vetted' : 'Awaiting'}
+                          </span>
+                        </td>
+                        <td className="px-8 py-8 text-right">
+                           <button className="p-3 rounded-xl bg-white/5 text-slate-500 hover:text-blue-400 transition-all">
+                              <ExternalLink className="w-4 h-4" />
+                           </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          ) : activeTab === 'notifications' ? (
             <motion.div 
               key="notifications"
               initial={{ opacity: 0, y: 20 }}
@@ -449,6 +988,337 @@ export default function SuperAdminPortal() {
                   ))}
                 </div>
               )}
+            </motion.div>
+          ) : activeTab === 'mentors' ? (
+            <motion.div 
+              key="mentors"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-8"
+            >
+              <div className="flex items-center justify-between mb-8 pb-4 border-b border-white/5">
+                <h2 className="text-2xl font-bold flex items-center gap-3">
+                  <UserCheck className="w-6 h-6 text-blue-400" /> Public Mentor Directory
+                </h2>
+                <button 
+                  onClick={() => {
+                    setEditingMentor(null);
+                    setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '' });
+                    setIsMentorModalOpen(true);
+                  }}
+                  className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2"
+                >
+                  <Users className="w-4 h-4" /> Add Mentor
+                </button>
+              </div>
+
+              {/* Mentor Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {mentors.map(mentor => (
+                  <div key={mentor.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 group hover:border-blue-500/30 transition-all">
+                    <div className="flex items-center gap-6 mb-6">
+                      <div className="w-20 h-20 rounded-3xl overflow-hidden bg-black border border-white/10">
+                        <img src={mentor.image || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop'} alt={mentor.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                      </div>
+                      <div>
+                        <h4 className="text-xl font-bold text-white">{mentor.name}</h4>
+                        <p className="text-xs text-blue-400 font-black uppercase tracking-widest">{mentor.title}</p>
+                        <p className="text-[10px] text-slate-500 font-medium">{mentor.company}</p>
+                      </div>
+                    </div>
+                    <p className="text-sm text-slate-400 line-clamp-3 mb-6 italic">"{mentor.description}"</p>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => handleEditMentor(mentor)}
+                        className="flex-1 py-3 rounded-xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all"
+                      >
+                        Edit
+                      </button>
+                      <button 
+                        onClick={() => handleDeleteMentor(mentor.id)}
+                        className="flex-1 py-3 rounded-xl bg-red-500/10 border border-red-500/10 text-red-500 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Add/Edit Modal */}
+              <AnimatePresence>
+                {isMentorModalOpen && (
+                  <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 sm:p-12">
+                    <motion.div 
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      onClick={() => setIsMentorModalOpen(false)}
+                      className="absolute inset-0 bg-[#020617]/80 backdrop-blur-xl"
+                    />
+                    <motion.div 
+                      initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                      className="relative w-full max-w-2xl bg-[#0a0a0a] border border-white/10 rounded-[40px] p-8 md:p-12 shadow-2xl overflow-y-auto max-h-[90vh]"
+                    >
+                      <h3 className="text-3xl font-bold text-white mb-8">{editingMentor ? 'Edit Mentor' : 'Add New Mentor'}</h3>
+                      <form onSubmit={handleMentorSubmit} className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Full Name</label>
+                            <input 
+                              required
+                              value={mentorFormData.name}
+                              onChange={(e) => setMentorFormData({...mentorFormData, name: e.target.value})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="Dr. Sarah Johnson"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Job Title</label>
+                            <input 
+                              required
+                              value={mentorFormData.title}
+                              onChange={(e) => setMentorFormData({...mentorFormData, title: e.target.value})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="Principal AI Engineer"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Company/Institution</label>
+                            <input 
+                              value={mentorFormData.company}
+                              onChange={(e) => setMentorFormData({...mentorFormData, company: e.target.value})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="OpenAI"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">LinkedIn URL</label>
+                            <input 
+                              value={mentorFormData.linkedin}
+                              onChange={(e) => setMentorFormData({...mentorFormData, linkedin: e.target.value})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="https://linkedin.com/in/..."
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Image URL</label>
+                          <input 
+                            required
+                            value={mentorFormData.image}
+                            onChange={(e) => setMentorFormData({...mentorFormData, image: e.target.value})}
+                            className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                            placeholder="https://images.unsplash.com/..."
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Professional Bio</label>
+                          <textarea 
+                            required
+                            value={mentorFormData.description}
+                            onChange={(e) => setMentorFormData({...mentorFormData, description: e.target.value})}
+                            rows={4}
+                            className="w-full bg-white/5 border border-white/10 rounded-3xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50 resize-none"
+                            placeholder="Briefly describe the mentor's expertise and impact..."
+                          />
+                        </div>
+
+                        <div className="flex gap-4 pt-4">
+                          <button 
+                            type="button"
+                            onClick={() => setIsMentorModalOpen(false)}
+                            className="flex-1 py-4 rounded-2xl bg-white/5 text-white font-black uppercase text-xs tracking-widest hover:bg-white/10"
+                          >
+                            Cancel
+                          </button>
+                          <button 
+                            type="submit"
+                            className="flex-2 py-4 rounded-2xl bg-blue-600 text-white font-black uppercase text-xs tracking-widest hover:bg-blue-500 shadow-xl"
+                          >
+                            {editingMentor ? 'Update Entity' : 'Publish Mentor'}
+                          </button>
+                        </div>
+                      </form>
+                    </motion.div>
+                  </div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          ) : activeTab === 'achievements' ? (
+            <motion.div 
+              key="achievements"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-8"
+            >
+              <div className="flex items-center justify-between mb-8 pb-4 border-b border-white/5">
+                <h2 className="text-2xl font-bold flex items-center gap-3">
+                  <Trophy className="w-6 h-6 text-blue-400" /> Manual Success Stories
+                </h2>
+                <button 
+                  onClick={() => {
+                    setEditingAchievement(null);
+                    setAchievementFormData({ title: '', author: '', field: '', content: '', image: '', link: '' });
+                    setIsAchievementModalOpen(true);
+                  }}
+                  className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2"
+                >
+                  <Newspaper className="w-4 h-4" /> Add Achievement
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {achievements.map(ach => (
+                  <div key={ach.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 group hover:border-amber-500/30 transition-all">
+                    <div className="flex items-center gap-4 mb-6">
+                      <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500">
+                        <Trophy className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <h4 className="text-lg font-bold text-white">{ach.author}</h4>
+                        <p className="text-[10px] text-slate-500 font-medium">{ach.field}</p>
+                      </div>
+                    </div>
+                    <h3 className="text-xl font-bold text-white mb-4 line-clamp-2">{ach.title}</h3>
+                    <p className="text-sm text-slate-400 line-clamp-3 mb-6 italic">"{ach.content}"</p>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => {
+                          setEditingAchievement(ach);
+                          setAchievementFormData({ ...ach });
+                          setIsAchievementModalOpen(true);
+                        }}
+                        className="flex-1 py-3 rounded-xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest hover:bg-white/10"
+                      >
+                        Edit
+                      </button>
+                      <button 
+                        onClick={() => handleDeleteAchievement(ach.id)}
+                        className="flex-1 py-3 rounded-xl bg-red-500/10 border border-red-500/10 text-red-500 text-[10px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Achievement Modal */}
+              <AnimatePresence>
+                {isAchievementModalOpen && (
+                  <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 sm:p-12">
+                    <motion.div 
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      onClick={() => setIsAchievementModalOpen(false)}
+                      className="absolute inset-0 bg-[#020617]/80 backdrop-blur-xl"
+                    />
+                    <motion.div 
+                      initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                      className="relative w-full max-w-2xl bg-[#0a0a0a] border border-white/10 rounded-[40px] p-8 md:p-12 shadow-2xl overflow-y-auto max-h-[90vh]"
+                    >
+                      <h3 className="text-3xl font-bold text-white mb-8">{editingAchievement ? 'Edit Achievement' : 'Publish Achievement'}</h3>
+                      <form onSubmit={handleAchievementSubmit} className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Student Name</label>
+                            <input 
+                              required
+                              value={achievementFormData.author}
+                              onChange={(e) => setAchievementFormData({...achievementFormData, author: e.target.value})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="Ananya Sharma"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Field/Domain</label>
+                            <input 
+                              required
+                              value={achievementFormData.field}
+                              onChange={(e) => setAchievementFormData({...achievementFormData, field: e.target.value})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="AI Research"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Headline/Title</label>
+                          <input 
+                            required
+                            value={achievementFormData.title}
+                            onChange={(e) => setAchievementFormData({...achievementFormData, title: e.target.value})}
+                            className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                            placeholder="Selected for Google Summer of Code '24"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Content/Summary</label>
+                          <textarea 
+                            required
+                            value={achievementFormData.content}
+                            onChange={(e) => setAchievementFormData({...achievementFormData, content: e.target.value})}
+                            rows={4}
+                            className="w-full bg-white/5 border border-white/10 rounded-3xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50 resize-none"
+                            placeholder="Describe the achievement in detail..."
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Source URL (Optional)</label>
+                            <input 
+                              value={achievementFormData.link}
+                              onChange={(e) => setAchievementFormData({...achievementFormData, link: e.target.value})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="https://news.com/..."
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Image URL (Optional)</label>
+                            <input 
+                              value={achievementFormData.image}
+                              onChange={(e) => setAchievementFormData({...achievementFormData, image: e.target.value})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="https://images.unsplash.com/..."
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex gap-4 pt-4">
+                          <button 
+                            type="button"
+                            onClick={() => setIsAchievementModalOpen(false)}
+                            className="flex-1 py-4 rounded-2xl bg-white/5 text-white font-black uppercase text-xs tracking-widest hover:bg-white/10"
+                          >
+                            Cancel
+                          </button>
+                          <button 
+                            type="submit"
+                            className="flex-2 py-4 rounded-2xl bg-blue-600 text-white font-black uppercase text-xs tracking-widest hover:bg-blue-500 shadow-xl"
+                          >
+                            {editingAchievement ? 'Update Achievement' : 'Publish News'}
+                          </button>
+                        </div>
+                      </form>
+                    </motion.div>
+                  </div>
+                )}
+              </AnimatePresence>
             </motion.div>
           ) : activeTab === 'admin-team' ? (
             <motion.div

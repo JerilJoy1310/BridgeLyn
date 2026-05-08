@@ -18,19 +18,17 @@ import {
   MessageSquare
 } from 'lucide-react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, handleFirestoreError, OperationType } from '../firebase';
 
 interface Mentor {
   id: string;
-  displayName: string;
-  role: string;
-  photoURL: string;
-  email: string;
-  bio?: string;
+  name: string;
+  title: string;
+  description: string;
+  image: string;
+  linkedin?: string;
   company?: string;
-  jobTitle?: string;
   skills?: string[];
-  experience?: string;
 }
 
 export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
@@ -39,61 +37,55 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [isTableExpanded, setIsTableExpanded] = useState(false);
 
-  // Featured mentors (the first 3 found or hardcoded placeholders if none)
-  const featuredMentors = mentors.length >= 3 ? mentors.slice(0, 3) : [
-    {
-      id: '1',
-      displayName: 'Arjun Mehta',
-      photoURL: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400',
-      company: 'Google',
-      jobTitle: 'Senior Software Engineer',
-      bio: 'Expert in distributed systems and cloud architecture. Passionate about mentoring the next generation of Indian tech talent.',
-      skills: ['Distributed Systems', 'Go', 'Kubernetes'],
-      role: 'mentor',
-      email: 'arjun@google.com'
-    },
-    {
-      id: '2',
-      displayName: 'Priya Sharma',
-      photoURL: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=400',
-      company: 'Meta',
-      jobTitle: 'Product Designer',
-      bio: 'Crafting intuitive user experiences for millions. Specializing in mobile-first design and accessibility.',
-      skills: ['UI/UX', 'Figma', 'Product Strategy'],
-      role: 'mentor',
-      email: 'priya@meta.com'
-    },
-    {
-      id: '3',
-      displayName: 'Vikram Singh',
-      photoURL: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=400',
-      company: 'Microsoft',
-      jobTitle: 'AI Research Lead',
-      bio: 'Pioneering advancements in Large Language Models. Bridging the gap between academic research and product innovation.',
-      skills: ['Machine Learning', 'NLP', 'Python'],
-      role: 'mentor',
-      email: 'vikram@microsoft.com'
-    }
-  ];
-
   useEffect(() => {
-    const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
-    const unsub = onSnapshot(q, (snap) => {
+    const unsub = onSnapshot(collection(db, 'mentors'), (snap) => {
       const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
       setMentors(mentorData);
       setLoading(false);
+    }, (err) => {
+      handleFirestoreError(err, OperationType.GET, 'mentors');
     });
     return () => unsub();
   }, []);
 
+  const featuredMentors = mentors.length > 0 ? mentors.slice(0, 3) : [
+    {
+      id: '1',
+      name: 'Arjun Mehta',
+      image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=400',
+      company: 'Google',
+      title: 'Senior Software Engineer',
+      description: 'Expert in distributed systems and cloud architecture. Passionate about mentoring the next generation of Indian tech talent.',
+      skills: ['Distributed Systems', 'Go', 'Kubernetes']
+    },
+    {
+      id: '2',
+      name: 'Priya Sharma',
+      image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=400',
+      company: 'Meta',
+      title: 'Product Designer',
+      description: 'Crafting intuitive user experiences for millions. Specializing in mobile-first design and accessibility.',
+      skills: ['UI/UX', 'Figma', 'Product Strategy']
+    },
+    {
+      id: '3',
+      name: 'Vikram Singh',
+      image: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=400',
+      company: 'Microsoft',
+      title: 'AI Research Lead',
+      description: 'Pioneering advancements in Large Language Models. Bridging the gap between academic research and product innovation.',
+      skills: ['Machine Learning', 'NLP', 'Python']
+    }
+  ];
+
   const filteredMentors = mentors.filter(m => 
-    m.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    m.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     m.company?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    m.jobTitle?.toLowerCase().includes(searchTerm.toLowerCase())
+    m.title?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
-    <div className="min-h-screen bg-[#020617] pt-32 pb-20 px-6 overflow-hidden">
+    <section id="our-mentors" className="relative py-24 px-6 overflow-hidden bg-[#020617]">
       {/* Background Decorations */}
       <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-blue-600/5 rounded-full blur-[120px] -z-10" />
       <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-indigo-600/5 rounded-full blur-[100px] -z-10" />
@@ -145,8 +137,8 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                   <div className="relative">
                     <div className="w-24 h-24 rounded-3xl overflow-hidden border-2 border-white/10 group-hover:border-blue-500/50 transition-all duration-500 shadow-2xl">
                       <img 
-                        src={mentor.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.displayName)}&background=random`} 
-                        alt={mentor.displayName} 
+                        src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=random`} 
+                        alt={mentor.name} 
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                         referrerPolicy="no-referrer"
                       />
@@ -156,9 +148,11 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <button className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all">
-                      <Linkedin className="w-4 h-4" />
-                    </button>
+                    {mentor.linkedin && (
+                      <a href={mentor.linkedin} target="_blank" rel="noopener noreferrer" className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-400 hover:text-blue-400 hover:bg-white/10 transition-all">
+                        <Linkedin className="w-4 h-4" />
+                      </a>
+                    )}
                     <button className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all">
                       <Globe className="w-4 h-4" />
                     </button>
@@ -167,10 +161,10 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
 
                 <div className="space-y-4">
                   <div>
-                    <h3 className="text-2xl font-black text-white tracking-tight leading-none mb-2">{mentor.displayName}</h3>
+                    <h3 className="text-2xl font-black text-white tracking-tight leading-none mb-2">{mentor.name}</h3>
                     <div className="flex items-center gap-2">
                       <div className="px-2.5 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest">
-                        {mentor.jobTitle}
+                        {mentor.title}
                       </div>
                       <span className="text-slate-600 text-xs font-black uppercase tracking-widest">@</span>
                       <span className="text-blue-400 text-xs font-black uppercase tracking-widest">{mentor.company}</span>
@@ -178,7 +172,7 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                   </div>
 
                   <p className="text-slate-400 text-sm leading-relaxed font-medium line-clamp-3">
-                    {mentor.bio || "Dedicated mentor with extensive experience in the tech industry, focusing on helping students bridge the gap between academia and career."}
+                    {mentor.description}
                   </p>
 
                   <div className="flex flex-wrap gap-2 pt-2">
@@ -247,13 +241,13 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                         <div className="flex items-center gap-6">
                           <div className="w-14 h-14 rounded-2xl overflow-hidden border border-white/10 group-hover:border-blue-500/50 transition-all">
                             <img 
-                              src={mentor.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.displayName)}&background=random`} 
-                              alt={mentor.displayName} 
+                              src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=random`} 
+                              alt={mentor.name} 
                               className="w-full h-full object-cover"
                             />
                           </div>
                           <div>
-                            <p className="font-bold text-white text-xl tracking-tight mb-1">{mentor.displayName}</p>
+                            <p className="font-bold text-white text-xl tracking-tight mb-1">{mentor.name}</p>
                             <div className="flex items-center gap-2">
                               <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
                               <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Verified Expert</p>
@@ -263,7 +257,7 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                       </td>
                       <td className="px-8 py-8">
                         <div className="space-y-1.5">
-                          <div className="text-white font-bold text-sm tracking-tight">{mentor.jobTitle || 'Industry Professional'}</div>
+                          <div className="text-white font-bold text-sm tracking-tight">{mentor.title || 'Industry Professional'}</div>
                           <div className="flex items-center gap-2 text-blue-400 font-bold text-[10px] tracking-widest uppercase">
                             <Building2 className="w-3 h-3" />
                             {mentor.company || 'Confidential'}
@@ -318,6 +312,6 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

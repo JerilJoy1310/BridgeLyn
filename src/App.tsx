@@ -68,25 +68,41 @@ import { AboutCreator } from './components/AboutCreator';
 import SuperAdminPortal from './components/SuperAdminPortal';
 import ContactModal from './components/ContactModal';
 import OurMentors from './components/OurMentors';
+import MentorCarousel from './components/MentorCarousel';
+import LiveHighway from './components/LiveHighway';
+import ProfessionalVerification from './components/ProfessionalVerification';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { ADMIN_EMAIL } from './services/emailService';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { syncToSheets } from './lib/sheets';
 
+type ViewType = 'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker' | 'admin_portal' | 'mentors';
+
 export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeMegaMenu, setActiveMegaMenu] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [view, setView] = useState<'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker' | 'admin_portal' | 'mentors'>('landing');
+  const [view, setView] = useState<ViewType>(() => {
+    const saved = localStorage.getItem('bridgelyn_view');
+    const allowed: ViewType[] = ['landing', 'dashboard', 'showcase', 'eligibility', 'apply', 'auth', 'jobs', 'resume-checker', 'admin_portal', 'mentors'];
+    return (saved && allowed.includes(saved as ViewType)) ? (saved as ViewType) : 'landing';
+  });
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [user, loading, error] = useAuthState(auth);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [applicationStatus, setApplicationStatus] = useState<'pending' | 'reviewing' | 'approved' | 'rejected' | null>(null);
   const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
   const [isAdminWhitelisted, setIsAdminWhitelisted] = useState<boolean>(false);
   const [isWhitelistLoading, setIsWhitelistLoading] = useState<boolean>(true);
   const [authBlockingError, setAuthBlockingError] = useState<string | null>(null);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [showVerificationPopup, setShowVerificationPopup] = useState(false);
+  const [pendingUserRole, setPendingUserRole] = useState<'mentor' | 'recruiter' | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem('bridgelyn_view', view);
+  }, [view]);
 
   useEffect(() => {
     // Secret Route Detection
@@ -180,6 +196,26 @@ export default function App() {
               lastActive: serverTimestamp()
             }).catch(e => console.error("Error updating online status:", e));
           }
+          
+          // Role determination
+          setUserRole(data.role);
+
+          // Verification Check for Mentors and Recruiters
+          if (data.role === 'mentor' || data.role === 'recruiter') {
+            if (!data.applicationSubmitted) {
+              setPendingUserRole(data.role as any);
+              setShowVerificationPopup(true);
+            } else if (data.approvalStatus === 'pending') {
+              setApplicationStatus('pending');
+            } else if (data.approvalStatus === 'rejected') {
+              setApplicationStatus('rejected');
+            } else {
+              setApplicationStatus('approved');
+            }
+          } else {
+            setApplicationStatus('approved');
+          }
+
           // If special admin is somehow not admin or not authorized, fix it
           const isCurrentAdmin = data.role === 'admin' || data.role === 'super_admin' || data.role === 'editor';
           if (isSpecialAdmin && (!isCurrentAdmin || !data.isAuthorized)) {
@@ -192,6 +228,26 @@ export default function App() {
             setUserRole('student');
           } else {
             setUserRole(data.role);
+          }
+
+          // 1.1 Check Application Status for Mentors/Recruiters
+          if (data.role === 'mentor' || data.role === 'recruiter') {
+            const collectionName = data.role === 'mentor' ? 'mentor_applications' : 'recruiter_applications';
+            const appRef = doc(db, collectionName, user.uid);
+            const unsubApp = onSnapshot(appRef, (appSnap) => {
+              if (appSnap.exists()) {
+                setApplicationStatus(appSnap.data().status);
+              } else {
+                setApplicationStatus(null); // No application yet
+              }
+            });
+            return () => {
+              unsubUser();
+              unsubProfile();
+              unsubApp();
+            };
+          } else {
+            setApplicationStatus('approved'); // Students/Admins don't need this specific check for now per user request
           }
         }
       }, (err) => {
@@ -280,6 +336,27 @@ export default function App() {
       <SecurityLayer />
 
       <AnimatePresence>
+        {showVerificationPopup && pendingUserRole && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-6"
+          >
+            <ProfessionalVerification 
+              role={pendingUserRole}
+              onComplete={() => setShowVerificationPopup(false)}
+              onCancel={() => {
+                setShowVerificationPopup(false);
+                logout();
+                setView('landing');
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {authBlockingError && (
           <motion.div 
             initial={{ opacity: 0 }}
@@ -324,6 +401,7 @@ export default function App() {
               onBack={() => setView('landing')} 
               userRole={userRole} 
               user={user}
+              applicationStatus={applicationStatus}
               onViewShowcase={(uid) => {
                 setSelectedStudentId(uid);
                 setView('showcase');
@@ -809,6 +887,15 @@ export default function App() {
       {/* Build Progress Section */}
       <BuildProgress />
 
+      {/* Our Mentors Section */}
+      <OurMentors onShowAuth={() => setView('auth')} />
+
+      {/* Mentor Scrolling Section */}
+      <MentorCarousel />
+      
+      {/* AI Live Network Section */}
+      <LiveHighway />
+
       {/* Conferences Section */}
       <Conferences />
 
@@ -824,7 +911,6 @@ export default function App() {
         onShowAuth={() => setView('auth')} 
         onShowProfile={() => setView('dashboard')} 
       />
-      <NewsRoom />
       <FiresideChat />
       <EmotionalSupport 
         user={user} 
