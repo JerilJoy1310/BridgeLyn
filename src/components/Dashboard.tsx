@@ -348,6 +348,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                     <img 
                       src={`https://api.dicebear.com/7.x/adventurer/svg?seed=${user?.email || 'guest'}&backgroundColor=b6e3f4,c0aede,d1d4f9`} 
                       alt="Avatar"
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
                   </div>

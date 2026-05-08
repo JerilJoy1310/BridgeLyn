@@ -248,6 +248,7 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                             <img 
                               src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=020617&color=fff&bold=true&size=256`} 
                               alt={mentor.name} 
+                              referrerPolicy="no-referrer"
                               className="w-full h-full object-cover"
                             />
                           </div>
