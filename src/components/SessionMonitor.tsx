@@ -9,9 +9,17 @@ export default function SessionMonitor() {
   const [loginTime] = useState(Date.now());
   const [duration, setDuration] = useState('00:00:00');
   const [onlineStats, setOnlineStats] = useState({ mentors: 0, students: 0, recruiters: 0, admins: 0 });
+  const [totalMentors, setTotalMentors] = useState(0);
 
   useEffect(() => {
-    // Only listen if user is authenticated
+    // 1. Listen for total mentors in directory
+    const unsubMentors = onSnapshot(collection(db, 'mentors'), (snap) => {
+      setTotalMentors(snap.size);
+    }, (err) => {
+      console.warn("SessionMonitor: Mentors count unavailable", err.message);
+    });
+
+    // 2. Listen for online status
     const unsubAuth = auth.onAuthStateChanged((user) => {
       if (user) {
         const q = query(collection(db, 'users'), where('status', '==', 'online'));
@@ -50,7 +58,10 @@ export default function SessionMonitor() {
       }
     });
 
-    return () => unsubAuth();
+    return () => {
+      unsubMentors();
+      unsubAuth();
+    };
   }, []);
 
   useEffect(() => {
@@ -104,24 +115,24 @@ export default function SessionMonitor() {
           </span>
         </div>
 
-        {/* Live Online Counts */}
+        {/* Live Online Counts/Directory Stats */}
         <div className="hidden lg:flex items-center gap-6">
           <div className="flex items-center gap-2">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+            <div className={`w-1.5 h-1.5 rounded-full ${totalMentors > 0 ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-slate-700'}`} />
             <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
-              <Users className="w-3 h-3" /> Mentors: <span className="text-white">{onlineStats.mentors}</span>
+              <Users className="w-3 h-3" /> Mentors: <span className="text-white">{totalMentors}</span>
             </span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
             <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
-              <GraduationCap className="w-3 h-3" /> Students: <span className="text-white">{onlineStats.students}</span>
+              <GraduationCap className="w-3 h-3" /> Students Online: <span className="text-white">{onlineStats.students}</span>
             </span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.5)]" />
             <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
-              <Briefcase className="w-3 h-3" /> Recruiters: <span className="text-white">{onlineStats.recruiters}</span>
+              <Briefcase className="w-3 h-3" /> Recruiters Online: <span className="text-white">{onlineStats.recruiters}</span>
             </span>
           </div>
           {onlineStats.admins > 0 && (

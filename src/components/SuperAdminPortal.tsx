@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
-import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc } from 'firebase/firestore';
+import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc, getDocs, writeBatch } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { 
   Users,
@@ -191,7 +191,12 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
     const unsub = onSnapshot(
       collection(db, 'mentors'),
       (snap) => {
-        const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        console.log(`[SuperAdmin] Mentors sync: ${snap.docs.length} found`);
+        const mentorList = snap.docs.map(doc => {
+          const d = doc.data();
+          if (!d.name) console.warn("Mentor document missing name:", doc.id, d);
+          return { id: doc.id, ...d };
+        }) as Mentor[];
         // Sort by order field, fallback to 0
         setMentors(mentorList.sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)));
       },
@@ -202,6 +207,67 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
 
     return () => unsub();
   }, [isAuthenticated]);
+
+  const handleRepairMentorOrder = async () => {
+    setUiNotification({ message: 'Repairing directory ordering...', type: 'info' });
+    try {
+      const updates = mentors.map((mentor, index) => {
+        const mentorRef = doc(db, 'mentors', mentor.id);
+        return updateDoc(mentorRef, { order: index });
+      });
+      await Promise.all(updates);
+      setUiNotification({ message: 'Directory order repaired successfully.', type: 'success' });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, 'mentors');
+    }
+  };
+
+  const handleImportMentorsFromUsers = async () => {
+    setUiNotification({ message: 'Syncing mentors from user accounts...', type: 'info' });
+    try {
+      const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
+      const querySnapshot = await getDocs(q);
+      
+      let importedCount = 0;
+      const currentMentorEmails = new Set(mentors.map(m => m.linkedin?.toLowerCase() || '')); // Using linkedin as a proxy or email if we had it
+
+      const batch = writeBatch(db);
+      
+      for (const userDoc of querySnapshot.docs) {
+        const userData = userDoc.data();
+        // Check if already in directory by some unique field if possible, or just add
+        const isAlreadyInDirectory = mentors.some(m => 
+          m.name.toLowerCase() === userData.displayName?.toLowerCase() || 
+          m.id === userDoc.id
+        );
+
+        if (!isAlreadyInDirectory) {
+          const newMentorRef = doc(collection(db, 'mentors'), userDoc.id);
+          batch.set(newMentorRef, {
+            name: userData.displayName || 'Unnamed Mentor',
+            title: userData.title || 'Professional Mentor',
+            company: userData.company || 'Industry Partner',
+            description: userData.bio || 'Professional mentor registered through user account.',
+            image: userData.photoURL || '',
+            linkedin: userData.email || '', // Fallback for contact
+            order: mentors.length + importedCount,
+            createdAt: serverTimestamp(),
+            isFromUser: true
+          });
+          importedCount++;
+        }
+      }
+
+      if (importedCount > 0) {
+        await batch.commit();
+        setUiNotification({ message: `Successfully imported ${importedCount} mentors from user accounts!`, type: 'success' });
+      } else {
+        setUiNotification({ message: 'No new unique mentors found in user accounts.', type: 'info' });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'mentors');
+    }
+  };
 
   React.useEffect(() => {
     if (!isAuthenticated) return;
@@ -1077,16 +1143,32 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
                 <h2 className="text-2xl font-bold flex items-center gap-3">
                   <UserCheck className="w-6 h-6 text-blue-400" /> Public Mentor Directory
                 </h2>
-                <button 
-                  onClick={() => {
-                    setEditingMentor(null);
-                    setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '' });
-                    setIsMentorModalOpen(true);
-                  }}
-                  className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2"
-                >
-                  <Users className="w-4 h-4" /> Add Mentor
-                </button>
+                <div className="flex flex-wrap gap-3">
+                  <button 
+                    onClick={handleRepairMentorOrder}
+                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 text-[9px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center gap-2"
+                    title="Repair sequence order for all mentors"
+                  >
+                    <Settings className="w-3 h-3" /> Repair Order
+                  </button>
+                  <button 
+                    onClick={handleImportMentorsFromUsers}
+                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 text-[9px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center gap-2"
+                    title="Import registered mentors from user accounts"
+                  >
+                    <UserCheck className="w-3 h-3" /> Sync from Users
+                  </button>
+                  <button 
+                    onClick={() => {
+                      setEditingMentor(null);
+                      setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '' });
+                      setIsMentorModalOpen(true);
+                    }}
+                    className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2"
+                  >
+                    <Users className="w-4 h-4" /> Add Mentor
+                  </button>
+                </div>
               </div>
 
               {/* Mentor Grid - Reorderable */}
