@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
 import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc, getDocs, writeBatch } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
+import { Mentor } from '../types';
 import { 
   Users,
   User as UserIcon,

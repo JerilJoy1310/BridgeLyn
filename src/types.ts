@@ -1,34 +1,27 @@
-import { LucideIcon } from 'lucide-react';
-
-export interface NavItem {
-  label: string;
-  href: string;
-}
-
-export interface Feature {
+export interface Mentor {
+  id: string;
+  name: string;
   title: string;
   description: string;
-  icon: LucideIcon;
+  image: string;
+  linkedin?: string;
+  company?: string;
+  skills?: string[];
+  order?: number;
+  isFromUser?: boolean;
+  createdAt?: any;
 }
 
-export interface Testimonial {
-  name: string;
-  role: string;
-  content: string;
-  avatar: string;
-}
-
-export interface StudentApplication {
-  name: string;
-  college: string;
-  degree: string;
-  year: string;
-  skills: string;
-  tools: string;
-  linkedin: string;
-  github: string;
-  portfolio: string;
-  project1: string;
-  project2: string;
-  statement: string;
+export interface UserData {
+  uid: string;
+  displayName: string | null;
+  email: string | null;
+  photoURL: string | null;
+  role: string | null;
+  status: 'online' | 'offline';
+  lastActive: any;
+  createdAt: any;
+  isAuthorized?: boolean;
+  applicationSubmitted?: boolean;
+  approvalStatus?: 'pending' | 'approved' | 'rejected';
 }

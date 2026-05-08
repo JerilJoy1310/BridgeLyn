@@ -19,17 +19,7 @@ import {
 } from 'lucide-react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-
-interface Mentor {
-  id: string;
-  name: string;
-  title: string;
-  description: string;
-  image: string;
-  linkedin?: string;
-  company?: string;
-  skills?: string[];
-}
+import { Mentor } from '../types';
 
 export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   const [mentors, setMentors] = useState<Mentor[]>([]);

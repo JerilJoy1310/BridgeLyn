@@ -119,181 +119,128 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (user?.email) {
-      setIsWhitelistLoading(true);
-      const unsub = onSnapshot(doc(db, 'authorized_admins', user.email.toLowerCase()), (snap) => {
-        const whitelisted = snap.exists();
-        setIsAdminWhitelisted(whitelisted);
-        setIsWhitelistLoading(false);
-      }, (err) => {
-        console.error("Whitelist check failed:", err);
-        setIsWhitelistLoading(false);
-      });
-      return () => unsub();
-    } else {
-      setIsAdminWhitelisted(false);
-      setIsWhitelistLoading(false);
-    }
-  }, [user]);
-
-  // Reactive Access Enforcement
-  useEffect(() => {
-    if (!user || isWhitelistLoading) return;
-
-    const isSpecialAdmin = 
-      user.email === ADMIN_EMAIL || 
-      user.email === 'jeriljoyjoseph2000@gmail.com' || 
-      user.email === 'adminbridgelyn@gmail.com' ||
-      isAdminWhitelisted;
-      
-    const pendingRole = localStorage.getItem('pending_role');
-
-    if (pendingRole === 'admin' && !isSpecialAdmin) {
-      setAuthBlockingError("ACCESS DENIED: Your email is not authorized for administrative access. Please contact the Super Admin to be whitelisted.");
-      localStorage.removeItem('pending_role');
-      auth.signOut();
-    }
-  }, [user, isAdminWhitelisted, isWhitelistLoading]);
-
-  useEffect(() => {
-    if (user) {
-      // 1. Sync User Document
-      const userRef = doc(db, 'users', user.uid);
-      const unsubUser = onSnapshot(userRef, async (snap) => {
-        // Special hardcoded admins + whitelist
-        const isSpecialAdmin = 
-          (user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) || 
-          (user.email?.toLowerCase() === 'jeriljoyjoseph2000@gmail.com') || 
-          (user.email?.toLowerCase() === 'adminbridgelyn@gmail.com') ||
-          isAdminWhitelisted;
-        
-        const pendingRole = localStorage.getItem('pending_role');
-
-        // Role determination logic moved to be safer
-        if (!snap.exists()) {
-          const role = isSpecialAdmin ? 'admin' : (pendingRole || 'student');
-          localStorage.removeItem('pending_role');
-
-          const newUser = {
-            uid: user.uid,
-            displayName: user.displayName,
-            email: user.email,
-            photoURL: user.photoURL,
-            role, 
-            status: 'online',
-            lastActive: serverTimestamp(),
-            createdAt: serverTimestamp(),
-            isAuthorized: true // We've normalized the role above
-          };
-          await setDoc(userRef, newUser);
-          setUserRole(role);
-        } else {
-          const data = snap.data();
-          // Set online status if not already online
-          if (data.status !== 'online') {
-            await updateDoc(userRef, { 
-              status: 'online',
-              lastActive: serverTimestamp()
-            }).catch(e => console.error("Error updating online status:", e));
-          }
-          
-          // Role determination
-          setUserRole(data.role);
-
-          // Verification Check for Mentors and Recruiters
-          if (data.role === 'mentor' || data.role === 'recruiter') {
-            if (!data.applicationSubmitted) {
-              setPendingUserRole(data.role as any);
-              // Only trigger popup if they are trying to go to dashboard or are already there
-              if (view === 'dashboard') {
-                setShowVerificationPopup(true);
-              }
-            } else if (data.approvalStatus === 'pending') {
-              setApplicationStatus('pending');
-            } else if (data.approvalStatus === 'rejected') {
-              setApplicationStatus('rejected');
-            } else {
-              setApplicationStatus('approved');
-            }
-          } else {
-            setApplicationStatus('approved');
-          }
-
-          // If special admin is somehow not admin or not authorized, fix it
-          const isCurrentAdmin = data.role === 'admin' || data.role === 'super_admin' || data.role === 'editor';
-          if (isSpecialAdmin && (!isCurrentAdmin || !data.isAuthorized)) {
-            const finalRole = data.role === 'super_admin' ? 'super_admin' : 'admin';
-            await updateDoc(userRef, { role: finalRole, isAuthorized: true });
-            setUserRole(finalRole);
-          } else if (!isSpecialAdmin && isCurrentAdmin) {
-            // Revoked Admin Access: Demote to student
-            await updateDoc(userRef, { role: 'student', isAuthorized: true });
-            setUserRole('student');
-          } else {
-            setUserRole(data.role);
-          }
-
-          // 1.1 Check Application Status for Mentors/Recruiters
-          if (data.role === 'mentor' || data.role === 'recruiter') {
-            const collectionName = data.role === 'mentor' ? 'mentor_applications' : 'recruiter_applications';
-            const appRef = doc(db, collectionName, user.uid);
-            const unsubApp = onSnapshot(appRef, (appSnap) => {
-              if (appSnap.exists()) {
-                setApplicationStatus(appSnap.data().status);
-              } else {
-                setApplicationStatus(null); // No application yet
-              }
-            });
-            return () => {
-              unsubUser();
-              unsubProfile();
-              unsubApp();
-            };
-          } else {
-            setApplicationStatus('approved'); // Students/Admins don't need this specific check for now per user request
-          }
-        }
-      }, (err) => {
-        handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
-      });
-
-      // 2. Check Profile Completeness
-      const profileRef = doc(db, 'profiles', user.uid);
-      const unsubProfile = onSnapshot(profileRef, (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          const isComplete = !!(
-            data.name && 
-            data.personalEmail && 
-            data.phoneNumber && 
-            data.role
-          );
-          setIsProfileComplete(isComplete);
-        } else {
-          setIsProfileComplete(false);
-        }
-      }, (err) => {
-        handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`);
-      });
-
-      return () => {
-        unsubUser();
-        unsubProfile();
-      };
-    } else {
+    if (!user) {
       setUserRole(null);
       setIsProfileComplete(true);
       setShowVerificationPopup(false);
+      setIsAdminWhitelisted(false);
+      setIsWhitelistLoading(false);
+      return;
     }
-  }, [user, view]);
+
+    setIsWhitelistLoading(true);
+
+    // 1. Sync Admin Whitelist
+    const unsubWhitelist = onSnapshot(doc(db, 'authorized_admins', user.email?.toLowerCase() || 'undefined'), (snap) => {
+      setIsAdminWhitelisted(snap.exists());
+      setIsWhitelistLoading(false);
+    }, (err) => {
+      console.warn("Whitelist sync error (likely permissions if not admin):", err.message);
+      setIsAdminWhitelisted(false);
+      setIsWhitelistLoading(false);
+    });
+
+    // 2. Sync User Document
+    const userRef = doc(db, 'users', user.uid);
+    const unsubUser = onSnapshot(userRef, async (snap) => {
+      const userEmail = user.email?.toLowerCase();
+      const isSpecialAdmin = 
+        (userEmail === ADMIN_EMAIL.toLowerCase()) || 
+        (userEmail === 'jeriljoyjoseph2000@gmail.com') || 
+        (userEmail === 'adminbridgelyn@gmail.com') ||
+        isAdminWhitelisted;
+      
+      const pendingRole = localStorage.getItem('pending_role');
+
+      if (!snap.exists()) {
+        const role = isSpecialAdmin ? 'admin' : (pendingRole || 'student');
+        localStorage.removeItem('pending_role');
+        const newUser = {
+          uid: user.uid,
+          displayName: user.displayName,
+          email: user.email,
+          photoURL: user.photoURL,
+          role, 
+          status: 'online',
+          lastActive: serverTimestamp(),
+          createdAt: serverTimestamp(),
+          isAuthorized: true
+        };
+        await setDoc(userRef, newUser).catch(e => console.error("Error creating user doc:", e));
+        setUserRole(role);
+      } else {
+        const data = snap.data();
+        if (data.status !== 'online') {
+          updateDoc(userRef, { status: 'online', lastActive: serverTimestamp() }).catch(() => {});
+        }
+        
+        setUserRole(data.role);
+
+        // Verification Logic for Mentors/Recruiters (Admins bypass)
+        if (!isSpecialAdmin && (data.role === 'mentor' || data.role === 'recruiter')) {
+          if (!data.applicationSubmitted) {
+            setPendingUserRole(data.role as any);
+            if (view === 'dashboard') setShowVerificationPopup(true);
+          }
+        } else {
+          setApplicationStatus('approved');
+        }
+
+        // Admin elevation logic
+        const isCurrentAdmin = data.role === 'admin' || data.role === 'super_admin' || data.role === 'editor';
+        if (isSpecialAdmin && (!isCurrentAdmin || !data.isAuthorized)) {
+          const finalRole = data.role === 'super_admin' ? 'super_admin' : 'admin';
+          updateDoc(userRef, { role: finalRole, isAuthorized: true }).catch(() => {});
+          setUserRole(finalRole);
+        } else if (!isSpecialAdmin && isCurrentAdmin) {
+          updateDoc(userRef, { role: 'student', isAuthorized: true }).catch(() => {});
+          setUserRole('student');
+        }
+      }
+    }, (err) => {
+      handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+    });
+
+    // 3. Sync Application Status (if applicable)
+    let unsubApp = () => {};
+    if (userRole === 'mentor' || userRole === 'recruiter') {
+      const collectionName = userRole === 'mentor' ? 'mentor_applications' : 'recruiter_applications';
+      unsubApp = onSnapshot(doc(db, collectionName, user.uid), (snap) => {
+        if (snap.exists()) setApplicationStatus(snap.data().status);
+        else setApplicationStatus(null);
+      }, () => setApplicationStatus(null));
+    }
+
+    // 4. Sync Profile Completeness
+    const unsubProfile = onSnapshot(doc(db, 'profiles', user.uid), (snap) => {
+      if (snap.exists()) {
+        const d = snap.data();
+        setIsProfileComplete(!!(d.name && d.personalEmail && d.phoneNumber && d.role));
+      } else {
+        setIsProfileComplete(false);
+      }
+    }, () => setIsProfileComplete(false));
+
+    return () => {
+      unsubWhitelist();
+      unsubUser();
+      unsubApp();
+      unsubProfile();
+    };
+  }, [user, isAdminWhitelisted, userRole, view]);
 
   const isAdminRole = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
 
   useEffect(() => {
     // If user is in admin portal but is not authorized, redirect to landing
-    if (view === 'admin_portal' && user && !isAdminRole && !isWhitelistLoading && 
-        user.email !== ADMIN_EMAIL && user.email !== 'jeriljoyjoseph2000@gmail.com') {
-      setView('landing');
+    if (view === 'admin_portal' && user && !isAdminRole && !isWhitelistLoading) {
+      const userEmail = user.email?.toLowerCase();
+      const isHardcodedAdmin = userEmail === ADMIN_EMAIL.toLowerCase() || 
+                              userEmail === 'jeriljoyjoseph2000@gmail.com' ||
+                              userEmail === 'adminbridgelyn@gmail.com';
+      if (!isHardcodedAdmin) {
+        setView('landing');
+      }
     }
   }, [view, user, userRole, isAdminRole, isWhitelistLoading]);
 
@@ -359,6 +306,25 @@ export default function App() {
       <SecurityLayer />
 
       <AnimatePresence>
+        {error && (
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="fixed top-12 left-1/2 -translate-x-1/2 z-[300] w-full max-w-md"
+          >
+            <div className="mx-6 p-4 rounded-2xl bg-red-500 text-white shadow-2xl flex items-center gap-3">
+              <XCircle className="w-6 h-6 shrink-0" />
+              <div className="flex-1">
+                <p className="text-[10px] font-black uppercase tracking-widest opacity-70">Security Protocol Warning</p>
+                <p className="text-sm font-bold">{error.message}</p>
+              </div>
+              <button onClick={() => window.location.reload()} className="p-2 hover:bg-white/10 rounded-full transition-colors">
+                <Zap className="w-5 h-5 text-yellow-300" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+
         {showVerificationPopup && pendingUserRole && (
           <motion.div 
             initial={{ opacity: 0 }}
@@ -377,9 +343,7 @@ export default function App() {
             />
           </motion.div>
         )}
-      </AnimatePresence>
 
-      <AnimatePresence>
         {authBlockingError && (
           <motion.div 
             initial={{ opacity: 0 }}
