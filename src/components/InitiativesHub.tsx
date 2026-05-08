@@ -21,7 +21,7 @@ import {
   FileText
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, getDocs, addDoc, serverTimestamp, onSnapshot, orderBy, where } from 'firebase/firestore';
+import { collection, query, getDocs, addDoc, serverTimestamp, orderBy, where } from 'firebase/firestore';
 import { Notification, NotificationType } from './Notification';
 
 const PROJECT_CATEGORIES = [
@@ -97,16 +97,21 @@ export default function InitiativesHub() {
       }
     };
 
-    fetchInitiatives();
-
-    const qApps = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser.uid));
-    const unsubApps = onSnapshot(qApps, (snap) => {
-      setIncomingApplications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    });
-
-    return () => {
-      unsubApps();
+    const fetchIncomingApps = async () => {
+      try {
+        const { getDocs, query, collection, where } = await import('firebase/firestore');
+        const qApps = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser!.uid));
+        const snap = await getDocs(qApps);
+        setIncomingApplications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      } catch (err) {
+        console.warn("InitiativesHub: Failed to fetch apps", err);
+      }
     };
+
+    fetchInitiatives();
+    fetchIncomingApps();
+
+    return () => {};
   }, []);
 
   const handleUpdateAppStatus = async (appId: string, status: 'approved' | 'rejected') => {

@@ -43,9 +43,9 @@ import {
   collection, 
   query, 
   getDoc,
+  getDocs,
   addDoc, 
   serverTimestamp, 
-  onSnapshot,
   deleteDoc,
   doc,
   updateDoc
@@ -100,93 +100,73 @@ export default function AdminPortal() {
     type: 'student' as 'student' | 'mentor'
   });
 
-  useEffect(() => {
-    // 1. Fetch Users & Approvals with diagnostics
-    const unsubUsers = onSnapshot(collection(db, 'users'), (snap) => {
-      const userList = snap.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as User[];
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const refreshData = async () => {
+    setIsRefreshing(true);
+    try {
+      const [
+        usersSnap,
+        appsSnap,
+        tasksSnap,
+        accessSnap,
+        mentorAppsSnap,
+        escalationsSnap,
+        notifsSnap,
+        requestsSnap,
+        recruitersSnap
+      ] = await Promise.all([
+        getDocs(collection(db, 'users')),
+        getDocs(collection(db, 'applications')),
+        getDocs(collection(db, 'tasks')),
+        getDocs(collection(db, 'access_requests')),
+        getDocs(collection(db, 'mentor_applications')),
+        getDocs(collection(db, 'escalations')),
+        getDocs(collection(db, 'system_notifications')),
+        getDocs(collection(db, 'bulk_data_requests')),
+        getDocs(collection(db, 'recruiter_applications'))
+      ]);
+
+      // Process Users
+      const userList = usersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as User[];
       setUsers(userList.sort((a, b) => (a.displayName || a.email || '').localeCompare(b.displayName || b.email || '')));
-      const pending = userList.filter(u => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized);
-      setPendingApprovals(pending);
-      console.log("DIAGNOSTIC: Users Count:", userList.length);
-      console.log("DIAGNOSTIC: Pending Inductions:", pending.length, pending.map(u => u.email));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'users'));
+      setPendingApprovals(userList.filter(u => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
 
-    const unsubApps = onSnapshot(collection(db, 'applications'), (snap) => {
-      const apps = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setStudentApps(apps.sort((a: any, b: any) => {
-        const tA = a.createdAt?.seconds || 0;
-        const tB = b.createdAt?.seconds || 0;
-        return tB - tA;
-      }));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'applications'));
+      // Process Apps
+      setStudentApps(appsSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
 
-    // 2. Real-time Listeners
-    const unsubTasks = onSnapshot(collection(db, 'tasks'), (snap) => {
-      const taskList = snap.docs.map(d => ({ id: d.id, ...d.data() })) as Task[];
-      setTasks(taskList.sort((a: any, b: any) => {
-        const tA = a.createdAt?.seconds || 0;
-        const tB = b.createdAt?.seconds || 0;
-        return tB - tA;
-      }));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'tasks'));
+      // Process Tasks
+      setTasks(tasksSnap.docs.map(d => ({ id: d.id, ...d.data() }) as Task).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
 
-    const unsubAccess = onSnapshot(collection(db, 'access_requests'), (snap) => {
-      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setAccessRequests(docs.filter((r: any) => r.status === 'pending'));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'access_requests'));
+      // Process Access
+      setAccessRequests(accessSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
 
-    const unsubMentors = onSnapshot(collection(db, 'mentor_applications'), (snap) => {
-      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setMentorApps(docs.filter((a: any) => a.status === 'screening' || a.status === 'pending'));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'mentor_applications'));
+      // Process Mentor Apps
+      setMentorApps(mentorAppsSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'screening' || a.status === 'pending'));
 
-    const unsubEscalations = onSnapshot(collection(db, 'escalations'), (snap) => {
-      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      // Added 'open' status to filtering core for real-time reflection
-      setEscalations(docs.filter((e: any) => e.status === 'open' || e.status === 'pending' || e.status === 'active').sort((a: any, b: any) => {
-        const tA = a.createdAt?.seconds || 0;
-        const tB = b.createdAt?.seconds || 0;
-        return tB - tA;
-      }));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'escalations'));
+      // Process Escalations
+      setEscalations(escalationsSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((e: any) => e.status === 'open' || e.status === 'pending' || e.status === 'active').sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
 
-    const unsubSystemNotifs = onSnapshot(collection(db, 'system_notifications'), (snap) => {
-      const notifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setSystemNotifications(notifs.sort((a: any, b: any) => {
-        const tA = a.createdAt?.seconds || 0;
-        const tB = b.createdAt?.seconds || 0;
-        return tB - tA;
-      }));
+      // Process Notifications
+      setSystemNotifications(notifsSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+
+      // Process Data Requests
+      setDataRequests(requestsSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
+
+      // Process Recruiters
+      setRecruiterApps(recruitersSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
+
       setLoading(false);
-    }, (err) => {
+    } catch (err) {
+      console.error("AdminPortal: Fetch failed", err);
       setLoading(false);
-      handleFirestoreError(err, OperationType.LIST, 'system_notifications');
-    });
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
-    const unsubDataRequests = onSnapshot(collection(db, 'bulk_data_requests'), (snap) => {
-      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setDataRequests(docs.filter((r: any) => r.status === 'pending'));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'bulk_data_requests'));
-
-    const unsubRecruiters = onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
-      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setRecruiterApps(docs.filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'recruiter_applications'));
-
-    return () => {
-      unsubUsers();
-      unsubApps();
-      unsubTasks();
-      unsubAccess();
-      unsubMentors();
-      unsubEscalations();
-      unsubSystemNotifs();
-      unsubDataRequests();
-      unsubRecruiters();
-    };
+  useEffect(() => {
+    refreshData();
   }, []);
 
   const handleAccessAction = async (requestId: string, status: 'approved' | 'rejected', email: string) => {

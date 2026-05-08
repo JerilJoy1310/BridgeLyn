@@ -26,7 +26,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, where, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import ProfileForm from './ProfileForm';
 import Leaderboard from './Leaderboard';
@@ -146,18 +146,22 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('beforeunload', handleBeforeUnload);
 
-    const unsubUser = onSnapshot(doc(db, 'users', user.uid), (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        setUserData(data);
-      }
-    });
+    const fetchUserData = async () => {
+      try {
+        const { getDoc, doc } = await import('firebase/firestore');
+        const [userSnap, xpSnap] = await Promise.all([
+          getDoc(doc(db, 'users', user.uid)),
+          getDoc(doc(db, 'gamification', user.uid))
+        ]);
 
-    const unsubXP = onSnapshot(doc(db, 'gamification', user.uid), (snap) => {
-      if (snap.exists()) {
-        setUserXP(snap.data());
+        if (userSnap.exists()) setUserData(userSnap.data());
+        if (xpSnap.exists()) setUserXP(xpSnap.data());
+      } catch (err) {
+        console.warn("Dashboard: Initial sync failed", err);
       }
-    });
+    };
+
+    fetchUserData();
 
     // Award daily usage XP
     const lastSession = localStorage.getItem('last_session_xp');
@@ -172,15 +176,11 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
       setOnlineStatus('offline');
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('beforeunload', handleBeforeUnload);
-      unsubUser();
-      unsubXP();
     };
   }, [user]);
 
   const [notification, setNotification] = useState<{ type: 'level' | 'badge', value: any } | null>(null);
   const [pendingTasksCount, setPendingTasksCount] = useState(0);
-
-  // Online status is handled globally in App.tsx to cover all views/routes
 
   const handleAwardXP = async (uid: string, amount: number, reason: string) => {
     const result = await awardXP(uid, amount, reason);
@@ -191,31 +191,39 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
     }
   };
 
-  const applicationsQuery = React.useMemo(() => {
-    if (!user) return null;
-    if (isAdmin) {
-      return query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50));
-    } else {
-      return query(collection(db, 'applications'), where('uid', '==', user.uid));
-    }
-  }, [user, isAdmin]);
-
-  const [applicationsValue, loading, error] = useCollection(applicationsQuery);
-
+  const [applications, setApplications] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null);
 
-  const applications = React.useMemo(() => {
-    const apps = applicationsValue?.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    })) || [];
-    // Sort clientside to be safe and consistent
-    return apps.sort((a, b) => {
-      const timeA = (a as any).createdAt?.seconds || 0;
-      const timeB = (b as any).createdAt?.seconds || 0;
-      return timeB - timeA;
-    });
-  }, [applicationsValue]);
+  // Initial fetch for applications
+  useEffect(() => {
+    const fetchApplications = async () => {
+      if (!user) return;
+      setLoading(true);
+      try {
+        const { getDocs, query, collection, where, orderBy, limit } = await import('firebase/firestore');
+        let q;
+        if (isAdmin) {
+          q = query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50));
+        } else {
+          q = query(collection(db, 'applications'), where('uid', '==', user.uid));
+        }
+        const snap = await getDocs(q);
+        const apps = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+        setApplications(apps.sort((a: any, b: any) => {
+          const timeA = a.createdAt?.seconds || 0;
+          const timeB = b.createdAt?.seconds || 0;
+          return timeB - timeA;
+        }));
+      } catch (err) {
+        console.warn("Dashboard: App fetch failed", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchApplications();
+  }, [user, isAdmin]);
 
   const filteredApplications = React.useMemo(() => applications.filter(app => 
     (app as any).name?.toLowerCase().includes(searchTerm.toLowerCase()) ||

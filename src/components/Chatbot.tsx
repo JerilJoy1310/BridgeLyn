@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import { getChatResponse, getChatResponseStream } from '../lib/gemini';
 import { GenerateContentResponse } from "@google/genai";
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { collection, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 
 interface Message {
   id?: string;
@@ -26,20 +26,23 @@ export default function Chatbot() {
   useEffect(() => {
     if (!auth.currentUser) return;
 
-    const q = query(
-      collection(db, `chats/${auth.currentUser.uid}/messages`),
-      orderBy('timestamp', 'asc'),
-      limit(50)
-    );
+    const fetchHistory = async () => {
+      try {
+        const { getDocs, query, collection, orderBy, limit } = await import('firebase/firestore');
+        const q = query(
+          collection(db, `chats/${auth.currentUser!.uid}/messages`),
+          orderBy('timestamp', 'asc'),
+          limit(50)
+        );
+        const snapshot = await getDocs(q);
+        const msgs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message));
+        setMessages(msgs);
+      } catch (err) {
+        console.warn("Chatbot: Failed to fetch history", err);
+      }
+    };
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const msgs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message));
-      setMessages(msgs);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.GET, `chats/${auth.currentUser?.uid}/messages`);
-    });
-
-    return () => unsubscribe();
+    fetchHistory();
   }, [auth.currentUser]);
 
   useEffect(() => {

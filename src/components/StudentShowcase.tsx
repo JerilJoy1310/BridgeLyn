@@ -28,7 +28,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType, storage } from '../firebase';
-import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, query, orderBy, limit } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getProjectFeedback } from '../lib/gemini';
 import EmbedPlayer from './EmbedPlayer';

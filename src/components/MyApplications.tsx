@@ -38,11 +38,17 @@ export default function MyApplications() {
   useEffect(() => {
     if (!auth.currentUser) return;
 
-    // 1. Listen for Connection Requests
-    const unsubConnections = onSnapshot(
-      query(collection(db, 'connection_requests'), where('studentId', '==', auth.currentUser.uid)),
-      (snap) => {
-        const conns = snap.docs.map(doc => ({
+    const fetchApplications = async () => {
+      setLoading(true);
+      try {
+        const { getDocs, query, collection, where } = await import('firebase/firestore');
+        const [connSnap, projSnap, indSnap] = await Promise.all([
+          getDocs(query(collection(db, 'connection_requests'), where('studentId', '==', auth.currentUser!.uid))),
+          getDocs(query(collection(db, 'project_applications'), where('applicantId', '==', auth.currentUser!.uid))),
+          getDocs(query(collection(db, 'applications'), where('uid', '==', auth.currentUser!.uid)))
+        ]);
+
+        const conns = connSnap.docs.map(doc => ({
           id: doc.id,
           type: 'mentor_connection' as const,
           title: 'Mentor Connection Request',
@@ -51,15 +57,8 @@ export default function MyApplications() {
           appliedAt: doc.data().requestedAt,
           message: doc.data().message
         }));
-        updateApps(conns, 'mentor_connection');
-      }
-    );
 
-    // 2. Listen for Project Applications
-    const unsubProjects = onSnapshot(
-      query(collection(db, 'project_applications'), where('applicantId', '==', auth.currentUser.uid)),
-      (snap) => {
-        const projs = snap.docs.map(doc => ({
+        const projs = projSnap.docs.map(doc => ({
           id: doc.id,
           type: 'project_role' as const,
           title: 'Project Collaboration',
@@ -69,15 +68,8 @@ export default function MyApplications() {
           message: doc.data().message,
           roleTitle: doc.data().roleTitle
         }));
-        updateApps(projs, 'project_role');
-      }
-    );
 
-    // 3. Listen for Talent Induction (Main Site Applications)
-    const unsubInductions = onSnapshot(
-      query(collection(db, 'applications'), where('uid', '==', auth.currentUser.uid)),
-      (snap) => {
-        const inds = snap.docs.map(doc => ({
+        const inds = indSnap.docs.map(doc => ({
           id: doc.id,
           type: 'talent_induction' as const,
           title: 'Talent Showcase Induction',
@@ -85,28 +77,22 @@ export default function MyApplications() {
           status: doc.data().status === 'Selected' ? 'approved' : doc.data().status,
           appliedAt: doc.data().createdAt
         }));
-        updateApps(inds, 'talent_induction');
-      }
-    );
 
-    const updateApps = (newApps: Application[], type: string) => {
-      setApplications(prev => {
-        const otherTypes = prev.filter(a => a.type !== type);
-        const combined = [...otherTypes, ...newApps];
-        return combined.sort((a, b) => {
+        const combined = [...conns, ...projs, ...inds].sort((a, b) => {
           const aTime = a.appliedAt?.seconds || 0;
           const bTime = b.appliedAt?.seconds || 0;
           return bTime - aTime;
         });
-      });
-      setLoading(false);
+
+        setApplications(combined);
+      } catch (err) {
+        console.error("MyApplications: Fetch failed", err);
+      } finally {
+        setLoading(false);
+      }
     };
 
-    return () => {
-      unsubConnections();
-      unsubProjects();
-      unsubInductions();
-    };
+    fetchApplications();
   }, []);
 
   const filteredApps = applications.filter(app => {

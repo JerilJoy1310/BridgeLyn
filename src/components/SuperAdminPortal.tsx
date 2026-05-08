@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
-import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, serverTimestamp, query, where, orderBy, addDoc, getDocs, writeBatch } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { Mentor } from '../types';
 import { 
@@ -144,173 +144,69 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
     }
   };
 
-  React.useEffect(() => {
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const refreshAllData = async () => {
     if (!isAuthenticated) return;
-
-    const unsubNotifs = onSnapshot(
-      collection(db, 'system_notifications'),
-      (snap) => {
-        const docs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        // Sort in memory to avoid index requirements
-        setNotifications(docs.sort((a: any, b: any) => {
-          const tA = (a.createdAt?.seconds || 0);
-          const tB = (b.createdAt?.seconds || 0);
-          return tB - tA;
-        }));
-        setLoading(false);
-      },
-      (err) => {
-        setLoading(false);
-        console.error("System notifications sync failed:", err);
-        setUiNotification({ message: 'Failed to sync system alerts.', type: 'error' });
-      }
-    );
-
-    return () => unsubNotifs();
-  }, [isAuthenticated]);
-
-  React.useEffect(() => {
-    if (!isAuthenticated) return;
-
-    const unsub = onSnapshot(
-      collection(db, 'authorized_admins'), 
-      (snap) => {
-        setAuthorizedAdmins(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      },
-      (err) => {
-        console.error("Admin list sync failed:", err);
-        setUiNotification({ message: 'Failed to sync authorized admin list.', type: 'error' });
-      }
-    );
-
-    return () => unsub();
-  }, [isAuthenticated]);
-
-  React.useEffect(() => {
-    if (!isAuthenticated) return;
-
-    const unsub = onSnapshot(
-      collection(db, 'mentors'),
-      (snap) => {
-        console.log(`[SuperAdmin] Mentors sync: ${snap.docs.length} found`);
-        const mentorList = snap.docs.map(doc => {
-          const d = doc.data();
-          if (!d.name) console.warn("Mentor document missing name:", doc.id, d);
-          return { id: doc.id, ...d };
-        }) as Mentor[];
-        // Sort by order field, fallback to 0
-        setMentors(mentorList.sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)));
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.GET, 'mentors');
-      }
-    );
-
-    return () => unsub();
-  }, [isAuthenticated]);
-
-  const handleRepairMentorOrder = async () => {
-    setUiNotification({ message: 'Repairing directory ordering...', type: 'info' });
+    setIsRefreshing(true);
     try {
-      const updates = mentors.map((mentor, index) => {
-        const mentorRef = doc(db, 'mentors', mentor.id);
-        return updateDoc(mentorRef, { order: index });
-      });
-      await Promise.all(updates);
-      setUiNotification({ message: 'Directory order repaired successfully.', type: 'success' });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, 'mentors');
-    }
-  };
+      const [
+        notifsSnap, 
+        adminsSnap, 
+        mentorsSnap, 
+        achievementsSnap, 
+        mentorAppsSnap, 
+        recruiterAppsSnap, 
+        studentsSnap
+      ] = await Promise.all([
+        getDocs(collection(db, 'system_notifications')),
+        getDocs(collection(db, 'authorized_admins')),
+        getDocs(collection(db, 'mentors')),
+        getDocs(collection(db, 'manual_achievements')),
+        getDocs(collection(db, 'mentor_applications')),
+        getDocs(collection(db, 'recruiter_applications')),
+        getDocs(collection(db, 'users'))
+      ]);
 
-  const handleImportMentorsFromUsers = async () => {
-    setUiNotification({ message: 'Syncing mentors from user accounts...', type: 'info' });
-    try {
-      const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
-      const querySnapshot = await getDocs(q);
-      
-      let importedCount = 0;
-      const currentMentorEmails = new Set(mentors.map(m => m.linkedin?.toLowerCase() || '')); // Using linkedin as a proxy or email if we had it
+      // Process Notifications
+      const notifs = notifsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setNotifications(notifs.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
 
-      const batch = writeBatch(db);
-      
-      for (const userDoc of querySnapshot.docs) {
-        const userData = userDoc.data();
-        // Check if already in directory by some unique field if possible, or just add
-        const isAlreadyInDirectory = mentors.some(m => 
-          (m.name?.toLowerCase() === userData.displayName?.toLowerCase()) || 
-          (m.id === userDoc.id) ||
-          (m.linkedin?.toLowerCase() === userData.email?.toLowerCase())
-        );
+      // Process Admins
+      setAuthorizedAdmins(adminsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
 
-        if (!isAlreadyInDirectory) {
-          const newMentorRef = doc(collection(db, 'mentors'), userDoc.id);
-          batch.set(newMentorRef, {
-            name: userData.displayName || 'Unnamed Mentor',
-            title: userData.title || 'Professional Mentor',
-            company: userData.company || 'Industry Partner',
-            skills: userData.skills || ['Leadership', 'Tech Strategy'],
-            description: userData.bio || 'Professional mentor registered through user account.',
-            image: userData.photoURL || '',
-            linkedin: userData.email || '', // Store email for deduplication
-            order: (mentors.length || 0) + importedCount,
-            createdAt: serverTimestamp(),
-            isFromUser: true
-          });
-          importedCount++;
-        }
-      }
+      // Process Mentors
+      const mentorList = mentorsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Mentor[];
+      setMentors(mentorList.sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)));
 
-      if (importedCount > 0) {
-        await batch.commit();
-        setUiNotification({ message: `Successfully imported ${importedCount} mentors from user accounts!`, type: 'success' });
-      } else {
-        setUiNotification({ message: 'No new unique mentors found in user accounts.', type: 'info' });
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'mentors');
-    }
-  };
+      // Process Achievements
+      setAchievements(achievementsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
 
-  React.useEffect(() => {
-    if (!isAuthenticated) return;
+      // Process Mentor Apps
+      setMentorApps(mentorAppsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
 
-    const unsub = onSnapshot(
-      collection(db, 'manual_achievements'),
-      (snap) => {
-        setAchievements(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.GET, 'manual_achievements');
-      }
-    );
+      // Process Recruiter Apps
+      setRecruiterApps(recruiterAppsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
 
-    return () => unsub();
-  }, [isAuthenticated]);
-
-  React.useEffect(() => {
-    if (!isAuthenticated) return;
-
-    const unsubMentor = onSnapshot(collection(db, 'mentor_applications'), (snap) => {
-      setMentorApps(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
-
-    const unsubRecruiter = onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
-      setRecruiterApps(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
-
-    const unsubStudents = onSnapshot(collection(db, 'users'), (snap) => {
-      // Filter for students based on role or if role is missing/student
-      setStudents(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter((u: any) => 
+      // Process Students
+      setStudents(studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter((u: any) => 
         !u.role || u.role === 'student' || u.role === 'scholar'
       ));
-    });
 
-    return () => {
-      unsubMentor();
-      unsubRecruiter();
-      unsubStudents();
-    };
+      setLoading(false);
+    } catch (err) {
+      console.error("SuperAdmin: Data fetch failed", err);
+      setUiNotification({ message: 'Failed to refresh data. Quota might be exceeded.', type: 'error' });
+      setLoading(false);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  React.useEffect(() => {
+    if (isAuthenticated) {
+      refreshAllData();
+    }
   }, [isAuthenticated]);
 
   const handleMentorReorder = async (newOrder: any[]) => {
@@ -329,6 +225,62 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
     } catch (err) {
       console.error("Reorder failed:", err);
       setUiNotification({ message: 'Failed to save new order.', type: 'error' });
+    }
+  };
+
+  const handleRepairMentorOrder = async () => {
+    try {
+      const batchPromises = mentors.map((m, idx) => 
+        updateDoc(doc(db, 'mentors', m.id), { 
+          order: idx,
+          updatedAt: serverTimestamp()
+        })
+      );
+      await Promise.all(batchPromises);
+      setUiNotification({ message: 'Mentor sequence order repaired.', type: 'success' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, 'mentors');
+    }
+  };
+
+  const handleImportMentorsFromUsers = async () => {
+    try {
+      const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
+      const snap = await getDocs(q);
+      const batchPromises = [];
+      let count = 0;
+      
+      for (const d of snap.docs) {
+        const userData = d.data();
+        if (!mentors.find(m => m.id === d.id)) {
+          batchPromises.push(
+            setDoc(doc(db, 'mentors', d.id), {
+              name: userData.displayName || 'Unknown Mentor',
+              title: 'Professional Mentor',
+              description: 'Mentor registered via Bridgelyn platform.',
+              company: 'Platform Member',
+              image: userData.photoURL || '',
+              linkedin: '',
+              order: mentors.length + count,
+              createdAt: serverTimestamp()
+            })
+          );
+          count++;
+        }
+      }
+      
+      if (count > 0) {
+        await Promise.all(batchPromises);
+        setUiNotification({ message: `Successfully synced ${count} new mentors.`, type: 'success' });
+        // Refresh mentors list
+        const qM = query(collection(db, 'mentors'), orderBy('order', 'asc'));
+        const snapM = await getDocs(qM);
+        setMentors(snapM.docs.map(d => ({ id: d.id, ...d.data() } as any)));
+      } else {
+        setUiNotification({ message: 'All mentors are already up to date.', type: 'info' });
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'mentors');
     }
   };
 

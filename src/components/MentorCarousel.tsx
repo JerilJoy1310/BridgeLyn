@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useAnimationControls } from 'motion/react';
-import { collection, onSnapshot, query, limit } from 'firebase/firestore';
+import { collection, getDocs, query, limit } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Linkedin, ExternalLink } from 'lucide-react';
 
@@ -19,14 +19,24 @@ export default function MentorCarousel() {
   const controls = useAnimationControls();
 
   useEffect(() => {
-    const unsub = onSnapshot(
-      query(collection(db, 'mentors'), limit(20)),
-      (snap) => {
+    const fetchMentors = async () => {
+      try {
+        const cached = sessionStorage.getItem('carousel_mentors');
+        if (cached) {
+          setMentors(JSON.parse(cached));
+          // Optionally still fetch in background but maybe skip if we just fetched
+          return; 
+        }
+
+        const snap = await getDocs(query(collection(db, 'mentors'), limit(15)));
         const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
         setMentors(mentorList);
+        sessionStorage.setItem('carousel_mentors', JSON.stringify(mentorList));
+      } catch (err) {
+        console.warn("MentorCarousel: Quota or fetch error", err);
       }
-    );
-    return () => unsub();
+    };
+    fetchMentors();
   }, []);
 
   if (mentors.length === 0) return null;

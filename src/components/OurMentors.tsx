@@ -30,13 +30,11 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   useEffect(() => {
     const fetchMentors = async () => {
       try {
-        // Try to load from session storage first to save quota
         const cached = sessionStorage.getItem('cached_mentors');
         if (cached) {
-          const parsed = JSON.parse(cached);
-          setMentors(parsed);
+          setMentors(JSON.parse(cached));
           setLoading(false);
-          // Still fetch in background but don't block
+          return; // Skip background fetch to save quota
         }
 
         const snap = await getDocs(collection(db, 'mentors'));

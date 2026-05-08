@@ -16,7 +16,7 @@ import {
   Zap
 } from 'lucide-react';
 import { db, auth } from '../firebase';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 
 interface Mentor {
   id: string;
@@ -41,6 +41,13 @@ export default function MentorDirectory() {
       if (!user) return;
       
       try {
+        const cached = sessionStorage.getItem('directory_mentors');
+        if (cached) {
+          setMentors(JSON.parse(cached));
+          setLoading(false);
+          return;
+        }
+
         const { getDocs, query, collection, where } = await import('firebase/firestore');
         const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
         const snap = await getDocs(q);
@@ -48,7 +55,9 @@ export default function MentorDirectory() {
           id: doc.id,
           ...doc.data()
         })) as Mentor[];
-        setMentors(list.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')));
+        const sorted = list.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+        setMentors(sorted);
+        sessionStorage.setItem('directory_mentors', JSON.stringify(sorted));
         setLoading(false);
       } catch (err) {
         console.warn("MentorDirectory: Failed to fetch", err);

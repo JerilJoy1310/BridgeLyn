@@ -20,10 +20,11 @@ import {
   Loader2,
   Heart,
   Star,
-  Zap
+  Zap,
+  Activity
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
 import { awardXP, XP_VALUES } from '../services/gamification';
 import { Notification, NotificationType } from './Notification';
@@ -71,26 +72,35 @@ export default function MentorDashboard({ user }: { user: any }) {
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
-  useEffect(() => {
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const fetchMentorData = async () => {
     if (!auth.currentUser) return;
+    setIsRefreshing(true);
+    try {
+      const { getDocs, query, collection, where } = await import('firebase/firestore');
+      
+      const qConn = query(collection(db, 'connection_requests'), where('mentorId', '==', auth.currentUser.uid));
+      const qApp = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser.uid));
 
-    // Listen to connection requests
-    const qConn = query(collection(db, 'connection_requests'), where('mentorId', '==', auth.currentUser.uid));
-    const unsubConn = onSnapshot(qConn, (snap) => {
-      setConnections(snap.docs.map(d => ({ id: d.id, ...d.data() } as ConnectionRequest)));
+      const [connSnap, appSnap] = await Promise.all([
+        getDocs(qConn),
+        getDocs(qApp)
+      ]);
+
+      setConnections(connSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConnectionRequest)));
+      setApplications(appSnap.docs.map(d => ({ id: d.id, ...d.data() } as ProjectApplication)));
       setLoading(false);
-    });
+    } catch (err) {
+      console.error("MentorDashboard: Fetch failed", err);
+      setLoading(false);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
-    // Listen to project applications (where current mentor is the creator)
-    const qApp = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser.uid));
-    const unsubApp = onSnapshot(qApp, (snap) => {
-      setApplications(snap.docs.map(d => ({ id: d.id, ...d.data() } as ProjectApplication)));
-    });
-
-    return () => {
-      unsubConn();
-      unsubApp();
-    };
+  useEffect(() => {
+    fetchMentorData();
   }, []);
 
   const handleSubmitFeedback = async (e: React.FormEvent) => {
@@ -215,6 +225,13 @@ export default function MentorDashboard({ user }: { user: any }) {
           </div>
           
           <div className="flex gap-4">
+            <button 
+              onClick={() => fetchMentorData()}
+              disabled={isRefreshing}
+              className="px-6 py-4 rounded-3xl bg-white/10 border border-white/20 text-white text-xs font-black uppercase tracking-widest hover:bg-white/20 transition-all flex items-center gap-2"
+            >
+              <Activity className={`w-5 h-5 ${isRefreshing ? 'animate-spin' : ''}`} /> {isRefreshing ? 'Syncing...' : 'Refresh'}
+            </button>
             <button 
               onClick={() => setShowDataRequest(true)}
               className="px-8 py-4 rounded-3xl bg-blue-600 text-white text-xs font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 flex items-center gap-2"

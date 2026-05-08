@@ -16,7 +16,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { db, auth } from '../firebase';
-import { doc, getDoc, updateDoc, setDoc, serverTimestamp, collection, addDoc, query, where, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, setDoc, serverTimestamp, collection, addDoc, query, where } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
 import { Notification, NotificationType } from './Notification';
 
@@ -67,21 +67,23 @@ export default function PrivateInsightModule({ targetUserId }: { targetUserId: s
 
       // 4. Check for existing access request
       if (!isOwner) {
-        const reqRef = doc(db, 'access_requests', `${auth.currentUser.uid}_${targetUserId}`);
-        const unsub = onSnapshot(reqRef, (snap) => {
+        try {
+          const { getDoc } = await import('firebase/firestore');
+          const reqRef = doc(db, 'access_requests', `${auth.currentUser.uid}_${targetUserId}`);
+          const snap = await getDoc(reqRef);
           if (snap.exists()) {
             const status = snap.data().status;
             setRequestStatus(status);
             if (status === 'approved') {
               setHasAccess(true);
               // Fetch data if approved
-              getDoc(doc(db, 'private_insights', targetUserId)).then(s => {
-                if (s.exists()) setData(s.data() as BackgroundData);
-              });
+              const s = await getDoc(doc(db, 'private_insights', targetUserId));
+              if (s.exists()) setData(s.data() as BackgroundData);
             }
           }
-        });
-        return unsub;
+        } catch (err) {
+          console.error("PrivateInsight: Access check failed", err);
+        }
       }
       setLoading(false);
     };

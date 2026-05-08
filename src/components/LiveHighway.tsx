@@ -13,7 +13,7 @@ import {
   Sparkles
 } from 'lucide-react';
 
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { Notification, NotificationType } from './Notification';
 import { SUCCESS_STORIES, MOCK_JOBS, MOCK_EVENTS } from '../constants';
