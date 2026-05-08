@@ -135,9 +135,9 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
               <div className="relative z-10">
                 <div className="flex items-start justify-between mb-8">
                   <div className="relative">
-                    <div className="w-24 h-24 rounded-3xl overflow-hidden border-2 border-white/10 group-hover:border-blue-500/50 transition-all duration-500 shadow-2xl">
+                    <div className="w-24 h-24 rounded-3xl overflow-hidden border-2 border-white/10 group-hover:border-blue-500/50 transition-all duration-500 shadow-2xl relative bg-blue-600/10">
                       <img 
-                        src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=random`} 
+                        src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=020617&color=fff&bold=true&size=512`} 
                         alt={mentor.name} 
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                         referrerPolicy="no-referrer"
@@ -239,9 +239,9 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                     <tr key={mentor.id} className="group hover:bg-white/5 transition-all">
                       <td className="px-10 py-8">
                         <div className="flex items-center gap-6">
-                          <div className="w-14 h-14 rounded-2xl overflow-hidden border border-white/10 group-hover:border-blue-500/50 transition-all">
+                          <div className="w-14 h-14 rounded-2xl overflow-hidden border border-white/10 group-hover:border-blue-500/50 transition-all relative bg-blue-600/10">
                             <img 
-                              src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=random`} 
+                              src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=020617&color=fff&bold=true&size=256`} 
                               alt={mentor.name} 
                               className="w-full h-full object-cover"
                             />

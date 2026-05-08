@@ -37,7 +37,7 @@ import { sendEmail } from '../services/emailService';
 import AdminPortal from './AdminPortal';
 import ProfileForm from './ProfileForm';
 
-export default function SuperAdminPortal() {
+export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -476,6 +476,14 @@ export default function SuperAdminPortal() {
           className="w-full max-w-md relative z-10"
         >
           <div className="text-center mb-10">
+            {onBack && (
+              <button 
+                onClick={onBack}
+                className="inline-flex items-center gap-2 mb-6 text-slate-500 hover:text-white transition-colors font-bold text-xs uppercase tracking-widest"
+              >
+                <ArrowLeft className="w-4 h-4" /> Return to Website
+              </button>
+            )}
             <div className="w-20 h-20 bg-blue-500/10 rounded-3xl flex items-center justify-center mx-auto mb-6 border border-blue-500/20 shadow-2xl">
               <Lock className="w-10 h-10 text-blue-400" />
             </div>
@@ -657,10 +665,20 @@ export default function SuperAdminPortal() {
 
       {/* Main Content */}
       <main className="md:ml-24 p-4 sm:p-8 md:p-12 lg:p-20">
-        <header className="mb-16 flex justify-between items-end">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-widest border border-emerald-500/20 mb-4">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Super Admin Active
+        <header className="mb-16 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+          <div className="flex-1">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-widest border border-emerald-500/20">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Super Admin Active
+              </div>
+              {onBack && (
+                <button 
+                  onClick={onBack}
+                  className="px-4 py-1 rounded-full bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest"
+                >
+                  <ArrowLeft className="w-3 h-3" /> Return to Website
+                </button>
+              )}
             </div>
             <h1 className="text-5xl md:text-7xl font-bold font-display tracking-tight">Command <span className="text-gradient-blue">Center</span></h1>
           </div>

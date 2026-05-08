@@ -204,7 +204,10 @@ export default function App() {
           if (data.role === 'mentor' || data.role === 'recruiter') {
             if (!data.applicationSubmitted) {
               setPendingUserRole(data.role as any);
-              setShowVerificationPopup(true);
+              // Only trigger popup if they are trying to go to dashboard or are already there
+              if (view === 'dashboard') {
+                setShowVerificationPopup(true);
+              }
             } else if (data.approvalStatus === 'pending') {
               setApplicationStatus('pending');
             } else if (data.approvalStatus === 'rejected') {
@@ -280,10 +283,19 @@ export default function App() {
     } else {
       setUserRole(null);
       setIsProfileComplete(true);
+      setShowVerificationPopup(false);
     }
-  }, [user]);
+  }, [user, view]);
 
   const isAdminRole = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
+
+  useEffect(() => {
+    // If user is in admin portal but is not authorized, redirect to landing
+    if (view === 'admin_portal' && user && !isAdminRole && !isWhitelistLoading && 
+        user.email !== ADMIN_EMAIL && user.email !== 'jeriljoyjoseph2000@gmail.com') {
+      setView('landing');
+    }
+  }, [view, user, userRole, isAdminRole, isWhitelistLoading]);
 
   useEffect(() => {
     if (!user) return;
@@ -322,6 +334,17 @@ export default function App() {
       // We'll assume Dashboard handles showing the profile tab if incomplete
       return;
     }
+    if (targetView === 'dashboard' && user && (userRole === 'mentor' || userRole === 'recruiter')) {
+      // Check if verified via data from firestore (already in applicationStatus/data)
+      // Since we already have the applicationStatus in state, we can use it
+      if (applicationStatus === null) {
+        setPendingUserRole(userRole as any);
+        setShowVerificationPopup(true);
+        // Don't change view yet, stay on landing
+        return;
+      }
+    }
+
     if (href && href.startsWith('#')) {
       setView('landing');
       window.location.hash = href;
@@ -557,7 +580,7 @@ export default function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <SuperAdminPortal />
+            <SuperAdminPortal onBack={() => setView('landing')} />
           </motion.div>
         ) : (
           <motion.div
