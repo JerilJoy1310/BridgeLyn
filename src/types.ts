@@ -25,3 +25,9 @@ export interface UserData {
   applicationSubmitted?: boolean;
   approvalStatus?: 'pending' | 'approved' | 'rejected';
 }
+
+export interface Feature {
+  title: string;
+  description: string;
+  icon: any;
+}

@@ -36,21 +36,29 @@ export default function MentorDirectory() {
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
+    const fetchMentors = async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      
+      try {
+        const { getDocs, query, collection, where } = await import('firebase/firestore');
+        const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
+        const snap = await getDocs(q);
+        const list = snap.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        })) as Mentor[];
+        setMentors(list.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')));
+        setLoading(false);
+      } catch (err) {
+        console.warn("MentorDirectory: Failed to fetch", err);
+        setLoading(false);
+      }
+    };
+
     const unsubAuth = auth.onAuthStateChanged((user) => {
       if (user) {
-        const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
-        const unsub = onSnapshot(q, (snap) => {
-          const list = snap.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-          })) as Mentor[];
-          setMentors(list);
-          setLoading(false);
-        }, (err) => {
-          console.warn("MentorDirectory: Insufficient permissions", err);
-          setLoading(false);
-        });
-        return () => unsub();
+        fetchMentors();
       } else {
         setLoading(false);
       }

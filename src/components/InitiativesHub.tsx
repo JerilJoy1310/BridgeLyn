@@ -79,19 +79,25 @@ export default function InitiativesHub() {
   useEffect(() => {
     if (!auth.currentUser) return;
 
-    const q = query(collection(db, 'collaborative_projects'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const projs = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data(),
-        color: PROJECT_CATEGORIES.find(c => c.title === doc.data().domain)?.color || 'blue'
-      })) as Initiative[];
-      setInitiatives(projs);
-      setLoading(false);
-    }, (err) => {
-      handleFirestoreError(err, OperationType.GET, 'collaborative_projects');
-      setLoading(false);
-    });
+    const fetchInitiatives = async () => {
+      try {
+        const { getDocs, query, collection, orderBy } = await import('firebase/firestore');
+        const q = query(collection(db, 'collaborative_projects'), orderBy('createdAt', 'desc'));
+        const snapshot = await getDocs(q);
+        const projs = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data(),
+          color: PROJECT_CATEGORIES.find(c => c.title === doc.data().domain)?.color || 'blue'
+        })) as Initiative[];
+        setInitiatives(projs);
+        setLoading(false);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.GET, 'collaborative_projects');
+        setLoading(false);
+      }
+    };
+
+    fetchInitiatives();
 
     const qApps = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser.uid));
     const unsubApps = onSnapshot(qApps, (snap) => {
@@ -99,7 +105,6 @@ export default function InitiativesHub() {
     });
 
     return () => {
-      unsubscribe();
       unsubApps();
     };
   }, []);

@@ -17,7 +17,7 @@ import {
   ExternalLink,
   MessageSquare
 } from 'lucide-react';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { Mentor } from '../types';
 
@@ -28,14 +28,31 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   const [isTableExpanded, setIsTableExpanded] = useState(false);
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'mentors'), (snap) => {
-      const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
-      setMentors(mentorData.sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)));
-      setLoading(false);
-    }, (err) => {
-      handleFirestoreError(err, OperationType.GET, 'mentors');
-    });
-    return () => unsub();
+    const fetchMentors = async () => {
+      try {
+        // Try to load from session storage first to save quota
+        const cached = sessionStorage.getItem('cached_mentors');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          setMentors(parsed);
+          setLoading(false);
+          // Still fetch in background but don't block
+        }
+
+        const snap = await getDocs(collection(db, 'mentors'));
+        const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
+        const sorted = mentorData.sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0));
+        
+        setMentors(sorted);
+        sessionStorage.setItem('cached_mentors', JSON.stringify(sorted));
+        setLoading(false);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.GET, 'mentors');
+        setLoading(false);
+      }
+    };
+
+    fetchMentors();
   }, []);
 
   const featuredMentors = mentors.length > 0 ? mentors.slice(0, 3) : [

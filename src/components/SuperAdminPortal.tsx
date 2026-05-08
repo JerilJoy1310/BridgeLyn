@@ -238,8 +238,9 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
         const userData = userDoc.data();
         // Check if already in directory by some unique field if possible, or just add
         const isAlreadyInDirectory = mentors.some(m => 
-          m.name.toLowerCase() === userData.displayName?.toLowerCase() || 
-          m.id === userDoc.id
+          (m.name?.toLowerCase() === userData.displayName?.toLowerCase()) || 
+          (m.id === userDoc.id) ||
+          (m.linkedin?.toLowerCase() === userData.email?.toLowerCase())
         );
 
         if (!isAlreadyInDirectory) {
@@ -248,10 +249,11 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
             name: userData.displayName || 'Unnamed Mentor',
             title: userData.title || 'Professional Mentor',
             company: userData.company || 'Industry Partner',
+            skills: userData.skills || ['Leadership', 'Tech Strategy'],
             description: userData.bio || 'Professional mentor registered through user account.',
             image: userData.photoURL || '',
-            linkedin: userData.email || '', // Fallback for contact
-            order: mentors.length + importedCount,
+            linkedin: userData.email || '', // Store email for deduplication
+            order: (mentors.length || 0) + importedCount,
             createdAt: serverTimestamp(),
             isFromUser: true
           });
@@ -1172,20 +1174,20 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
                 </div>
               </div>
 
-              {/* Mentor Grid - Reorderable */}
+              {/* Mentor List - Reorderable */}
               <Reorder.Group 
                 axis="y" 
                 values={mentors} 
                 onReorder={handleMentorReorder}
-                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+                className="flex flex-col gap-4"
               >
                 {mentors.map(mentor => (
                   <Reorder.Item 
                     key={mentor.id} 
                     value={mentor}
-                    className="p-8 rounded-[40px] bg-white/5 border border-white/10 group hover:border-blue-500/30 transition-all cursor-default"
+                    className="p-6 rounded-[32px] bg-white/5 border border-white/10 group hover:border-blue-500/30 transition-all cursor-default"
                   >
-                    <div className="flex items-center gap-6 mb-6">
+                    <div className="flex flex-col md:flex-row gap-6 items-center">
                       <div className="flex flex-col gap-4">
                         <div className="w-6 h-6 flex items-center justify-center text-slate-700 group-hover:text-blue-500/50 cursor-grab active:cursor-grabbing transition-colors">
                           <GripVertical className="w-5 h-5" />

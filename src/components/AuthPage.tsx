@@ -36,11 +36,15 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
           const pendingRole = localStorage.getItem('pending_role');
           
           if (userDoc.exists()) {
-            const existingRole = userDoc.data().role;
-            // Strict role lock
-            if (pendingRole && existingRole && existingRole !== pendingRole) {
-              // Admin override: Allow admins to enter as admin even if they have another role record?
-              // Actually, better to keep roles strict.
+            const data = userDoc.data();
+            const existingRole = data.role;
+            const userEmail = user.email?.toLowerCase();
+            const isSpecialAdmin = userEmail === 'jeriljoyjoseph2000@gmail.com' || 
+                                  userEmail === 'vuegenixtech@gmail.com' || 
+                                  userEmail === 'adminbridgelyn@gmail.com';
+
+            // Strict role lock - Allow admins to bypass
+            if (!isSpecialAdmin && pendingRole && existingRole && existingRole !== pendingRole) {
               setError(`ACCESS BLOCKED: This account is already registered as a ${existingRole.toUpperCase()}. To prevent identity fragmentation, you cannot sign in as a ${pendingRole.toUpperCase()} with this email. Please use your existing dashboard.`);
               await auth.signOut();
               localStorage.removeItem('pending_role');

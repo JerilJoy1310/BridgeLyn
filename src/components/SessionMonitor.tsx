@@ -12,54 +12,60 @@ export default function SessionMonitor() {
   const [totalMentors, setTotalMentors] = useState(0);
 
   useEffect(() => {
-    // 1. Listen for total mentors in directory
-    const unsubMentors = onSnapshot(collection(db, 'mentors'), (snap) => {
-      setTotalMentors(snap.size);
-    }, (err) => {
-      console.warn("SessionMonitor: Mentors count unavailable", err.message);
-    });
+    // 1. Fetch total mentors count (one-time)
+    const fetchCount = async () => {
+      try {
+        const { getDocs, collection } = await import('firebase/firestore');
+        const snap = await getDocs(collection(db, 'mentors'));
+        setTotalMentors(snap.size);
+      } catch (err) {
+        console.warn("SessionMonitor: Mentors count unavailable");
+      }
+    };
+    fetchCount();
 
-    // 2. Listen for online status
+    // 2. Fetch online status safely (one-time count instead of listener to save quota)
+    const fetchOnlineStats = async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      
+      try {
+        const { getDocs, query, collection, where } = await import('firebase/firestore');
+        const q = query(collection(db, 'users'), where('status', '==', 'online'));
+        const snap = await getDocs(q);
+        
+        const counts = { mentors: 0, students: 0, recruiters: 0, admins: 0 };
+        const twoMinutesAgo = Date.now() - 5 * 60 * 1000; // Relaxed 5 min window
+        
+        snap.docs.forEach(doc => {
+          const data = doc.data();
+          let lastActive = 0;
+          if (data.lastActive?.toMillis) lastActive = data.lastActive.toMillis();
+          else if (data.lastActive?.seconds) lastActive = data.lastActive.seconds * 1000;
+          
+          if (lastActive >= twoMinutesAgo || !data.lastActive) {
+            const role = data.role;
+            if (role === 'mentor') counts.mentors++;
+            else if (role === 'student' || role === 'talent' || !role) counts.students++;
+            else if (role === 'recruiter') counts.recruiters++;
+            else if (role === 'admin' || role === 'super_admin') counts.admins++;
+          }
+        });
+        setOnlineStats(counts);
+      } catch (err) {
+        console.warn("SessionMonitor: Online stats fetch failed");
+      }
+    };
+
     const unsubAuth = auth.onAuthStateChanged((user) => {
       if (user) {
-        const q = query(collection(db, 'users'), where('status', '==', 'online'));
-        const unsub = onSnapshot(q, (snap) => {
-          const counts = { mentors: 0, students: 0, recruiters: 0, admins: 0 };
-          const twoMinutesAgo = Date.now() - 2 * 60 * 1000;
-          
-          snap.docs.forEach(doc => {
-            const data = doc.data();
-            let lastActive = 0;
-            if (data.lastActive?.toMillis) {
-              lastActive = data.lastActive.toMillis();
-            } else if (data.lastActive?.seconds) {
-              lastActive = data.lastActive.seconds * 1000;
-            } else if (data.lastActive instanceof Date) {
-              lastActive = data.lastActive.getTime();
-            }
-            
-            // Only count if active in the last 2 minutes
-            if (lastActive >= twoMinutesAgo) {
-              const role = data.role;
-              if (role === 'mentor') counts.mentors++;
-              else if (role === 'student' || role === 'talent' || !role) counts.students++;
-              else if (role === 'recruiter') counts.recruiters++;
-              else if (role === 'admin' || role === 'super_admin') counts.admins++;
-            }
-          });
-          setOnlineStats(counts);
-        }, (err) => {
-          // Non-fatal error for the count monitor
-          console.warn("SessionMonitor: Insufficient permissions for online stats", err.message);
-        });
-        return () => unsub();
+        fetchOnlineStats();
       } else {
         setOnlineStats({ mentors: 0, students: 0, recruiters: 0, admins: 0 });
       }
     });
 
     return () => {
-      unsubMentors();
       unsubAuth();
     };
   }, []);

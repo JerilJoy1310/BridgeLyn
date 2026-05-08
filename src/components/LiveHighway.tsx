@@ -30,15 +30,19 @@ const LiveHighway: React.FC = () => {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
-  // Sync manual achievements
+  // Fetch manual achievements once on mount
   useEffect(() => {
-    const q = query(collection(db, 'manual_achievements'), orderBy('createdAt', 'desc'));
-    const unsub = onSnapshot(q, (snap) => {
-      setManualAchievements(snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as aiService.Achievement)));
-    }, (err) => {
-      handleFirestoreError(err, OperationType.GET, 'manual_achievements');
-    });
-    return () => unsub();
+    const fetchManual = async () => {
+      try {
+        const { getDocs, collection, query, orderBy } = await import('firebase/firestore');
+        const q = query(collection(db, 'manual_achievements'), orderBy('createdAt', 'desc'));
+        const snap = await getDocs(q);
+        setManualAchievements(snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as aiService.Achievement)));
+      } catch (err) {
+        console.warn("LiveHighway: Error fetching manual achievements", err);
+      }
+    };
+    fetchManual();
   }, []);
 
   const fetchFeed = async (type: FeedType, force = false) => {

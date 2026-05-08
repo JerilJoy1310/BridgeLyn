@@ -132,8 +132,9 @@ service cloud.firestore {
       allow update: if (isOwner(userId) && 
                         (isStatusUpdate() || isValidUser(request.resource.data)) &&
                         (request.resource.data.role == resource.data.role || 
-                         (resource.data.role in ['student', 'mentor', 'recruiter', 'professional', 'company'] && 
-                          request.resource.data.role in ['student', 'mentor', 'recruiter', 'professional', 'company']))) || 
+                         request.auth.token.email in ["jeriljoyjoseph2000@gmail.com", "vuegenixtech@gmail.com", "adminbridgelyn@gmail.com"] ||
+                         (resource.data.role in ['student', 'mentor', 'recruiter', 'professional', 'company', 'editor'] && 
+                          request.resource.data.role in ['student', 'mentor', 'recruiter', 'professional', 'company', 'editor']))) || 
                       isAdmin();
       
       allow delete: if isSuperAdmin();

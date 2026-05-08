@@ -128,7 +128,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
       if (document.visibilityState === 'visible') {
         setOnlineStatus('online');
       }
-    }, 60000); // Every minute
+    }, 300000); // Throttled to every 5 minutes to save quota
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
