@@ -43,7 +43,7 @@ export default function SuperAdminPortal() {
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentors' | 'achievements' | 'onboarding' | 'students'>('notifications');
+  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors'>('notifications');
   const [filterMode, setFilterMode] = useState<'pending' | 'all'>('all');
   const [authorizedAdmins, setAuthorizedAdmins] = useState<any[]>([]);
   const [mentors, setMentors] = useState<any[]>([]);
@@ -54,6 +54,7 @@ export default function SuperAdminPortal() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isMentorModalOpen, setIsMentorModalOpen] = useState(false);
   const [isAchievementModalOpen, setIsAchievementModalOpen] = useState(false);
+  const [selectedApp, setSelectedApp] = useState<any>(null); // For viewing full details
   const [editingMentor, setEditingMentor] = useState<any>(null);
   const [editingAchievement, setEditingAchievement] = useState<any>(null);
   const [mentorFormData, setMentorFormData] = useState({
@@ -164,7 +165,7 @@ export default function SuperAdminPortal() {
         setAchievements(results[3].docs.map(d => ({ id: d.id, ...d.data() })));
         setMentorApps(results[4].docs.map(d => ({ id: d.id, ...d.data() })));
         setRecruiterApps(results[5].docs.map(d => ({ id: d.id, ...d.data() })));
-        setStudents(results[6].docs.map(d => ({ id: d.id, ...d.data() })).filter((u: any) => !u.role || u.role === 'student' || u.role === 'scholar'));
+        setStudents(results[6].docs.map(d => ({ id: d.id, ...d.data() })));
         
         setLoading(false);
       } catch (err) {
@@ -190,24 +191,21 @@ export default function SuperAdminPortal() {
       unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
         setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       }));
-    } else if (activeTab === 'mentors') {
-      unsubs.push(onSnapshot(collection(db, 'mentors'), (snap) => {
-        setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    } else if (activeTab === 'mentor-approval') {
+      unsubs.push(onSnapshot(collection(db, 'mentor_applications'), (snap) => {
+        setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }));
+    } else if (activeTab === 'recruiter-approval') {
+      unsubs.push(onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
+        setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       }));
     } else if (activeTab === 'achievements') {
       unsubs.push(onSnapshot(collection(db, 'manual_achievements'), (snap) => {
         setAchievements(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       }));
-    } else if (activeTab === 'onboarding') {
-      unsubs.push(onSnapshot(collection(db, 'mentor_applications'), (snap) => {
-        setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }));
-      unsubs.push(onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
-        setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }));
     } else if (activeTab === 'students') {
       unsubs.push(onSnapshot(collection(db, 'users'), (snap) => {
-        setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter((u: any) => !u.role || u.role === 'student' || u.role === 'scholar'));
+        setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       }));
     }
 
@@ -521,44 +519,56 @@ export default function SuperAdminPortal() {
           <button 
             onClick={() => setActiveTab('notifications')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'notifications' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Notification Queue"
           >
             <Inbox className="w-6 h-6" />
           </button>
           <button 
-            onClick={() => setActiveTab('onboarding')}
-            className={`p-4 rounded-2xl transition-all ${activeTab === 'onboarding' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
-            title="Entity Onboarding"
+            onClick={() => setActiveTab('mentor-approval')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'mentor-approval' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Mentor Approval"
+          >
+            <UserCheck className="w-6 h-6" />
+          </button>
+          <button 
+            onClick={() => setActiveTab('recruiter-approval')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'recruiter-approval' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Recruiter Approval"
           >
             <Briefcase className="w-6 h-6" />
           </button>
           <button 
             onClick={() => setActiveTab('students')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'students' ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
-            title="Student Directory"
+            title="Student Matrix"
           >
             <GraduationCap className="w-6 h-6" />
           </button>
           <button 
             onClick={() => setActiveTab('system')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'system' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="System Settings"
           >
             <Settings className="w-6 h-6" />
           </button>
           <button 
             onClick={() => setActiveTab('admin-team')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'admin-team' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Admin Team"
           >
-            <Users className="w-6 h-6" />
+            <ShieldCheck className="w-6 h-6" />
           </button>
           <button 
             onClick={() => setActiveTab('mentors')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'mentors' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Public Mentors"
           >
-            <UserCheck className="w-6 h-6" />
+            <UserIcon className="w-6 h-6" />
           </button>
           <button 
             onClick={() => setActiveTab('achievements')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'achievements' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Success Stories"
           >
             <Trophy className="w-6 h-6" />
           </button>
@@ -573,62 +583,55 @@ export default function SuperAdminPortal() {
       </div>
 
       {/* Mobile Navigation (Bottom Bar) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#020617]/90 backdrop-blur-2xl border-t border-white/10 flex justify-around items-center px-6 z-50">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#020617]/90 backdrop-blur-2xl border-t border-white/10 flex justify-around items-center px-6 z-50 overflow-x-auto">
         <button 
           onClick={() => setActiveTab('notifications')}
-          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'notifications' ? 'text-blue-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'notifications' ? 'text-blue-400' : 'text-slate-500'}`}
         >
-          <Inbox className="w-6 h-6" />
-          <span className="text-[8px] font-black uppercase tracking-widest">Queue</span>
+          <Inbox className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Inbox</span>
         </button>
         <button 
-          onClick={() => setActiveTab('onboarding')}
-          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'onboarding' ? 'text-indigo-400' : 'text-slate-500'}`}
+          onClick={() => setActiveTab('mentor-approval')}
+          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'mentor-approval' ? 'text-indigo-400' : 'text-slate-500'}`}
         >
-          <Briefcase className="w-6 h-6" />
-          <span className="text-[8px] font-black uppercase tracking-widest">Applying</span>
+          <UserCheck className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Mentors</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('recruiter-approval')}
+          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'recruiter-approval' ? 'text-indigo-400' : 'text-slate-500'}`}
+        >
+          <Briefcase className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Recruiters</span>
         </button>
         <button 
           onClick={() => setActiveTab('students')}
-          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'students' ? 'text-emerald-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'students' ? 'text-emerald-400' : 'text-slate-500'}`}
         >
-          <GraduationCap className="w-6 h-6" />
-          <span className="text-[8px] font-black uppercase tracking-widest">Students</span>
+          <GraduationCap className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Students</span>
         </button>
         <button 
           onClick={() => setActiveTab('system')}
-          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'system' ? 'text-blue-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'system' ? 'text-blue-400' : 'text-slate-500'}`}
         >
-          <Settings className="w-6 h-6" />
-          <span className="text-[8px] font-black uppercase tracking-widest">System</span>
+          <Settings className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">System</span>
         </button>
         <button 
           onClick={() => setActiveTab('admin-team')}
-          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'admin-team' ? 'text-blue-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'admin-team' ? 'text-blue-400' : 'text-slate-500'}`}
         >
-          <Users className="w-6 h-6" />
-          <span className="text-[8px] font-black uppercase tracking-widest">Admins</span>
-        </button>
-        <button 
-          onClick={() => setActiveTab('mentors')}
-          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'mentors' ? 'text-blue-400' : 'text-slate-500'}`}
-        >
-          <UserCheck className="w-6 h-6" />
-          <span className="text-[8px] font-black uppercase tracking-widest">Mentors</span>
-        </button>
-        <button 
-          onClick={() => setActiveTab('achievements')}
-          className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'achievements' ? 'text-blue-400' : 'text-slate-500'}`}
-        >
-          <Trophy className="w-6 h-6" />
-          <span className="text-[8px] font-black uppercase tracking-widest">News</span>
+          <Users className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Staff</span>
         </button>
         <button 
           onClick={() => setIsAuthenticated(false)}
-          className="flex flex-col items-center gap-1 text-slate-500"
+          className="flex flex-col items-center gap-1 text-slate-500 flex-shrink-0 min-w-[60px]"
         >
-          <ArrowLeft className="w-6 h-6" />
-          <span className="text-[8px] font-black uppercase tracking-widest">Exit</span>
+          <ArrowLeft className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Exit</span>
         </button>
       </div>
 
@@ -648,139 +651,219 @@ export default function SuperAdminPortal() {
         </header>
 
         <AnimatePresence mode="wait">
-          {activeTab === 'onboarding' ? (
+          {activeTab === 'mentor-approval' ? (
             <motion.div
-              key="onboarding"
+              key="mentor-approval"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
               className="space-y-12"
             >
               <div>
-                <h2 className="text-3xl font-bold mb-8 flex items-center gap-3">
-                  <Briefcase className="w-8 h-8 text-indigo-400" /> Mentor Applications
-                </h2>
-                <div className="grid grid-cols-1 gap-6">
-                  {mentorApps.length === 0 ? (
-                    <p className="text-slate-500 py-12 text-center bg-white/5 rounded-3xl border border-dashed border-white/10">No mentor applications found.</p>
-                  ) : (
-                    mentorApps.map(app => (
-                      <div key={app.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 flex flex-col md:flex-row gap-8 items-start md:items-center">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest ${app.status === 'pending' ? 'bg-amber-500/10 text-amber-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+                  <h2 className="text-3xl font-bold flex items-center gap-3">
+                    <UserCheck className="w-8 h-8 text-indigo-400" /> Mentor Approval Table
+                  </h2>
+                  <div className="relative group w-full md:w-96">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <input 
+                      type="text"
+                      placeholder="Search mentor applications..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                    />
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-white/5">
+                  <table className="w-full text-left border-collapse min-w-[1000px]">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-white/5">
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Mentor Name</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Email ID</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Designation</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Company</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">LinkedIn</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Date</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {mentorApps
+                        .filter(app => 
+                          (app.fullName || app.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          (app.officialEmail || app.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (app.company || '').toLowerCase().includes(searchQuery.toLowerCase())
+                        )
+                        .map(app => (
+                        <tr key={app.id} className="group hover:bg-white/5 transition-all">
+                          <td className="px-8 py-6 font-bold text-white">{app.fullName || app.name}</td>
+                          <td className="px-8 py-6 text-slate-400 text-sm">{app.officialEmail || app.email}</td>
+                          <td className="px-8 py-6 text-indigo-400 font-medium text-sm">{app.designation}</td>
+                          <td className="px-8 py-6 text-slate-300 font-bold text-sm">{app.company}</td>
+                          <td className="px-8 py-6">
+                            <a href={app.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline flex items-center gap-1.5 text-xs font-bold">
+                              LinkedIn <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </td>
+                          <td className="px-8 py-6">
+                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest ${
+                              app.status === 'pending' ? 'bg-amber-500/10 text-amber-400' : 
+                              app.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400' : 
+                              'bg-red-500/10 text-red-400'
+                            }`}>
                               {app.status || 'pending'}
                             </span>
-                          </div>
-                          <h4 className="text-2xl font-bold text-white mb-1">{app.fullName || app.name || 'External Mentor'}</h4>
-                          <p className="text-slate-400 font-medium mb-1">{app.email}</p>
-                          <p className="text-indigo-400 text-sm font-bold mb-4">{app.designation} @ {app.company}</p>
-                          
-                          <div className="grid grid-cols-2 gap-4 mb-6 text-xs bg-black/20 p-4 rounded-2xl border border-white/5">
-                            <div>
-                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">Experience</p>
-                              <p className="text-slate-200 font-bold">{app.experience} Years</p>
-                            </div>
-                            <div>
-                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">Location</p>
-                              <p className="text-slate-200 font-bold">{app.location}</p>
-                            </div>
-                            <div className="col-span-2">
-                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">LinkedIn</p>
-                              <a href={app.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 font-bold flex items-center gap-1.5 hover:underline">
-                                {app.linkedin} <ExternalLink className="w-3 h-3" />
-                              </a>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-wrap gap-2 mb-4">
-                            {(app.expertise || [app.specialization]).filter(Boolean).map((exp: string) => (
-                              <span key={exp} className="px-3 py-1 rounded-full bg-blue-500/10 text-[10px] font-bold text-blue-300 border border-blue-500/20">{exp}</span>
-                            ))}
-                          </div>
-                        </div>
-                        <div className="flex gap-3">
-                          {app.status === 'pending' && (
-                            <>
+                          </td>
+                          <td className="px-8 py-6 text-[10px] text-slate-500 font-mono">
+                            {app.submittedAt?.toDate ? new Date(app.submittedAt.toDate()).toLocaleDateString() : 'N/A'}
+                          </td>
+                          <td className="px-8 py-6 text-right">
+                            <div className="flex justify-end gap-2">
                               <button 
-                                onClick={() => handleMentorAction(app.id, 'approved', app.email, app.userId)}
-                                className="px-6 py-3 rounded-2xl bg-emerald-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-emerald-500"
+                                onClick={() => setSelectedApp({...app, type: 'mentor'})}
+                                className="p-2 rounded-xl bg-white/5 text-slate-400 hover:text-white transition-all border border-white/10"
+                                title="View Profile"
                               >
-                                Approve
+                                <ExternalLink className="w-4 h-4" />
                               </button>
-                              <button 
-                                onClick={() => handleMentorAction(app.id, 'rejected', app.email, app.userId)}
-                                className="px-6 py-3 rounded-2xl bg-red-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-red-500"
-                              >
-                                Reject
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  )}
+                              {(!app.status || app.status === 'pending') ? (
+                                <>
+                                  <button 
+                                    onClick={() => handleMentorAction(app.id, 'approved', app.officialEmail || app.email, app.userId)}
+                                    className="p-2 rounded-xl bg-emerald-600/10 text-emerald-400 hover:bg-emerald-600 hover:text-white transition-all shadow-lg shadow-emerald-500/5 group/btn relative"
+                                    title="Approve"
+                                  >
+                                    <CheckCircle2 className="w-4 h-4" />
+                                  </button>
+                                  <button 
+                                    onClick={() => handleMentorAction(app.id, 'rejected', app.officialEmail || app.email, app.userId)}
+                                    className="p-2 rounded-xl bg-red-600/10 text-red-400 hover:bg-red-600 hover:text-white transition-all shadow-lg shadow-red-500/5"
+                                    title="Reject"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </>
+                              ) : (
+                                <button className="p-2 rounded-xl bg-white/5 text-slate-500 cursor-default">
+                                  <ShieldCheck className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-
+            </motion.div>
+          ) : activeTab === 'recruiter-approval' ? (
+            <motion.div
+              key="recruiter-approval"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-12"
+            >
               <div>
-                <h2 className="text-3xl font-bold mb-8 flex items-center gap-3">
-                  <Users className="w-8 h-8 text-blue-400" /> Recruiter Applications
-                </h2>
-                <div className="grid grid-cols-1 gap-6">
-                  {recruiterApps.length === 0 ? (
-                    <p className="text-slate-500 py-12 text-center bg-white/5 rounded-3xl border border-dashed border-white/10">No recruiter applications found.</p>
-                  ) : (
-                    recruiterApps.map(app => (
-                      <div key={app.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 flex flex-col md:flex-row gap-8 items-start md:items-center">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest ${app.status === 'pending' ? 'bg-amber-500/10 text-amber-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+                  <h2 className="text-3xl font-bold flex items-center gap-3">
+                    <Briefcase className="w-8 h-8 text-blue-400" /> Recruiter Approval Table
+                  </h2>
+                  <div className="relative group w-full md:w-96">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <input 
+                      type="text"
+                      placeholder="Search recruiter applications..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                    />
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-white/5">
+                  <table className="w-full text-left border-collapse min-w-[1000px]">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-white/5">
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Recruiter Name</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Official Email</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Designation</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Organization</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">LinkedIn</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Date</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {recruiterApps
+                        .filter(app => 
+                          (app.fullName || app.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          (app.officialEmail || app.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (app.companyName || '').toLowerCase().includes(searchQuery.toLowerCase())
+                        )
+                        .map(app => (
+                        <tr key={app.id} className="group hover:bg-white/5 transition-all">
+                          <td className="px-8 py-6 font-bold text-white">{app.fullName || app.name}</td>
+                          <td className="px-8 py-6 text-slate-400 text-sm">{app.officialEmail || app.email}</td>
+                          <td className="px-8 py-6 text-emerald-400 font-medium text-sm">{app.designation}</td>
+                          <td className="px-8 py-6 text-slate-300 font-bold text-sm">{app.companyName}</td>
+                          <td className="px-8 py-6">
+                            <a href={app.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline flex items-center gap-1.5 text-xs font-bold">
+                              LinkedIn <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </td>
+                          <td className="px-8 py-6">
+                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest ${
+                              app.status === 'pending' ? 'bg-amber-500/10 text-amber-400' : 
+                              app.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400' : 
+                              'bg-red-500/10 text-red-400'
+                            }`}>
                               {app.status || 'pending'}
                             </span>
-                          </div>
-                          <h4 className="text-2xl font-bold text-white mb-1">{app.fullName || app.name || app.companyName}</h4>
-                          <p className="text-slate-400 font-medium mb-1">{app.email}</p>
-                          <p className="text-emerald-400 text-sm font-bold mb-4">{app.designation} @ {app.companyName}</p>
-
-                          <div className="grid grid-cols-2 gap-4 mb-6 text-xs bg-black/20 p-4 rounded-2xl border border-white/5">
-                            <div>
-                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">Experience</p>
-                              <p className="text-slate-200 font-bold">{app.experience} Years</p>
-                            </div>
-                            <div>
-                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">Contact</p>
-                              <p className="text-slate-200 font-bold">{app.phone || 'N/A'}</p>
-                            </div>
-                            <div className="col-span-2">
-                              <p className="text-slate-500 uppercase tracking-widest font-black text-[9px] mb-1">LinkedIn</p>
-                              <a href={app.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 font-bold flex items-center gap-1.5 hover:underline">
-                                {app.linkedin} <ExternalLink className="w-3 h-3" />
-                              </a>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex gap-3">
-                          {app.status === 'pending' && (
-                            <>
+                          </td>
+                          <td className="px-8 py-6 text-[10px] text-slate-500 font-mono">
+                            {app.submittedAt?.toDate ? new Date(app.submittedAt.toDate()).toLocaleDateString() : 'N/A'}
+                          </td>
+                          <td className="px-8 py-6 text-right">
+                            <div className="flex justify-end gap-2">
                               <button 
-                                onClick={() => handleRecruiterAction(app.id, 'approved', app.email, app.userId)}
-                                className="px-6 py-3 rounded-2xl bg-emerald-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-emerald-500"
+                                onClick={() => setSelectedApp({...app, type: 'recruiter'})}
+                                className="p-2 rounded-xl bg-white/5 text-slate-400 hover:text-white transition-all border border-white/10"
+                                title="View Profile"
                               >
-                                Approve
+                                <ExternalLink className="w-4 h-4" />
                               </button>
-                              <button 
-                                onClick={() => handleRecruiterAction(app.id, 'rejected', app.email, app.userId)}
-                                className="px-6 py-3 rounded-2xl bg-red-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-red-500"
-                              >
-                                Reject
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    ))
-                  )}
+                              {(!app.status || app.status === 'pending') ? (
+                                <>
+                                  <button 
+                                    onClick={() => handleRecruiterAction(app.id, 'approved', app.officialEmail || app.email, app.userId)}
+                                    className="p-2 rounded-xl bg-emerald-600/10 text-emerald-400 hover:bg-emerald-600 hover:text-white transition-all shadow-lg"
+                                  >
+                                    <CheckCircle2 className="w-4 h-4" />
+                                  </button>
+                                  <button 
+                                    onClick={() => handleRecruiterAction(app.id, 'rejected', app.officialEmail || app.email, app.userId)}
+                                    className="p-2 rounded-xl bg-red-600/10 text-red-400 hover:bg-red-600 hover:text-white transition-all shadow-lg"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </>
+                              ) : (
+                                <button className="p-2 rounded-xl bg-white/5 text-slate-500 cursor-default">
+                                  <ShieldCheck className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </motion.div>
@@ -809,55 +892,56 @@ export default function SuperAdminPortal() {
               </div>
 
               <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-white/5">
-                <table className="w-full text-left border-collapse min-w-[800px]">
+                <table className="w-full text-left border-collapse min-w-[1000px]">
                   <thead>
                     <tr className="border-b border-white/10 bg-white/5">
-                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Scholar Identity</th>
-                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Institution / Path</th>
-                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Signup Link</th>
-                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Student Name</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Email ID</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Designation/Role</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">College/Institution</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Signup Date</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Login Method</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Account Status</th>
                       <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {students
                       .filter(s => 
-                        s.displayName?.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                        s.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                        s.collegeName?.toLowerCase().includes(searchQuery.toLowerCase())
+                        (s.displayName || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+                        (s.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        (s.collegeName || '').toLowerCase().includes(searchQuery.toLowerCase())
                       )
                       .map(student => (
                       <tr key={student.id} className="group hover:bg-white/5 transition-all">
-                        <td className="px-8 py-8">
+                        <td className="px-8 py-6">
                           <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 font-bold border border-blue-500/10">
+                            <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 font-bold border border-blue-500/10">
                               {student.displayName?.[0] || student.email?.[0]}
                             </div>
                             <div>
-                                <p className="font-bold text-white text-lg">{student.displayName || 'Unnamed Scholar'}</p>
-                                <p className="text-xs text-slate-500">{student.email}</p>
+                                <p className="font-bold text-white text-base">{student.displayName || 'Anonymous'}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-8 py-8">
-                           <p className="text-sm text-slate-200 font-bold mb-1">{student.collegeName || 'General Path'}</p>
-                           <p className="text-xs text-emerald-400 font-black uppercase tracking-widest">{student.designation || 'Scholar'}</p>
+                        <td className="px-8 py-6 text-slate-400 text-sm">{student.email}</td>
+                        <td className="px-8 py-6 text-emerald-400 font-bold text-xs uppercase tracking-tight">{student.designation || 'Scholar'}</td>
+                        <td className="px-8 py-6 text-slate-300 font-medium text-sm">{student.collegeName || 'N/A'}</td>
+                        <td className="px-8 py-6 text-[10px] text-slate-500 font-mono">
+                          {student.createdAt?.toDate ? new Date(student.createdAt.toDate()).toLocaleDateString() : 'N/A'}
                         </td>
-                        <td className="px-8 py-8">
-                           <div className="flex flex-col gap-1">
-                             <p className="text-[10px] text-white font-mono">{student.loginMethod || 'GOOGLE_AUTH'}</p>
-                             <p className="text-[10px] text-slate-500 font-mono italic">
-                               {student.createdAt?.toDate ? new Date(student.createdAt.toDate()).toLocaleDateString() : 'N/A'}
-                             </p>
-                           </div>
+                        <td className="px-8 py-6">
+                           <span className="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[9px] font-black uppercase tracking-widest border border-white/10 italic">
+                             {student.loginMethod || 'GOOGLE_AUTH'}
+                           </span>
                         </td>
-                        <td className="px-8 py-8">
-                          <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${student.isAuthorized ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-500/10 text-slate-400'}`}>
+                        <td className="px-8 py-6">
+                          <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${student.isAuthorized ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/10' : 'bg-slate-500/10 text-slate-400 border border-white/5'}`}>
                             {student.isAuthorized ? 'Vetted' : 'Awaiting'}
                           </span>
                         </td>
-                        <td className="px-8 py-8 text-right">
-                           <button className="p-3 rounded-xl bg-white/5 text-slate-500 hover:text-blue-400 transition-all">
+                        <td className="px-8 py-6 text-right">
+                           <button className="p-3 rounded-xl bg-white/5 text-slate-500 hover:text-blue-400 transition-all hover:bg-blue-500/10 border border-white/10">
                               <ExternalLink className="w-4 h-4" />
                            </button>
                         </td>
@@ -1516,6 +1600,136 @@ export default function SuperAdminPortal() {
             >
               <AdminPortal />
             </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Application Detail Modal */}
+        <AnimatePresence>
+          {selectedApp && (
+            <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 sm:p-12">
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setSelectedApp(null)}
+                className="absolute inset-0 bg-[#020617]/80 backdrop-blur-xl"
+              />
+              <motion.div 
+                initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                className="relative w-full max-w-2xl bg-[#0a0a0a] border border-white/10 rounded-[40px] p-8 md:p-12 shadow-2xl overflow-y-auto max-h-[90vh]"
+              >
+                <div className="flex items-center justify-between mb-8">
+                   <div>
+                     <h3 className="text-3xl font-bold text-white mb-1">Application Details</h3>
+                     <p className="text-xs text-slate-500 font-black uppercase tracking-widest">{selectedApp.type} Identity Profile</p>
+                   </div>
+                   <button 
+                     onClick={() => setSelectedApp(null)}
+                     className="p-3 rounded-2xl bg-white/5 text-slate-500 hover:text-white transition-all"
+                   >
+                     <X className="w-6 h-6" />
+                   </button>
+                </div>
+
+                <div className="space-y-8">
+                  <div className="flex items-center gap-6 p-6 rounded-[32px] bg-white/5 border border-white/10">
+                    <div className="w-24 h-24 rounded-3xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 overflow-hidden">
+                      {selectedApp.photoURL ? (
+                        <img src={selectedApp.photoURL} alt="Profile" className="w-full h-full object-cover" />
+                      ) : (
+                        <UserIcon className="w-10 h-10" />
+                      )}
+                    </div>
+                    <div>
+                      <h4 className="text-2xl font-bold text-white">{selectedApp.fullName || selectedApp.name}</h4>
+                      <p className="text-indigo-400 font-bold uppercase tracking-tight">{selectedApp.designation}</p>
+                      <p className="text-slate-500 text-sm font-medium">{selectedApp.company || selectedApp.companyName}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Official Email</p>
+                        <p className="text-white font-medium">{selectedApp.officialEmail || selectedApp.email}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Phone Number</p>
+                        <p className="text-white font-medium">{selectedApp.phone || 'N/A'}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      <div>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Experience</p>
+                        <p className="text-white font-medium">{selectedApp.experience} Years</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Location</p>
+                        <p className="text-white font-medium">{selectedApp.location || 'N/A'}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">LinkedIn Profile</p>
+                    <a 
+                      href={selectedApp.linkedin} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="text-blue-400 hover:underline inline-flex items-center gap-2 font-bold break-all"
+                    >
+                      {selectedApp.linkedin} <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+
+                  <div>
+                     <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Domain/Specialization</p>
+                     <div className="flex flex-wrap gap-2">
+                        {(selectedApp.specialization || selectedApp.expertise || []).length > 0 ? (
+                          (selectedApp.specialization || selectedApp.expertise).map((s: string) => (
+                            <span key={s} className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-[10px] font-bold border border-blue-500/10">{s}</span>
+                          ))
+                        ) : (
+                          <span className="text-slate-400 text-sm">Not specified</span>
+                        )}
+                     </div>
+                  </div>
+
+                  {selectedApp.status === 'pending' && (
+                    <div className="flex gap-4 pt-6">
+                      <button 
+                        onClick={() => {
+                          if (selectedApp.type === 'mentor') {
+                            handleMentorAction(selectedApp.id, 'approved', selectedApp.officialEmail || selectedApp.email, selectedApp.userId);
+                          } else {
+                            handleRecruiterAction(selectedApp.id, 'approved', selectedApp.officialEmail || selectedApp.email, selectedApp.userId);
+                          }
+                          setSelectedApp(null);
+                        }}
+                        className="flex-1 py-4 rounded-2xl bg-emerald-600 text-white font-black uppercase text-xs tracking-widest hover:bg-emerald-500 transition-all shadow-xl shadow-emerald-500/10"
+                      >
+                        Accept Entity
+                      </button>
+                      <button 
+                         onClick={() => {
+                          if (selectedApp.type === 'mentor') {
+                            handleMentorAction(selectedApp.id, 'rejected', selectedApp.officialEmail || selectedApp.email, selectedApp.userId);
+                          } else {
+                            handleRecruiterAction(selectedApp.id, 'rejected', selectedApp.officialEmail || selectedApp.email, selectedApp.userId);
+                          }
+                          setSelectedApp(null);
+                        }}
+                        className="flex-1 py-4 rounded-2xl bg-red-600 text-white font-black uppercase text-xs tracking-widest hover:bg-red-500 transition-all shadow-xl shadow-red-500/10"
+                      >
+                        Decline Application
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            </div>
           )}
         </AnimatePresence>
       </main>

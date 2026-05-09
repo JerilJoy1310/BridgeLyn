@@ -16,7 +16,7 @@ import {
   X
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 
 interface ProfessionalVerificationProps {
   role: 'mentor' | 'recruiter';
@@ -26,6 +26,7 @@ interface ProfessionalVerificationProps {
 
 const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ role, onComplete, onCancel }) => {
   const [loading, setLoading] = useState(false);
+  const [checkingExisting, setCheckingExisting] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   
@@ -41,6 +42,31 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
     location: '',
     photoURL: auth.currentUser?.photoURL || ''
   });
+
+  React.useEffect(() => {
+    const checkExistingApplication = async () => {
+      if (!auth.currentUser) return;
+      
+      try {
+        const collectionName = role === 'mentor' ? 'mentor_applications' : 'recruiter_applications';
+        const docRef = doc(db, collectionName, auth.currentUser.uid);
+        const docSnap = await getDoc(docRef);
+        
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          if (data.status === 'pending') {
+            setSubmitted(true);
+          }
+        }
+      } catch (err) {
+        console.error("Error checking existing application:", err);
+      } finally {
+        setCheckingExisting(false);
+      }
+    };
+
+    checkExistingApplication();
+  }, [role]);
 
   const validateLinkedIn = (url: string) => {
     const pattern = /^(https?:\/\/)?(www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+\/?$/;
@@ -138,6 +164,14 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
       setLoading(false);
     }
   };
+
+  if (checkingExisting) {
+    return (
+      <div className="bg-[#0f172a] border border-white/10 rounded-[40px] shadow-2xl p-20 flex items-center justify-center">
+        <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
+      </div>
+    );
+  }
 
   if (submitted) {
     return (
