@@ -104,7 +104,7 @@ const MOCK_CONFERENCES: Conference[] = [
     type: 'Offline',
     category: 'Technical',
     region: 'International',
-    banner: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80&w=2070',
+    banner: 'https://images.unsplash.com/photo-1540575861501-7ce0e220bed1?auto=format&fit=crop&q=80&w=2070',
     link: 'https://collisionconf.com/'
   },
   {

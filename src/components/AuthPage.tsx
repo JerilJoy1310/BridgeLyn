@@ -37,14 +37,16 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
           
           if (userDoc.exists()) {
             const existingRole = userDoc.data().role;
-            // Strict role lock
+            // Strict role lock with Super Admin exception
             if (pendingRole && existingRole && existingRole !== pendingRole) {
-              // Admin override: Allow admins to enter as admin even if they have another role record?
-              // Actually, better to keep roles strict.
-              setError(`ACCESS BLOCKED: This account is already registered as a ${existingRole.toUpperCase()}. To prevent identity fragmentation, you cannot sign in as a ${pendingRole.toUpperCase()} with this email. Please use your existing dashboard.`);
-              await auth.signOut();
-              localStorage.removeItem('pending_role');
-              return;
+              const isSuperAdminSwitch = existingRole === 'super_admin' && pendingRole === 'admin';
+              
+              if (!isSuperAdminSwitch) {
+                setError(`ACCESS BLOCKED: This account is already registered as a ${existingRole.toUpperCase()}. To prevent identity fragmentation, you cannot sign in as a ${pendingRole.toUpperCase()} with this email. Please use your existing dashboard.`);
+                await auth.signOut();
+                localStorage.removeItem('pending_role');
+                return;
+              }
             }
           }
           
