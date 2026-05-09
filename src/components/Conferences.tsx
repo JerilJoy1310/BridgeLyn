@@ -99,7 +99,7 @@ export default function Conferences() {
             type: (item.type as any) || 'Online',
             category: (item.category as any) || 'Technical',
             region: (item.region as any) || (Math.random() > 0.5 ? 'India' : 'International'),
-            banner: item.banner || `https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&q=80&w=2070`,
+            banner: item.banner || `https://images.unsplash.com/photo-1540575861501-7ce0e220bed1?auto=format&fit=crop&q=80&w=2070`,
             link: item.link || '#'
           }));
           setLiveConferences(adaptedData);
@@ -257,7 +257,6 @@ export default function Conferences() {
                   <img 
                     src={conf.banner} 
                     alt={conf.title} 
-                    referrerPolicy="no-referrer"
                     className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110 group-hover:rotate-1" 
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent opacity-80" />

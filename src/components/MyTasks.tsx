@@ -16,7 +16,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { auth, db } from '../firebase';
-import { collection, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { awardXP } from '../services/gamification';
 
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -44,32 +44,29 @@ export default function MyTasks() {
       return;
     }
 
-    const fetchTasks = async () => {
-      setLoading(true);
-      try {
-        const { getDocs, query, collection, where } = await import('firebase/firestore');
-        const q = query(
-          collection(db, 'tasks'),
-          where('userId', '==', user.uid)
-        );
-        const snapshot = await getDocs(q);
-        const taskList = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        })) as Task[];
-        setTasks(taskList.sort((a, b) => {
-          const aTime = a.createdAt?.seconds || 0;
-          const bTime = b.createdAt?.seconds || 0;
-          return bTime - aTime;
-        }));
-      } catch (err) {
-        console.error("Task fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
+    setLoading(true);
+    const q = query(
+      collection(db, 'tasks'),
+      where('userId', '==', user.uid)
+    );
 
-    fetchTasks();
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const taskList = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as Task[];
+      setTasks(taskList.sort((a, b) => {
+        const aTime = a.createdAt?.seconds || 0;
+        const bTime = b.createdAt?.seconds || 0;
+        return bTime - aTime;
+      }));
+      setLoading(false);
+    }, (err) => {
+      console.error("Task sync error:", err);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
   }, [user]);
 
   const triggerCelebration = (amount: number, title: string) => {

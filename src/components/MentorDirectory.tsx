@@ -16,7 +16,7 @@ import {
   Zap
 } from 'lucide-react';
 import { db, auth } from '../firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
 
 interface Mentor {
   id: string;
@@ -36,38 +36,21 @@ export default function MentorDirectory() {
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    const fetchMentors = async () => {
-      const user = auth.currentUser;
-      if (!user) return;
-      
-      try {
-        const cached = sessionStorage.getItem('directory_mentors');
-        if (cached) {
-          setMentors(JSON.parse(cached));
-          setLoading(false);
-          return;
-        }
-
-        const { getDocs, query, collection, where } = await import('firebase/firestore');
-        const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
-        const snap = await getDocs(q);
-        const list = snap.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        })) as Mentor[];
-        const sorted = list.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
-        setMentors(sorted);
-        sessionStorage.setItem('directory_mentors', JSON.stringify(sorted));
-        setLoading(false);
-      } catch (err) {
-        console.warn("MentorDirectory: Failed to fetch", err);
-        setLoading(false);
-      }
-    };
-
     const unsubAuth = auth.onAuthStateChanged((user) => {
       if (user) {
-        fetchMentors();
+        const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
+        const unsub = onSnapshot(q, (snap) => {
+          const list = snap.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          })) as Mentor[];
+          setMentors(list);
+          setLoading(false);
+        }, (err) => {
+          console.warn("MentorDirectory: Insufficient permissions", err);
+          setLoading(false);
+        });
+        return () => unsub();
       } else {
         setLoading(false);
       }

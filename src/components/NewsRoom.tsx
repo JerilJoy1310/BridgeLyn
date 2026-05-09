@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { SUCCESS_STORIES } from '../constants';
 import { Newspaper, Quote, TrendingUp, X, ArrowRight, Loader2, Sparkles, Share2, Heart } from 'lucide-react';
 import * as aiService from '../services/aiService';
-import { handleImageError } from '../lib/utils';
 
 const NewsRoom: React.FC = () => {
   const [selectedStory, setSelectedStory] = useState<any | null>(null);
@@ -82,7 +81,6 @@ const NewsRoom: React.FC = () => {
                       alt={story.title}
                       className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                       referrerPolicy="no-referrer"
-                      onError={(e) => handleImageError(e, story.author)}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent lg:hidden" />
                   </div>
@@ -146,7 +144,6 @@ const NewsRoom: React.FC = () => {
                   alt={selectedStory.title}
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
-                  onError={(e) => handleImageError(e, selectedStory.author)}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
                 <button 

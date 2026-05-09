@@ -46,6 +46,7 @@ import {
   getDocs,
   addDoc, 
   serverTimestamp, 
+  onSnapshot,
   deleteDoc,
   doc,
   updateDoc
@@ -100,74 +101,91 @@ export default function AdminPortal() {
     type: 'student' as 'student' | 'mentor'
   });
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const refreshData = async () => {
-    setIsRefreshing(true);
-    try {
-      const [
-        usersSnap,
-        appsSnap,
-        tasksSnap,
-        accessSnap,
-        mentorAppsSnap,
-        escalationsSnap,
-        notifsSnap,
-        requestsSnap,
-        recruitersSnap
-      ] = await Promise.all([
-        getDocs(collection(db, 'users')),
-        getDocs(collection(db, 'applications')),
-        getDocs(collection(db, 'tasks')),
-        getDocs(collection(db, 'access_requests')),
-        getDocs(collection(db, 'mentor_applications')),
-        getDocs(collection(db, 'escalations')),
-        getDocs(collection(db, 'system_notifications')),
-        getDocs(collection(db, 'bulk_data_requests')),
-        getDocs(collection(db, 'recruiter_applications'))
-      ]);
-
-      // Process Users
-      const userList = usersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as User[];
-      setUsers(userList.sort((a, b) => (a.displayName || a.email || '').localeCompare(b.displayName || b.email || '')));
-      setPendingApprovals(userList.filter(u => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
-
-      // Process Apps
-      setStudentApps(appsSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-
-      // Process Tasks
-      setTasks(tasksSnap.docs.map(d => ({ id: d.id, ...d.data() }) as Task).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-
-      // Process Access
-      setAccessRequests(accessSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
-
-      // Process Mentor Apps
-      setMentorApps(mentorAppsSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'screening' || a.status === 'pending'));
-
-      // Process Escalations
-      setEscalations(escalationsSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((e: any) => e.status === 'open' || e.status === 'pending' || e.status === 'active').sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-
-      // Process Notifications
-      setSystemNotifications(notifsSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-
-      // Process Data Requests
-      setDataRequests(requestsSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
-
-      // Process Recruiters
-      setRecruiterApps(recruitersSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
-
-      setLoading(false);
-    } catch (err) {
-      console.error("AdminPortal: Fetch failed", err);
-      setLoading(false);
-    } finally {
-      setIsRefreshing(false);
-    }
-  };
-
   useEffect(() => {
-    refreshData();
+    // 1. Initial counts fetch
+    const fetchCounts = async () => {
+      try {
+        const collections = [
+          'users', 'applications', 'tasks', 'access_requests', 
+          'mentor_applications', 'escalations', 'system_notifications', 
+          'bulk_data_requests', 'recruiter_applications'
+        ];
+        
+        // This is still quite a few reads but only happens once on portal load
+        // instead of every update to any collection
+        const fetches = collections.map(c => getDocs(collection(db, c)));
+        const results = await Promise.all(fetches);
+        
+        const userList = results[0].docs.map(doc => ({ id: doc.id, ...doc.data() })) as User[];
+        setUsers(userList.sort((a, b) => (a.displayName || a.email || '').localeCompare(b.displayName || b.email || '')));
+        setPendingApprovals(userList.filter(u => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
+        
+        setStudentApps(results[1].docs.map(d => ({ id: d.id, ...d.data() })));
+        setTasks(results[2].docs.map(d => ({ id: d.id, ...d.data() })) as Task[]);
+        setAccessRequests(results[3].docs.map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
+        setMentorApps(results[4].docs.map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'screening' || a.status === 'pending'));
+        setEscalations(results[5].docs.map(d => ({ id: d.id, ...d.data() })).filter((e: any) => e.status === 'open' || e.status === 'pending' || e.status === 'active'));
+        setSystemNotifications(results[6].docs.map(d => ({ id: d.id, ...d.data() })));
+        setDataRequests(results[7].docs.map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
+        setRecruiterApps(results[8].docs.map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
+        
+        setLoading(false);
+      } catch (err) {
+        console.error("Initial counts fetch failed:", err);
+        setLoading(false);
+      }
+    };
+
+    fetchCounts();
   }, []);
+
+  // 2. Focused Real-time Listeners based on Active View
+  useEffect(() => {
+    let unsub: (() => void) | null = null;
+
+    const collectionMap: Record<string, string> = {
+      'tasks': 'tasks',
+      'access': 'access_requests',
+      'mentors': 'mentor_applications',
+      'escalations': 'escalations',
+      'student_apps': 'applications',
+      'notifications': 'system_notifications',
+      'data_requests': 'bulk_data_requests',
+      'recruiter_apps': 'recruiter_applications',
+      'students': 'users'
+    };
+
+    const targetCollection = collectionMap[activeView];
+    if (targetCollection) {
+      unsub = onSnapshot(collection(db, targetCollection), (snap) => {
+        const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (activeView === 'students') {
+          setUsers(docs as unknown as User[]);
+          setPendingApprovals((docs as any).filter((u: any) => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
+        } else if (activeView === 'student_apps') {
+          setStudentApps(docs.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+        } else if (activeView === 'tasks') {
+          setTasks(docs as Task[]);
+        } else if (activeView === 'access') {
+          setAccessRequests(docs.filter((r: any) => r.status === 'pending'));
+        } else if (activeView === 'mentors') {
+          setMentorApps(docs.filter((a: any) => a.status === 'screening' || a.status === 'pending'));
+        } else if (activeView === 'escalations') {
+          setEscalations(docs.filter((e: any) => e.status === 'open' || e.status === 'pending' || e.status === 'active'));
+        } else if (activeView === 'notifications') {
+          setSystemNotifications(docs.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+        } else if (activeView === 'data_requests') {
+          setDataRequests(docs.filter((r: any) => r.status === 'pending'));
+        } else if (activeView === 'recruiter_apps') {
+          setRecruiterApps(docs.filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
+        }
+      }, (err) => handleFirestoreError(err, OperationType.LIST, targetCollection));
+    }
+
+    return () => {
+      if (unsub) unsub();
+    };
+  }, [activeView]);
 
   const handleAccessAction = async (requestId: string, status: 'approved' | 'rejected', email: string) => {
     try {

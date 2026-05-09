@@ -2,7 +2,6 @@ import BuildProgress from './components/BuildProgress';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import * as LucideIcons from 'lucide-react';
-import { handleImageError } from './lib/utils';
 import { 
   Users, 
   ShieldCheck as Shield, 
@@ -75,7 +74,7 @@ import ProfessionalVerification from './components/ProfessionalVerification';
 import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
 import { ADMIN_EMAIL } from './services/emailService';
 import { useAuthState } from 'react-firebase-hooks/auth';
-import { doc, setDoc, getDoc, serverTimestamp, collection, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { syncToSheets } from './lib/sheets';
 
 type ViewType = 'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker' | 'admin_portal' | 'mentors';
@@ -99,6 +98,15 @@ export default function App() {
   const [authBlockingError, setAuthBlockingError] = useState<string | null>(null);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [showVerificationPopup, setShowVerificationPopup] = useState(false);
+  const [quotaExceededError, setQuotaExceededError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleQuotaExceeded = (e: any) => {
+      setQuotaExceededError(e.detail?.error || "Firestore Quota Exceeded");
+    };
+    window.addEventListener('firestore-quota-exceeded', handleQuotaExceeded);
+    return () => window.removeEventListener('firestore-quota-exceeded', handleQuotaExceeded);
+  }, []);
   const [pendingUserRole, setPendingUserRole] = useState<'mentor' | 'recruiter' | null>(null);
 
   useEffect(() => {
@@ -120,51 +128,63 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!user) {
-      setUserRole(null);
-      setIsProfileComplete(true);
-      setShowVerificationPopup(false);
+    if (user?.email) {
+      setIsWhitelistLoading(true);
+      const unsub = onSnapshot(doc(db, 'authorized_admins', user.email.toLowerCase()), (snap) => {
+        const whitelisted = snap.exists();
+        setIsAdminWhitelisted(whitelisted);
+        setIsWhitelistLoading(false);
+      }, (err) => {
+        console.error("Whitelist check failed:", err);
+        setIsWhitelistLoading(false);
+      });
+      return () => unsub();
+    } else {
       setIsAdminWhitelisted(false);
       setIsWhitelistLoading(false);
-      return;
     }
+  }, [user]);
 
-    setIsWhitelistLoading(true);
+  // Reactive Access Enforcement
+  useEffect(() => {
+    if (!user || isWhitelistLoading) return;
 
-    // 1. Sync Admin Whitelist
-    const fetchWhitelist = async () => {
-      try {
-        const snap = await getDoc(doc(db, 'authorized_admins', user.email?.toLowerCase() || 'undefined'));
-        setIsAdminWhitelisted(snap.exists());
-        setIsWhitelistLoading(false);
-      } catch (err) {
-        console.warn("Whitelist fetch error:", err);
-        setIsAdminWhitelisted(false);
-        setIsWhitelistLoading(false);
-      }
-    };
+    const isSpecialAdmin = 
+      user.email === ADMIN_EMAIL || 
+      user.email === 'jeriljoyjoseph2000@gmail.com' || 
+      user.email === 'adminbridgelyn@gmail.com' ||
+      isAdminWhitelisted;
+      
+    const pendingRole = localStorage.getItem('pending_role');
 
-    fetchWhitelist();
+    if (pendingRole === 'admin' && !isSpecialAdmin) {
+      setAuthBlockingError("ACCESS DENIED: Your email is not authorized for administrative access. Please contact the Super Admin to be whitelisted.");
+      localStorage.removeItem('pending_role');
+      auth.signOut();
+    }
+  }, [user, isAdminWhitelisted, isWhitelistLoading]);
 
-    // 2. Sync User Document
-    // 2. Sync User Metadata (Auth Protected)
-    const fetchUserMetadata = async () => {
-      if (!user) return;
+  useEffect(() => {
+    if (user) {
+      // 1. Sync User Document
       const userRef = doc(db, 'users', user.uid);
-      try {
-        const snap = await getDoc(userRef);
-        const userEmail = user.email?.toLowerCase();
+      const unsubUser = onSnapshot(userRef, async (snap) => {
+        // Special hardcoded admins + whitelist
         const isSpecialAdmin = 
-          (userEmail === ADMIN_EMAIL.toLowerCase()) || 
-          (userEmail === 'jeriljoyjoseph2000@gmail.com') || 
-          (userEmail === 'adminbridgelyn@gmail.com') ||
+          (user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) || 
+          (user.email?.toLowerCase() === 'jeriljoyjoseph2000@gmail.com') || 
+          (user.email?.toLowerCase() === 'adminbridgelyn@gmail.com') ||
           isAdminWhitelisted;
         
         const pendingRole = localStorage.getItem('pending_role');
 
+        // Role determination logic moved to be safer
         if (!snap.exists()) {
           const role = isSpecialAdmin ? 'admin' : (pendingRole || 'student');
           localStorage.removeItem('pending_role');
+
+          const isMentorOrRecruiter = role === 'mentor' || role === 'recruiter';
+
           const newUser = {
             uid: user.uid,
             displayName: user.displayName,
@@ -174,94 +194,109 @@ export default function App() {
             status: 'online',
             lastActive: serverTimestamp(),
             createdAt: serverTimestamp(),
-            isAuthorized: true
+            isAuthorized: !isMentorOrRecruiter, // Require manual approval for mentors/recruiters
+            applicationSubmitted: false,
+            approvalStatus: isMentorOrRecruiter ? 'pending' : 'approved'
           };
-          await setDoc(userRef, newUser).catch(e => console.error("Error creating user doc:", e));
+          await setDoc(userRef, newUser);
           setUserRole(role);
         } else {
           const data = snap.data();
+          // Set online status if not already online
           if (data.status !== 'online') {
-            updateDoc(userRef, { status: 'online', lastActive: serverTimestamp() }).catch(() => {});
+            await updateDoc(userRef, { 
+              status: 'online',
+              lastActive: serverTimestamp()
+            }).catch(e => console.error("Error updating online status:", e));
           }
           
+          // Role determination
           setUserRole(data.role);
 
-          // Verification Logic for Mentors/Recruiters (Admins bypass)
-          if (!isSpecialAdmin && (data.role === 'mentor' || data.role === 'recruiter')) {
+          // Verification Check for Mentors and Recruiters
+          if (data.role === 'mentor' || data.role === 'recruiter') {
             if (!data.applicationSubmitted) {
               setPendingUserRole(data.role as any);
-              if (view === 'dashboard') setShowVerificationPopup(true);
+              setShowVerificationPopup(true);
+            } else if (data.approvalStatus === 'pending') {
+              setApplicationStatus('pending');
+            } else if (data.approvalStatus === 'rejected') {
+              setApplicationStatus('rejected');
+            } else {
+              setApplicationStatus('approved');
             }
           } else {
             setApplicationStatus('approved');
           }
 
-          // Admin elevation logic
+          // If special admin is somehow not admin or not authorized, fix it
           const isCurrentAdmin = data.role === 'admin' || data.role === 'super_admin' || data.role === 'editor';
           if (isSpecialAdmin && (!isCurrentAdmin || !data.isAuthorized)) {
             const finalRole = data.role === 'super_admin' ? 'super_admin' : 'admin';
-            updateDoc(userRef, { role: finalRole, isAuthorized: true }).catch(() => {});
+            await updateDoc(userRef, { role: finalRole, isAuthorized: true });
             setUserRole(finalRole);
           } else if (!isSpecialAdmin && isCurrentAdmin) {
-            updateDoc(userRef, { role: 'student', isAuthorized: true }).catch(() => {});
+            // Revoked Admin Access: Demote to student
+            await updateDoc(userRef, { role: 'student', isAuthorized: true });
             setUserRole('student');
+          } else {
+            setUserRole(data.role);
+          }
+
+          // 1.1 Check Application Status for Mentors/Recruiters
+          if (data.role === 'mentor' || data.role === 'recruiter') {
+            const collectionName = data.role === 'mentor' ? 'mentor_applications' : 'recruiter_applications';
+            const appRef = doc(db, collectionName, user.uid);
+            const unsubApp = onSnapshot(appRef, (appSnap) => {
+              if (appSnap.exists()) {
+                setApplicationStatus(appSnap.data().status);
+              } else {
+                setApplicationStatus(null); // No application yet
+              }
+            });
+            return () => {
+              unsubUser();
+              unsubProfile();
+              unsubApp();
+            };
+          } else {
+            setApplicationStatus('approved'); // Students/Admins don't need this specific check for now per user request
           }
         }
-      } catch (err) {
+      }, (err) => {
         handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
-      }
-    };
+      });
 
-    // 3. Sync Application Status & Profile (One-time on mount/user change)
-    const fetchAppAndProfile = async () => {
-      if (!user) return;
-      try {
-        const [profileSnap, appSnap] = await Promise.all([
-          getDoc(doc(db, 'profiles', user.uid)),
-          (userRole === 'mentor' || userRole === 'recruiter') 
-            ? getDoc(doc(db, (userRole === 'mentor' ? 'mentor_applications' : 'recruiter_applications'), user.uid))
-            : Promise.resolve(null)
-        ]);
-
-        if (profileSnap.exists()) {
-          const d = profileSnap.data();
-          setIsProfileComplete(!!(d.name && d.personalEmail && d.phoneNumber && d.role));
+      // 2. Check Profile Completeness
+      const profileRef = doc(db, 'profiles', user.uid);
+      const unsubProfile = onSnapshot(profileRef, (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          const isComplete = !!(
+            data.name && 
+            data.personalEmail && 
+            data.phoneNumber && 
+            data.role
+          );
+          setIsProfileComplete(isComplete);
         } else {
           setIsProfileComplete(false);
         }
+      }, (err) => {
+        handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`);
+      });
 
-        if (appSnap && appSnap.exists()) {
-          setApplicationStatus(appSnap.data().status);
-        } else if (userRole === 'mentor' || userRole === 'recruiter') {
-          setApplicationStatus(null);
-        }
-      } catch (err) {
-        console.warn("App: Metadata fetch failed", err);
-      }
-    };
-
-    if (user) {
-      fetchUserMetadata();
-      fetchAppAndProfile();
+      return () => {
+        unsubUser();
+        unsubProfile();
+      };
+    } else {
+      setUserRole(null);
+      setIsProfileComplete(true);
     }
-
-    return () => {};
-  }, [user, isAdminWhitelisted, userRole, view]);
+  }, [user]);
 
   const isAdminRole = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
-
-  useEffect(() => {
-    // If user is in admin portal but is not authorized, redirect to landing
-    if (view === 'admin_portal' && user && !isAdminRole && !isWhitelistLoading) {
-      const userEmail = user.email?.toLowerCase();
-      const isHardcodedAdmin = userEmail === ADMIN_EMAIL.toLowerCase() || 
-                              userEmail === 'jeriljoyjoseph2000@gmail.com' ||
-                              userEmail === 'adminbridgelyn@gmail.com';
-      if (!isHardcodedAdmin) {
-        setView('landing');
-      }
-    }
-  }, [view, user, userRole, isAdminRole, isWhitelistLoading]);
 
   useEffect(() => {
     if (!user) return;
@@ -300,17 +335,6 @@ export default function App() {
       // We'll assume Dashboard handles showing the profile tab if incomplete
       return;
     }
-    if (targetView === 'dashboard' && user && (userRole === 'mentor' || userRole === 'recruiter')) {
-      // Check if verified via data from firestore (already in applicationStatus/data)
-      // Since we already have the applicationStatus in state, we can use it
-      if (applicationStatus === null) {
-        setPendingUserRole(userRole as any);
-        setShowVerificationPopup(true);
-        // Don't change view yet, stay on landing
-        return;
-      }
-    }
-
     if (href && href.startsWith('#')) {
       setView('landing');
       window.location.hash = href;
@@ -325,25 +349,6 @@ export default function App() {
       <SecurityLayer />
 
       <AnimatePresence>
-        {error && (
-          <motion.div 
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="fixed top-12 left-1/2 -translate-x-1/2 z-[300] w-full max-w-md"
-          >
-            <div className="mx-6 p-4 rounded-2xl bg-red-500 text-white shadow-2xl flex items-center gap-3">
-              <XCircle className="w-6 h-6 shrink-0" />
-              <div className="flex-1">
-                <p className="text-[10px] font-black uppercase tracking-widest opacity-70">Security Protocol Warning</p>
-                <p className="text-sm font-bold">{error.message}</p>
-              </div>
-              <button onClick={() => window.location.reload()} className="p-2 hover:bg-white/10 rounded-full transition-colors">
-                <Zap className="w-5 h-5 text-yellow-300" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-
         {showVerificationPopup && pendingUserRole && (
           <motion.div 
             initial={{ opacity: 0 }}
@@ -362,7 +367,9 @@ export default function App() {
             />
           </motion.div>
         )}
+      </AnimatePresence>
 
+      <AnimatePresence>
         {authBlockingError && (
           <motion.div 
             initial={{ opacity: 0 }}
@@ -563,7 +570,7 @@ export default function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <SuperAdminPortal onBack={() => setView('landing')} />
+            <SuperAdminPortal />
           </motion.div>
         ) : (
           <motion.div
@@ -937,7 +944,6 @@ export default function App() {
                 alt="Professional environment" 
                 className="w-full h-[300px] md:h-[600px] object-cover rounded-[32px] md:rounded-[40px] shadow-2xl border border-white/5"
                 referrerPolicy="no-referrer"
-                onError={(e) => handleImageError(e, 'Environment')}
               />
             </div>
             <div className="order-1 lg:order-2">
@@ -1067,6 +1073,38 @@ export default function App() {
 
       {/* Platform Disclaimer */}
       <PlatformDisclaimer />
+
+      {/* Quota Exceeded Notification Overlay */}
+      <AnimatePresence>
+        {quotaExceededError && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 50 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 50 }}
+            className="fixed bottom-24 left-6 right-6 md:left-auto md:right-8 md:w-[400px] bg-rose-500 text-white p-6 rounded-[32px] shadow-2xl z-[200] border border-white/20"
+          >
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                <LucideIcons.AlertTriangle className="w-6 h-6" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="font-bold text-lg">Daily Limit Reached</h3>
+                <p className="text-xs text-rose-100 leading-relaxed font-medium">
+                  {quotaExceededError}
+                </p>
+                <div className="pt-2">
+                  <button 
+                    onClick={() => setQuotaExceededError(null)}
+                    className="px-4 py-2 bg-white text-rose-600 rounded-xl text-xs font-bold hover:bg-rose-50 transition-colors"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* About the Creator */}
       <AboutCreator />

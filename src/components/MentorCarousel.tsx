@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useAnimationControls } from 'motion/react';
-import { fetchMentors } from '../services/mentorService';
+import { collection, onSnapshot, query, limit } from 'firebase/firestore';
+import { db } from '../firebase';
 import { Linkedin, ExternalLink } from 'lucide-react';
-import { handleImageError } from '../lib/utils';
 
 interface Mentor {
   id: string;
@@ -19,15 +19,14 @@ export default function MentorCarousel() {
   const controls = useAnimationControls();
 
   useEffect(() => {
-    const loadMentors = async () => {
-      try {
-        const data = await fetchMentors();
-        setMentors(data.slice(0, 15));
-      } catch (err) {
-        console.warn("MentorCarousel: Load failed", err);
+    const unsub = onSnapshot(
+      query(collection(db, 'mentors'), limit(20)),
+      (snap) => {
+        const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
+        setMentors(mentorList);
       }
-    };
-    loadMentors();
+    );
+    return () => unsub();
   }, []);
 
   if (mentors.length === 0) return null;
@@ -84,7 +83,6 @@ export default function MentorCarousel() {
                           alt={mentor.name} 
                           className="w-full h-full object-cover"
                           referrerPolicy="no-referrer"
-                          onError={(e) => handleImageError(e, mentor.name)}
                         />
                       </div>
                       {mentor.linkedin && (

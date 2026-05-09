@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
-import { handleImageError } from '../lib/utils';
 import { 
   Plus, 
   Trash2, 
@@ -29,7 +28,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType, storage } from '../firebase';
-import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, query, orderBy, limit } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getProjectFeedback } from '../lib/gemini';
 import EmbedPlayer from './EmbedPlayer';
@@ -422,7 +421,6 @@ function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: Showcase
                 alt={userData?.displayName}
                 className="w-full h-full object-cover"
                 referrerPolicy="no-referrer"
-                onError={(e) => handleImageError(e, userData?.displayName)}
               />
             </div>
             <div className="absolute -bottom-1 -right-1 md:-bottom-2 md:-right-2 w-8 h-8 md:w-12 md:h-12 rounded-lg md:rounded-2xl bg-blue-600 flex items-center justify-center border-2 md:border-4 border-[#020617] shadow-xl">
@@ -466,7 +464,6 @@ function ShowcaseDisplay({ data, userData, isOwner, userRole }: { data: Showcase
                   alt={project.title}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                   referrerPolicy="no-referrer"
-                  onError={(e) => handleImageError(e, project.title)}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#020617] via-transparent to-transparent opacity-60" />
               </div>
@@ -838,13 +835,7 @@ function ShowcaseEditor({ initialData, onSave, onCancel, saving }: {
                   </div>
                   {project.image && (
                     <div className="mt-2 w-32 h-20 rounded-lg overflow-hidden border border-white/10">
-                      <img 
-                        src={project.image} 
-                        alt="Preview" 
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                        onError={(e) => handleImageError(e, 'Preview')}
-                      />
+                      <img src={project.image} alt="Preview" className="w-full h-full object-cover" />
                     </div>
                   )}
                 </div>

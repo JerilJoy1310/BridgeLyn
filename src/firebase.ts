@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import { getFirestore, collection, doc, setDoc, getDoc, addDoc, query, orderBy, limit, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { getFirestore, collection, doc, setDoc, getDoc, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -59,8 +59,13 @@ export interface FirestoreErrorInfo {
 }
 
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
+  const errorMessage = error instanceof Error ? error.message : String(error);
+  const isQuotaExceeded = errorMessage.toLowerCase().includes('quota exceeded') || 
+                          errorMessage.toLowerCase().includes('resource exhausted') ||
+                          errorMessage.includes('code=resource-exhausted');
+  
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: isQuotaExceeded ? "Firebase Firestore Quota Exceeded. The daily free tier limit has been reached. Operations will resume after the next quota reset (usually 12:00 AM PST)." : errorMessage,
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,
@@ -77,6 +82,13 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     operationType,
     path
   };
+
   console.error('Firestore Error: ', JSON.stringify(errInfo));
+  
+  // Dispatch a global event for UI to react
+  if (isQuotaExceeded) {
+    window.dispatchEvent(new CustomEvent('firestore-quota-exceeded', { detail: errInfo }));
+  }
+  
   throw new Error(JSON.stringify(errInfo));
 }

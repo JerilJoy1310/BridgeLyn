@@ -29,7 +29,6 @@ export interface TechEvent {
   organizer: string;
   link: string;
   description: string;
-  banner?: string;
 }
 
 export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
@@ -41,7 +40,7 @@ export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
   try {
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: "Search for the latest positive news articles (last 30 days) about Indian students achieving great things in tech, research, or social impact. Focus on real student names, specific competitions (like Google GSOC, Microsoft Imagine Cup, university awards), or breakthrough researchers. Include a high-quality relevant Unsplash image URL for each.",
+      contents: "Search for the latest positive news articles (last 30 days) about Indian students achieving great things in tech, research, or social impact. Focus on real student names, specific competitions (like Google GSOC, Microsoft Imagine Cup, university awards), or breakthrough researchers.",
       config: {
         tools: [{ googleSearch: {} }],
         responseMimeType: "application/json",
@@ -58,7 +57,7 @@ export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
               image: { type: Type.STRING },
               link: { type: Type.STRING }
             },
-            required: ["id", "title", "author", "field", "content", "link", "image"]
+            required: ["id", "title", "author", "field", "content", "link"]
           }
         }
       }
@@ -80,7 +79,7 @@ export const fetchLiveEvents = async (): Promise<TechEvent[]> => {
   try {
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: "Search for upcoming global and Indian tech conferences and events in the next 6 months focusing on major tech hubs (like Bangalore, Hyderabad, Pune, SF, London) and virtual gatherings. Ensure a mix of international and domestic Indian events. Include a high-quality relevant Unsplash banner image URL for each event that represents the theme (AI, Web, Cloud, DevFest, etc).",
+      contents: "Search for upcoming global and Indian tech conferences and events in the next 6 months focusing on major tech hubs (like Bangalore, Hyderabad, Pune, SF, London) and virtual gatherings. Ensure a mix of international and domestic Indian events.",
       config: {
         tools: [{ googleSearch: {} }],
         responseMimeType: "application/json",
@@ -95,10 +94,9 @@ export const fetchLiveEvents = async (): Promise<TechEvent[]> => {
               location: { type: Type.STRING },
               organizer: { type: Type.STRING },
               description: { type: Type.STRING },
-              link: { type: Type.STRING },
-              banner: { type: Type.STRING }
+              link: { type: Type.STRING }
             },
-            required: ["id", "name", "date", "location", "organizer", "link", "banner"]
+            required: ["id", "name", "date", "location", "organizer", "link"]
           }
         }
       }

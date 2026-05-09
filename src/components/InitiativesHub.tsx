@@ -21,7 +21,7 @@ import {
   FileText
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, getDocs, addDoc, serverTimestamp, orderBy, where } from 'firebase/firestore';
+import { collection, query, getDocs, addDoc, serverTimestamp, onSnapshot, orderBy, where } from 'firebase/firestore';
 import { Notification, NotificationType } from './Notification';
 
 const PROJECT_CATEGORIES = [
@@ -79,39 +79,29 @@ export default function InitiativesHub() {
   useEffect(() => {
     if (!auth.currentUser) return;
 
-    const fetchInitiatives = async () => {
-      try {
-        const { getDocs, query, collection, orderBy } = await import('firebase/firestore');
-        const q = query(collection(db, 'collaborative_projects'), orderBy('createdAt', 'desc'));
-        const snapshot = await getDocs(q);
-        const projs = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data(),
-          color: PROJECT_CATEGORIES.find(c => c.title === doc.data().domain)?.color || 'blue'
-        })) as Initiative[];
-        setInitiatives(projs);
-        setLoading(false);
-      } catch (err) {
-        handleFirestoreError(err, OperationType.GET, 'collaborative_projects');
-        setLoading(false);
-      }
+    const q = query(collection(db, 'collaborative_projects'), orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const projs = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+        color: PROJECT_CATEGORIES.find(c => c.title === doc.data().domain)?.color || 'blue'
+      })) as Initiative[];
+      setInitiatives(projs);
+      setLoading(false);
+    }, (err) => {
+      handleFirestoreError(err, OperationType.GET, 'collaborative_projects');
+      setLoading(false);
+    });
+
+    const qApps = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser.uid));
+    const unsubApps = onSnapshot(qApps, (snap) => {
+      setIncomingApplications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+
+    return () => {
+      unsubscribe();
+      unsubApps();
     };
-
-    const fetchIncomingApps = async () => {
-      try {
-        const { getDocs, query, collection, where } = await import('firebase/firestore');
-        const qApps = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser!.uid));
-        const snap = await getDocs(qApps);
-        setIncomingApplications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      } catch (err) {
-        console.warn("InitiativesHub: Failed to fetch apps", err);
-      }
-    };
-
-    fetchInitiatives();
-    fetchIncomingApps();
-
-    return () => {};
   }, []);
 
   const handleUpdateAppStatus = async (appId: string, status: 'approved' | 'rejected') => {

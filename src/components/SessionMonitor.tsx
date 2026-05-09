@@ -2,72 +2,54 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Clock, Calendar, ShieldCheck, Zap, Users, GraduationCap, Briefcase } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 
 export default function SessionMonitor() {
   const [now, setNow] = useState(new Date());
   const [loginTime] = useState(Date.now());
   const [duration, setDuration] = useState('00:00:00');
   const [onlineStats, setOnlineStats] = useState({ mentors: 0, students: 0, recruiters: 0, admins: 0 });
-  const [totalMentors, setTotalMentors] = useState(0);
 
   useEffect(() => {
-    // 1. Fetch total mentors count (one-time)
-    const fetchCount = async () => {
-      try {
-        const { getDocs, collection } = await import('firebase/firestore');
-        const snap = await getDocs(collection(db, 'mentors'));
-        setTotalMentors(snap.size);
-      } catch (err) {
-        console.warn("SessionMonitor: Mentors count unavailable");
-      }
-    };
-    fetchCount();
-
-    // 2. Fetch online status safely (one-time count instead of listener to save quota)
-    const fetchOnlineStats = async () => {
-      const user = auth.currentUser;
-      if (!user) return;
-      
-      try {
-        const { getDocs, query, collection, where } = await import('firebase/firestore');
-        const q = query(collection(db, 'users'), where('status', '==', 'online'));
-        const snap = await getDocs(q);
-        
-        const counts = { mentors: 0, students: 0, recruiters: 0, admins: 0 };
-        const twoMinutesAgo = Date.now() - 5 * 60 * 1000; // Relaxed 5 min window
-        
-        snap.docs.forEach(doc => {
-          const data = doc.data();
-          let lastActive = 0;
-          if (data.lastActive?.toMillis) lastActive = data.lastActive.toMillis();
-          else if (data.lastActive?.seconds) lastActive = data.lastActive.seconds * 1000;
-          
-          if (lastActive >= twoMinutesAgo || !data.lastActive) {
-            const role = data.role;
-            if (role === 'mentor') counts.mentors++;
-            else if (role === 'student' || role === 'talent' || !role) counts.students++;
-            else if (role === 'recruiter') counts.recruiters++;
-            else if (role === 'admin' || role === 'super_admin') counts.admins++;
-          }
-        });
-        setOnlineStats(counts);
-      } catch (err) {
-        console.warn("SessionMonitor: Online stats fetch failed");
-      }
-    };
-
-    const unsubAuth = auth.onAuthStateChanged((user) => {
+    // Only fetch if user is authenticated
+    const unsubAuth = auth.onAuthStateChanged(async (user) => {
       if (user) {
-        fetchOnlineStats();
+        try {
+          const q = query(collection(db, 'users'), where('status', '==', 'online'));
+          const snap = await getDocs(q);
+          const counts = { mentors: 0, students: 0, recruiters: 0, admins: 0 };
+          const twoMinutesAgo = Date.now() - 2 * 60 * 1000;
+          
+          snap.docs.forEach(doc => {
+            const data = doc.data();
+            let lastActive = 0;
+            if (data.lastActive?.toMillis) {
+              lastActive = data.lastActive.toMillis();
+            } else if (data.lastActive?.seconds) {
+              lastActive = data.lastActive.seconds * 1000;
+            } else if (data.lastActive instanceof Date) {
+              lastActive = data.lastActive.getTime();
+            }
+            
+            // Only count if active in the last 2 minutes
+            if (lastActive >= twoMinutesAgo || !lastActive) {
+              const role = data.role;
+              if (role === 'mentor') counts.mentors++;
+              else if (role === 'student' || role === 'talent' || !role) counts.students++;
+              else if (role === 'recruiter') counts.recruiters++;
+              else if (role === 'admin' || role === 'super_admin') counts.admins++;
+            }
+          });
+          setOnlineStats(counts);
+        } catch (err: any) {
+          console.warn("SessionMonitor: Insufficient permissions or quota for online stats", err.message);
+        }
       } else {
         setOnlineStats({ mentors: 0, students: 0, recruiters: 0, admins: 0 });
       }
     });
 
-    return () => {
-      unsubAuth();
-    };
+    return () => unsubAuth();
   }, []);
 
   useEffect(() => {
@@ -121,24 +103,24 @@ export default function SessionMonitor() {
           </span>
         </div>
 
-        {/* Live Online Counts/Directory Stats */}
+        {/* Live Online Counts */}
         <div className="hidden lg:flex items-center gap-6">
           <div className="flex items-center gap-2">
-            <div className={`w-1.5 h-1.5 rounded-full ${totalMentors > 0 ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-slate-700'}`} />
+            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
             <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
-              <Users className="w-3 h-3" /> Mentors: <span className="text-white">{totalMentors}</span>
+              <Users className="w-3 h-3" /> Mentors: <span className="text-white">{onlineStats.mentors}</span>
             </span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
             <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
-              <GraduationCap className="w-3 h-3" /> Students Online: <span className="text-white">{onlineStats.students}</span>
+              <GraduationCap className="w-3 h-3" /> Students: <span className="text-white">{onlineStats.students}</span>
             </span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.5)]" />
             <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
-              <Briefcase className="w-3 h-3" /> Recruiters Online: <span className="text-white">{onlineStats.recruiters}</span>
+              <Briefcase className="w-3 h-3" /> Recruiters: <span className="text-white">{onlineStats.recruiters}</span>
             </span>
           </div>
           {onlineStats.admins > 0 && (

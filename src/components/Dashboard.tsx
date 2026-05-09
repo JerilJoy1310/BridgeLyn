@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { handleImageError } from '../lib/utils';
 import { 
   Users, 
   CheckCircle2, 
@@ -27,7 +26,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, where, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import ProfileForm from './ProfileForm';
 import Leaderboard from './Leaderboard';
@@ -59,8 +58,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
 }) {
   const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
   const isRecruiter = userRole === 'recruiter' || userRole === 'company';
-  const userEmail = user?.email?.toLowerCase();
-  const isSpecialAdmin = userEmail === 'vuegenixtech@gmail.com' || userEmail === 'jeriljoyjoseph2000@gmail.com' || userEmail === 'adminbridgelyn@gmail.com';
+  const isSpecialAdmin = user?.email === 'vuegenixtech@gmail.com' || user?.email === 'jeriljoyjoseph2000@gmail.com';
   const [searchTerm, setSearchTerm] = useState('');
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
   const [systemNotification, setSystemNotification] = useState<{ message: string; type: NotificationType } | null>(null);
@@ -129,7 +127,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
       if (document.visibilityState === 'visible') {
         setOnlineStatus('online');
       }
-    }, 300000); // Throttled to every 5 minutes to save quota
+    }, 60000); // Every minute
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -147,22 +145,18 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('beforeunload', handleBeforeUnload);
 
-    const fetchUserData = async () => {
-      try {
-        const { getDoc, doc } = await import('firebase/firestore');
-        const [userSnap, xpSnap] = await Promise.all([
-          getDoc(doc(db, 'users', user.uid)),
-          getDoc(doc(db, 'gamification', user.uid))
-        ]);
-
-        if (userSnap.exists()) setUserData(userSnap.data());
-        if (xpSnap.exists()) setUserXP(xpSnap.data());
-      } catch (err) {
-        console.warn("Dashboard: Initial sync failed", err);
+    const unsubUser = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        setUserData(data);
       }
-    };
+    });
 
-    fetchUserData();
+    const unsubXP = onSnapshot(doc(db, 'gamification', user.uid), (snap) => {
+      if (snap.exists()) {
+        setUserXP(snap.data());
+      }
+    });
 
     // Award daily usage XP
     const lastSession = localStorage.getItem('last_session_xp');
@@ -177,11 +171,15 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
       setOnlineStatus('offline');
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      unsubUser();
+      unsubXP();
     };
   }, [user]);
 
   const [notification, setNotification] = useState<{ type: 'level' | 'badge', value: any } | null>(null);
   const [pendingTasksCount, setPendingTasksCount] = useState(0);
+
+  // Online status is handled globally in App.tsx to cover all views/routes
 
   const handleAwardXP = async (uid: string, amount: number, reason: string) => {
     const result = await awardXP(uid, amount, reason);
@@ -192,39 +190,31 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
     }
   };
 
-  const [applications, setApplications] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const applicationsQuery = React.useMemo(() => {
+    if (!user) return null;
+    if (isAdmin) {
+      return query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50));
+    } else {
+      return query(collection(db, 'applications'), where('uid', '==', user.uid));
+    }
+  }, [user, isAdmin]);
+
+  const [applicationsValue, loading, error] = useCollection(applicationsQuery);
+
   const [showDeleteModal, setShowDeleteModal] = useState<string | null>(null);
 
-  // Initial fetch for applications
-  useEffect(() => {
-    const fetchApplications = async () => {
-      if (!user) return;
-      setLoading(true);
-      try {
-        const { getDocs, query, collection, where, orderBy, limit } = await import('firebase/firestore');
-        let q;
-        if (isAdmin) {
-          q = query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(50));
-        } else {
-          q = query(collection(db, 'applications'), where('uid', '==', user.uid));
-        }
-        const snap = await getDocs(q);
-        const apps = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
-        setApplications(apps.sort((a: any, b: any) => {
-          const timeA = a.createdAt?.seconds || 0;
-          const timeB = b.createdAt?.seconds || 0;
-          return timeB - timeA;
-        }));
-      } catch (err) {
-        console.warn("Dashboard: App fetch failed", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchApplications();
-  }, [user, isAdmin]);
+  const applications = React.useMemo(() => {
+    const apps = applicationsValue?.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    })) || [];
+    // Sort clientside to be safe and consistent
+    return apps.sort((a, b) => {
+      const timeA = (a as any).createdAt?.seconds || 0;
+      const timeB = (b as any).createdAt?.seconds || 0;
+      return timeB - timeA;
+    });
+  }, [applicationsValue]);
 
   const filteredApplications = React.useMemo(() => applications.filter(app => 
     (app as any).name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -349,9 +339,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                     <img 
                       src={`https://api.dicebear.com/7.x/adventurer/svg?seed=${user?.email || 'guest'}&backgroundColor=b6e3f4,c0aede,d1d4f9`} 
                       alt="Avatar"
-                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
-                      onError={(e) => handleImageError(e, user?.displayName || 'User')}
                     />
                   </div>
                 </div>
@@ -674,6 +662,16 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                   userRole={userRole} 
                 />
               </ErrorBoundary>
+            ) : ((isRecruiter || userRole === 'mentor') && applicationStatus !== 'approved' && !isAdmin) ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center space-y-6">
+                <div className="w-24 h-24 rounded-full bg-slate-800 flex items-center justify-center border border-white/10 shadow-2xl">
+                  <LockIcon className="w-10 h-10 text-slate-500" />
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-2xl font-bold text-white">Feature Locked</h3>
+                  <p className="text-slate-500 max-w-sm mx-auto">This node is inactive until your professional credentials are fully verified by the Super Admin team.</p>
+                </div>
+              </div>
             ) : activeTab === 'leaderboard' ? (
               <ErrorBoundary>
                 <Leaderboard />

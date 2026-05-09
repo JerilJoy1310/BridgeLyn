@@ -13,7 +13,7 @@ import {
   Sparkles
 } from 'lucide-react';
 
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, orderBy, limit } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { Notification, NotificationType } from './Notification';
 import { SUCCESS_STORIES, MOCK_JOBS, MOCK_EVENTS } from '../constants';
@@ -30,19 +30,18 @@ const LiveHighway: React.FC = () => {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
-  // Fetch manual achievements once on mount
+  // Sync manual achievements
   useEffect(() => {
-    const fetchManual = async () => {
+    const fetchManualAchievements = async () => {
       try {
-        const { getDocs, collection, query, orderBy } = await import('firebase/firestore');
-        const q = query(collection(db, 'manual_achievements'), orderBy('createdAt', 'desc'));
+        const q = query(collection(db, 'manual_achievements'), orderBy('createdAt', 'desc'), limit(20));
         const snap = await getDocs(q);
         setManualAchievements(snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as aiService.Achievement)));
       } catch (err) {
-        console.warn("LiveHighway: Error fetching manual achievements", err);
+        handleFirestoreError(err, OperationType.GET, 'manual_achievements');
       }
     };
-    fetchManual();
+    fetchManualAchievements();
   }, []);
 
   const fetchFeed = async (type: FeedType, force = false) => {

@@ -13,9 +13,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  X,
-  Shield,
-  Target
+  X
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
@@ -71,6 +69,7 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
       
       const applicationData: any = {
         uid: auth.currentUser!.uid,
+        userId: auth.currentUser!.uid, // Ensure consistency with SuperAdminPortal expectations
         status: 'pending',
         submittedAt: serverTimestamp(),
         ...formData
@@ -93,39 +92,44 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
       await updateDoc(userRef, {
         applicationSubmitted: true,
         approvalStatus: 'pending',
+        isAuthorized: false, // Ensure they stay unauthorized until review
         updatedAt: serverTimestamp()
       });
 
       // 3. Send Notification Email to Super Admin
-      await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: 'vuegenixtech@gmail.com',
-          subject: `New ${role === 'mentor' ? 'Mentor' : 'Recruiter'} Registration: ${formData.fullName}`,
-          html: `
-            <div style="font-family: sans-serif; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
-              <h2 style="color: #2563eb;">New Registration Request</h2>
-              <p>A new ${role} has registered and is awaiting approval.</p>
-              <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-              <p><strong>Name:</strong> ${formData.fullName}</p>
-              <p><strong>Email:</strong> ${formData.officialEmail}</p>
-              <p><strong>Company:</strong> ${formData.company}</p>
-              <p><strong>Designation:</strong> ${formData.designation}</p>
-              <p><strong>LinkedIn:</strong> <a href="${formData.linkedin}">${formData.linkedin}</a></p>
-              <p><strong>Experience:</strong> ${formData.experience}</p>
-              <p><strong>Location:</strong> ${formData.location}</p>
-              <br />
-              <p style="font-size: 12px; color: #64748b;">Visit the Super Admin Portal to approve or reject this request.</p>
-            </div>
-          `
-        })
-      });
+      try {
+        await fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: 'vuegenixtech@gmail.com',
+            subject: `New ${role === 'mentor' ? 'Mentor' : 'Recruiter'} Registration: ${formData.fullName}`,
+            html: `
+              <div style="font-family: sans-serif; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
+                <h2 style="color: #2563eb;">New Registration Request</h2>
+                <p>A new ${role} has registered and is awaiting approval.</p>
+                <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+                <p><strong>Name:</strong> ${formData.fullName}</p>
+                <p><strong>Email:</strong> ${formData.officialEmail}</p>
+                <p><strong>Company:</strong> ${formData.company}</p>
+                <p><strong>Designation:</strong> ${formData.designation}</p>
+                <p><strong>LinkedIn:</strong> <a href="${formData.linkedin}">${formData.linkedin}</a></p>
+                <p><strong>Experience:</strong> ${formData.experience}</p>
+                <p><strong>Location:</strong> ${formData.location}</p>
+                <br />
+                <p style="font-size: 12px; color: #64748b;">Visit the Super Admin Portal to approve or reject this request.</p>
+              </div>
+            `
+          })
+        });
+      } catch (e) {
+        console.warn("Email notification failed, but application submitted.", e);
+      }
 
       setSubmitted(true);
       setTimeout(() => {
         onComplete();
-      }, 3000);
+      }, 5000);
     } catch (err) {
       console.error("Verification submission failed:", err);
       handleFirestoreError(err, OperationType.WRITE, 'verification');
@@ -181,6 +185,23 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
             <p>{error}</p>
           </div>
         )}
+
+        {/* Profile Photo Preview/Upload */}
+        <div className="flex flex-col items-center gap-4 mb-8">
+          <div className="relative group">
+            <div className="w-24 h-24 rounded-3xl bg-slate-800 border-2 border-white/10 overflow-hidden shadow-2xl group-hover:border-blue-500 transition-all">
+              <img 
+                src={formData.photoURL || `https://api.dicebear.com/7.x/adventurer/svg?seed=${auth.currentUser?.email}&backgroundColor=b6e3f4,c0aede,d1d4f9`} 
+                alt="Profile Preview"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-xl bg-blue-600 border-2 border-[#0f172a] flex items-center justify-center text-white shadow-lg shadow-blue-600/30">
+              <Camera className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-[10px] font-black text-slate-600 uppercase tracking-widest">Profile Photo (Optional)</p>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
@@ -307,25 +328,55 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 pt-4">
-          <button 
-            type="submit"
-            disabled={loading}
-            className="w-full py-5 rounded-2xl bg-blue-600 text-white font-black uppercase text-xs tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-500/20 flex items-center justify-center gap-2"
-          >
-            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><CheckCircle2 className="w-5 h-5" /> Submit Profile for Approval</>}
-          </button>
+        <div className="flex gap-4 pt-4">
           <button 
             type="button"
             onClick={onCancel}
-            className="w-full py-3 text-slate-500 hover:text-white transition-all font-black uppercase text-[10px] tracking-[0.2em]"
+            className="flex-1 py-4 rounded-2xl bg-white/5 border border-white/10 text-slate-400 font-bold uppercase text-[10px] tracking-widest hover:bg-white/10 transition-all"
           >
-            Not Now - Return to Homepage
+            Cancel
+          </button>
+          <button 
+            type="submit"
+            disabled={loading}
+            className="flex-[2] py-4 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-500/20 flex items-center justify-center gap-2"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><CheckCircle2 className="w-4 h-4" /> Submit for Verification</>}
           </button>
         </div>
       </form>
     </motion.div>
   );
 };
+
+const Shield: React.FC<{ className?: string }> = ({ className }) => (
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    className={className}
+  >
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+  </svg>
+);
+
+const Target: React.FC<{ className?: string }> = ({ className }) => (
+  <svg 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round" 
+    className={className}
+  >
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="12" r="6" />
+    <circle cx="12" cy="12" r="2" />
+  </svg>
+);
 
 export default ProfessionalVerification;

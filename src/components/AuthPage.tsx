@@ -36,15 +36,11 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
           const pendingRole = localStorage.getItem('pending_role');
           
           if (userDoc.exists()) {
-            const data = userDoc.data();
-            const existingRole = data.role;
-            const userEmail = user.email?.toLowerCase();
-            const isSpecialAdmin = userEmail === 'jeriljoyjoseph2000@gmail.com' || 
-                                  userEmail === 'vuegenixtech@gmail.com' || 
-                                  userEmail === 'adminbridgelyn@gmail.com';
-
-            // Strict role lock - Allow admins to bypass
-            if (!isSpecialAdmin && pendingRole && existingRole && existingRole !== pendingRole) {
+            const existingRole = userDoc.data().role;
+            // Strict role lock
+            if (pendingRole && existingRole && existingRole !== pendingRole) {
+              // Admin override: Allow admins to enter as admin even if they have another role record?
+              // Actually, better to keep roles strict.
               setError(`ACCESS BLOCKED: This account is already registered as a ${existingRole.toUpperCase()}. To prevent identity fragmentation, you cannot sign in as a ${pendingRole.toUpperCase()} with this email. Please use your existing dashboard.`);
               await auth.signOut();
               localStorage.removeItem('pending_role');
@@ -158,38 +154,16 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
                 <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Direct Access</span>
               </div>
               <div className="flex items-center gap-3">
-                <button 
-                  onClick={() => {
-                    localStorage.clear();
-                    window.location.reload();
-                  }}
-                  className="flex items-center gap-3 hover:text-white transition-colors"
-                  title="Force clear session and reload"
-                >
-                  <Loader2 className="w-5 h-5 text-emerald-400" />
-                  <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Refresh Auth</span>
-                </button>
+                <Users className="w-5 h-5 text-emerald-400" />
+                <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Collaborative</span>
               </div>
             </div>
 
             <div className="space-y-4">
               {error && (
-                <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold space-y-3 animate-shake">
-                  <div className="flex items-center gap-3">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <p>{error}</p>
-                  </div>
-                  {error.includes('auth/unauthorized-domain') || error.includes('not authorized for Google Sign-in') ? (
-                    <div className="mt-2 p-3 bg-red-500/5 rounded-xl text-[10px] font-medium text-red-300/70 border border-red-500/10 leading-relaxed">
-                      <p className="font-bold mb-1 uppercase tracking-wider text-red-400">Action Required:</p>
-                      <p>This domain needs to be whitelisted in your Firebase Console:</p>
-                      <ul className="list-disc list-inside mt-1 space-y-1">
-                        <li>Go to Firebase Console API & Services</li>
-                        <li>Authentication {" > "} Settings {" > "} Authorized Domains</li>
-                        <li>Add: <span className="text-white bg-white/10 px-1 rounded">{window.location.hostname}</span></li>
-                      </ul>
-                    </div>
-                  ) : null}
+                <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold flex items-center gap-3 animate-shake">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <p>{error}</p>
                 </div>
               )}
               

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence, Reorder } from 'motion/react';
-import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, serverTimestamp, query, where, orderBy, addDoc, getDocs, writeBatch } from 'firebase/firestore';
+import { motion, AnimatePresence } from 'motion/react';
+import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc, getDocs } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
-import { Mentor } from '../types';
 import { 
   Users,
   User as UserIcon,
@@ -31,15 +30,14 @@ import {
   Camera,
   Image as ImageIcon,
   Upload,
-  X,
-  GripVertical
+  X
 } from 'lucide-react';
 import { Notification, NotificationType } from './Notification';
 import { sendEmail } from '../services/emailService';
 import AdminPortal from './AdminPortal';
 import ProfileForm from './ProfileForm';
 
-export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
+export default function SuperAdminPortal() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -144,149 +142,84 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
     }
   };
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const refreshAllData = async () => {
-    if (!isAuthenticated) return;
-    setIsRefreshing(true);
-    try {
-      const [
-        notifsSnap, 
-        adminsSnap, 
-        mentorsSnap, 
-        achievementsSnap, 
-        mentorAppsSnap, 
-        recruiterAppsSnap, 
-        studentsSnap
-      ] = await Promise.all([
-        getDocs(collection(db, 'system_notifications')),
-        getDocs(collection(db, 'authorized_admins')),
-        getDocs(collection(db, 'mentors')),
-        getDocs(collection(db, 'manual_achievements')),
-        getDocs(collection(db, 'mentor_applications')),
-        getDocs(collection(db, 'recruiter_applications')),
-        getDocs(collection(db, 'users'))
-      ]);
-
-      // Process Notifications
-      const notifs = notifsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setNotifications(notifs.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-
-      // Process Admins
-      setAuthorizedAdmins(adminsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-
-      // Process Mentors
-      const mentorList = mentorsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Mentor[];
-      setMentors(mentorList.sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)));
-
-      // Process Achievements
-      setAchievements(achievementsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-
-      // Process Mentor Apps
-      setMentorApps(mentorAppsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-
-      // Process Recruiter Apps
-      setRecruiterApps(recruiterAppsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-
-      // Process Students
-      setStudents(studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter((u: any) => 
-        !u.role || u.role === 'student' || u.role === 'scholar'
-      ));
-
-      setLoading(false);
-    } catch (err) {
-      console.error("SuperAdmin: Data fetch failed", err);
-      setUiNotification({ message: 'Failed to refresh data. Quota might be exceeded.', type: 'error' });
-      setLoading(false);
-    } finally {
-      setIsRefreshing(false);
-    }
-  };
-
+  // Data fetching optimization: Initial fetch + Focused Real-time Listeners
   React.useEffect(() => {
-    if (isAuthenticated) {
-      refreshAllData();
-    }
+    if (!isAuthenticated) return;
+
+    // 1. Initial Load for all relevant collections
+    const fetchInitialData = async () => {
+      try {
+        const collectionsList = [
+          'system_notifications', 'authorized_admins', 'mentors', 
+          'manual_achievements', 'mentor_applications', 
+          'recruiter_applications', 'users'
+        ];
+        
+        const fetches = collectionsList.map(c => getDocs(collection(db, c)));
+        const results = await Promise.all(fetches);
+        
+        setNotifications(results[0].docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+        setAuthorizedAdmins(results[1].docs.map(d => ({ id: d.id, ...d.data() })));
+        setMentors(results[2].docs.map(d => ({ id: d.id, ...d.data() })));
+        setAchievements(results[3].docs.map(d => ({ id: d.id, ...d.data() })));
+        setMentorApps(results[4].docs.map(d => ({ id: d.id, ...d.data() })));
+        setRecruiterApps(results[5].docs.map(d => ({ id: d.id, ...d.data() })));
+        setStudents(results[6].docs.map(d => ({ id: d.id, ...d.data() })).filter((u: any) => !u.role || u.role === 'student' || u.role === 'scholar'));
+        
+        setLoading(false);
+      } catch (err) {
+        console.error("SuperAdmin initial fetch failed:", err);
+        setLoading(false);
+      }
+    };
+
+    fetchInitialData();
   }, [isAuthenticated]);
 
-  const handleMentorReorder = async (newOrder: any[]) => {
-    // Update local state immediately for smooth UI
-    setMentors(newOrder);
+  // 2. Focused Real-time Listeners based on Active Tab
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
     
-    // Persist changes to Firestore
-    try {
-      const batchPromises = newOrder.map((mentor, index) => 
-        updateDoc(doc(db, 'mentors', mentor.id), { 
-          order: index,
-          updatedAt: serverTimestamp()
-        })
-      );
-      await Promise.all(batchPromises);
-    } catch (err) {
-      console.error("Reorder failed:", err);
-      setUiNotification({ message: 'Failed to save new order.', type: 'error' });
-    }
-  };
+    let unsubs: (() => void)[] = [];
 
-  const handleRepairMentorOrder = async () => {
-    try {
-      const batchPromises = mentors.map((m, idx) => 
-        updateDoc(doc(db, 'mentors', m.id), { 
-          order: idx,
-          updatedAt: serverTimestamp()
-        })
-      );
-      await Promise.all(batchPromises);
-      setUiNotification({ message: 'Mentor sequence order repaired.', type: 'success' });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, 'mentors');
+    if (activeTab === 'notifications') {
+      unsubs.push(onSnapshot(collection(db, 'system_notifications'), (snap) => {
+        setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+      }));
+    } else if (activeTab === 'admin-team') {
+      unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
+        setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }));
+    } else if (activeTab === 'mentors') {
+      unsubs.push(onSnapshot(collection(db, 'mentors'), (snap) => {
+        setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }));
+    } else if (activeTab === 'achievements') {
+      unsubs.push(onSnapshot(collection(db, 'manual_achievements'), (snap) => {
+        setAchievements(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }));
+    } else if (activeTab === 'onboarding') {
+      unsubs.push(onSnapshot(collection(db, 'mentor_applications'), (snap) => {
+        setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }));
+      unsubs.push(onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
+        setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }));
+    } else if (activeTab === 'students') {
+      unsubs.push(onSnapshot(collection(db, 'users'), (snap) => {
+        setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter((u: any) => !u.role || u.role === 'student' || u.role === 'scholar'));
+      }));
     }
-  };
 
-  const handleImportMentorsFromUsers = async () => {
-    try {
-      const q = query(collection(db, 'users'), where('role', '==', 'mentor'));
-      const snap = await getDocs(q);
-      const batchPromises = [];
-      let count = 0;
-      
-      for (const d of snap.docs) {
-        const userData = d.data();
-        if (!mentors.find(m => m.id === d.id)) {
-          batchPromises.push(
-            setDoc(doc(db, 'mentors', d.id), {
-              name: userData.displayName || 'Unknown Mentor',
-              title: 'Professional Mentor',
-              description: 'Mentor registered via Bridgelyn platform.',
-              company: 'Platform Member',
-              image: userData.photoURL || '',
-              linkedin: '',
-              order: mentors.length + count,
-              createdAt: serverTimestamp()
-            })
-          );
-          count++;
-        }
-      }
-      
-      if (count > 0) {
-        await Promise.all(batchPromises);
-        setUiNotification({ message: `Successfully synced ${count} new mentors.`, type: 'success' });
-        // Refresh mentors list
-        const qM = query(collection(db, 'mentors'), orderBy('order', 'asc'));
-        const snapM = await getDocs(qM);
-        setMentors(snapM.docs.map(d => ({ id: d.id, ...d.data() } as any)));
-      } else {
-        setUiNotification({ message: 'All mentors are already up to date.', type: 'info' });
-      }
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'mentors');
-    }
-  };
+    return () => {
+      unsubs.forEach(unsub => unsub());
+    };
+  }, [isAuthenticated, activeTab]);
 
   const handleMentorAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
     try {
       await updateDoc(doc(db, 'mentor_applications', appId), { status, updatedAt: serverTimestamp() });
+      await updateDoc(doc(db, 'users', userId), { approvalStatus: status, updatedAt: serverTimestamp() });
       
       // Audit Log
       await addDoc(collection(db, 'audit_logs'), {
@@ -331,6 +264,7 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
         status, 
         updatedAt: serverTimestamp() 
       });
+      await updateDoc(doc(db, 'users', userId), { approvalStatus: status, updatedAt: serverTimestamp() });
 
       // Audit Log
       await addDoc(collection(db, 'audit_logs'), {
@@ -386,7 +320,6 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
         const id = mentorFormData.name.toLowerCase().replace(/\s+/g, '-');
         await setDoc(doc(db, 'mentors', id), {
           ...mentorFormData,
-          order: mentors.length,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
@@ -520,14 +453,6 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
           className="w-full max-w-md relative z-10"
         >
           <div className="text-center mb-10">
-            {onBack && (
-              <button 
-                onClick={onBack}
-                className="inline-flex items-center gap-2 mb-6 text-slate-500 hover:text-white transition-colors font-bold text-xs uppercase tracking-widest"
-              >
-                <ArrowLeft className="w-4 h-4" /> Return to Website
-              </button>
-            )}
             <div className="w-20 h-20 bg-blue-500/10 rounded-3xl flex items-center justify-center mx-auto mb-6 border border-blue-500/20 shadow-2xl">
               <Lock className="w-10 h-10 text-blue-400" />
             </div>
@@ -709,20 +634,10 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
 
       {/* Main Content */}
       <main className="md:ml-24 p-4 sm:p-8 md:p-12 lg:p-20">
-        <header className="mb-16 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
-          <div className="flex-1">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-widest border border-emerald-500/20">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Super Admin Active
-              </div>
-              {onBack && (
-                <button 
-                  onClick={onBack}
-                  className="px-4 py-1 rounded-full bg-white/5 border border-white/10 text-slate-400 hover:text-white hover:bg-white/10 transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-widest"
-                >
-                  <ArrowLeft className="w-3 h-3" /> Return to Website
-                </button>
-              )}
+        <header className="mb-16 flex justify-between items-end">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-widest border border-emerald-500/20 mb-4">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Super Admin Active
             </div>
             <h1 className="text-5xl md:text-7xl font-bold font-display tracking-tight">Command <span className="text-gradient-blue">Center</span></h1>
           </div>
@@ -1098,55 +1013,25 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
                 <h2 className="text-2xl font-bold flex items-center gap-3">
                   <UserCheck className="w-6 h-6 text-blue-400" /> Public Mentor Directory
                 </h2>
-                <div className="flex flex-wrap gap-3">
-                  <button 
-                    onClick={handleRepairMentorOrder}
-                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 text-[9px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center gap-2"
-                    title="Repair sequence order for all mentors"
-                  >
-                    <Settings className="w-3 h-3" /> Repair Order
-                  </button>
-                  <button 
-                    onClick={handleImportMentorsFromUsers}
-                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-slate-400 text-[9px] font-black uppercase tracking-widest hover:bg-white/10 transition-all flex items-center gap-2"
-                    title="Import registered mentors from user accounts"
-                  >
-                    <UserCheck className="w-3 h-3" /> Sync from Users
-                  </button>
-                  <button 
-                    onClick={() => {
-                      setEditingMentor(null);
-                      setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '' });
-                      setIsMentorModalOpen(true);
-                    }}
-                    className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2"
-                  >
-                    <Users className="w-4 h-4" /> Add Mentor
-                  </button>
-                </div>
+                <button 
+                  onClick={() => {
+                    setEditingMentor(null);
+                    setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '' });
+                    setIsMentorModalOpen(true);
+                  }}
+                  className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2"
+                >
+                  <Users className="w-4 h-4" /> Add Mentor
+                </button>
               </div>
 
-              {/* Mentor List - Reorderable */}
-              <Reorder.Group 
-                axis="y" 
-                values={mentors} 
-                onReorder={handleMentorReorder}
-                className="flex flex-col gap-4"
-              >
+              {/* Mentor Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {mentors.map(mentor => (
-                  <Reorder.Item 
-                    key={mentor.id} 
-                    value={mentor}
-                    className="p-6 rounded-[32px] bg-white/5 border border-white/10 group hover:border-blue-500/30 transition-all cursor-default"
-                  >
-                    <div className="flex flex-col md:flex-row gap-6 items-center">
-                      <div className="flex flex-col gap-4">
-                        <div className="w-6 h-6 flex items-center justify-center text-slate-700 group-hover:text-blue-500/50 cursor-grab active:cursor-grabbing transition-colors">
-                          <GripVertical className="w-5 h-5" />
-                        </div>
-                        <div className="w-20 h-20 rounded-3xl overflow-hidden bg-black border border-white/10 shrink-0">
-                          <img src={mentor.image || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop'} alt={mentor.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                        </div>
+                  <div key={mentor.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 group hover:border-blue-500/30 transition-all">
+                    <div className="flex items-center gap-6 mb-6">
+                      <div className="w-20 h-20 rounded-3xl overflow-hidden bg-black border border-white/10">
+                        <img src={mentor.image || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop'} alt={mentor.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                       </div>
                       <div>
                         <h4 className="text-xl font-bold text-white">{mentor.name}</h4>
@@ -1169,9 +1054,9 @@ export default function SuperAdminPortal({ onBack }: { onBack?: () => void }) {
                         Delete
                       </button>
                     </div>
-                  </Reorder.Item>
+                  </div>
                 ))}
-              </Reorder.Group>
+              </div>
 
               {/* Add/Edit Modal */}
               <AnimatePresence>

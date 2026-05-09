@@ -13,7 +13,7 @@ import {
   Zap,
   Crown
 } from 'lucide-react';
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 
 interface LeaderboardUser {
@@ -35,36 +35,34 @@ export default function Leaderboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchLeaderboard = async () => {
-      setLoading(true);
-      try {
-        const q = timeframe === 'all-time' 
-          ? query(collection(db, 'gamification'), orderBy('xp', 'desc'), limit(20))
-          : query(collection(db, 'gamification'), orderBy('xp', 'desc'), limit(15));
+    // In a real app, you'd have different sub-collections or filtered queries for timeframe
+    // For now, we fetch the top 20 across all time
+    const q = timeframe === 'all-time' 
+      ? query(collection(db, 'gamification'), orderBy('xp', 'desc'), limit(20))
+      : query(collection(db, 'gamification'), orderBy('xp', 'desc'), limit(15)); // Mocking different timeframes
 
-        const snapshot = await getDocs(q);
-        const topUsers = snapshot.docs.map((doc, index) => {
-          const data = doc.data();
-          return {
-            id: doc.id,
-            rank: index + 1,
-            name: data.name || 'Anonymous User',
-            xp: data.xp || 0,
-            level: data.level || 1,
-            role: data.role || 'student',
-            photoURL: data.photoURL || '',
-            badges: data.badges || []
-          };
-        }) as LeaderboardUser[];
-        setUsers(topUsers);
-      } catch (err) {
-        console.error("Leaderboard fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const topUsers = snapshot.docs.map((doc, index) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          rank: index + 1,
+          name: data.name || 'Anonymous User',
+          xp: data.xp || 0,
+          level: data.level || 1,
+          role: data.role || 'student',
+          photoURL: data.photoURL || '',
+          badges: data.badges || []
+        };
+      }) as LeaderboardUser[];
+      setUsers(topUsers);
+      setLoading(false);
+    }, (err) => {
+      console.error("Leaderboard fetch error:", err);
+      setLoading(false);
+    });
 
-    fetchLeaderboard();
+    return () => unsubscribe();
   }, [timeframe]);
 
   return (

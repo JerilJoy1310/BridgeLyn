@@ -17,9 +17,19 @@ import {
   ExternalLink,
   MessageSquare
 } from 'lucide-react';
-import { fetchMentors } from '../services/mentorService';
-import { Mentor } from '../types';
-import { handleImageError } from '../lib/utils';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+
+interface Mentor {
+  id: string;
+  name: string;
+  title: string;
+  description: string;
+  image: string;
+  linkedin?: string;
+  company?: string;
+  skills?: string[];
+}
 
 export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   const [mentors, setMentors] = useState<Mentor[]>([]);
@@ -28,18 +38,17 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   const [isTableExpanded, setIsTableExpanded] = useState(false);
 
   useEffect(() => {
-    const loadMentors = async () => {
+    const fetchMentors = async () => {
       try {
-        const data = await fetchMentors();
-        setMentors(data);
-      } catch (err) {
-        console.error("OurMentors: Load failed", err);
-      } finally {
+        const snap = await getDocs(collection(db, 'mentors'));
+        const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
+        setMentors(mentorData);
         setLoading(false);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.GET, 'mentors');
       }
     };
-
-    loadMentors();
+    fetchMentors();
   }, []);
 
   const featuredMentors = mentors.length > 0 ? mentors.slice(0, 3) : [
@@ -129,13 +138,12 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
               <div className="relative z-10">
                 <div className="flex items-start justify-between mb-8">
                   <div className="relative">
-                    <div className="w-24 h-24 rounded-3xl overflow-hidden border-2 border-white/10 group-hover:border-blue-500/50 transition-all duration-500 shadow-2xl relative bg-blue-600/10">
+                    <div className="w-24 h-24 rounded-3xl overflow-hidden border-2 border-white/10 group-hover:border-blue-500/50 transition-all duration-500 shadow-2xl">
                       <img 
-                        src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=020617&color=fff&bold=true&size=512`} 
+                        src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=random`} 
                         alt={mentor.name} 
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                         referrerPolicy="no-referrer"
-                        onError={(e) => handleImageError(e, mentor.name)}
                       />
                     </div>
                     <div className="absolute -bottom-2 -right-2 w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center border-4 border-[#020617] group-hover:scale-110 transition-all">
@@ -234,11 +242,10 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                     <tr key={mentor.id} className="group hover:bg-white/5 transition-all">
                       <td className="px-10 py-8">
                         <div className="flex items-center gap-6">
-                          <div className="w-14 h-14 rounded-2xl overflow-hidden border border-white/10 group-hover:border-blue-500/50 transition-all relative bg-blue-600/10">
+                          <div className="w-14 h-14 rounded-2xl overflow-hidden border border-white/10 group-hover:border-blue-500/50 transition-all">
                             <img 
-                              src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=020617&color=fff&bold=true&size=256`} 
+                              src={mentor.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(mentor.name)}&background=random`} 
                               alt={mentor.name} 
-                              referrerPolicy="no-referrer"
                               className="w-full h-full object-cover"
                             />
                           </div>
