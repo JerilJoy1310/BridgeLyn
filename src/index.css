@@ -12,7 +12,7 @@
 
 @layer base {
   body {
-    @apply bg-black text-white antialiased selection:bg-blue-400/20 selection:text-blue-400;
+    @apply bg-black text-white antialiased selection:bg-blue-400/20 selection:text-blue-400 relative;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }

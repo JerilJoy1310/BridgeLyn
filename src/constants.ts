@@ -184,7 +184,7 @@ export const SUCCESS_STORIES = [
     author: "Aditya Srivastava",
     field: "Civil Services",
     content: "Aditya Srivastava, an IIT Kanpur alumnus, topped the UPSC Civil Services Examination 2023. His journey is an inspiration for engineers aiming for administrative roles.",
-    image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=1000",
+    image: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=1000",
     fullStory: "Aditya Srivastava, a graduate from IIT Kanpur, secured the top rank in the UPSC Civil Services Examination 2023. He chose Electrical Engineering as his optional subject. Aditya's success highlights the importance of consistent preparation and a strong foundation in one's core subjects. He previously worked at Goldman Sachs before dedicating himself fully to the UPSC journey."
   },
   {
@@ -193,7 +193,7 @@ export const SUCCESS_STORIES = [
     author: "Abhishek Kumar",
     field: "Software Engineering",
     content: "Abhishek Kumar, a student from NIT, secured a placement at Google India with a record-breaking package in 2024.",
-    image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=1000",
+    image: "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&q=80&w=1000",
     fullStory: "Abhishek Kumar, a Computer Science student from NIT, focused heavily on Data Structures and Algorithms from his second year. He participated in numerous competitive programming contests and contributed to open-source projects. His dedication paid off when he cleared multiple rounds of interviews at Google, securing a Software Development Engineer role with a package exceeding 50 LPA."
   },
   {
@@ -202,7 +202,7 @@ export const SUCCESS_STORIES = [
     author: "Priyanka Das",
     field: "Banking & Finance",
     content: "Priyanka Das cleared the SBI PO 2024 exam, one of the most competitive banking exams in India, through disciplined self-study and mock tests.",
-    image: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=1000",
+    image: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=1000",
     fullStory: "Priyanka Das, a commerce graduate, aimed for a career in the banking sector. She developed a strict 8-hour study schedule, focusing on quantitative aptitude, reasoning, and general awareness. By solving over 100 mock tests and analyzing her mistakes, she managed to clear the SBI PO 2024 exam in her first attempt, securing a position in one of India's largest public sector banks."
   },
   {
@@ -211,7 +211,7 @@ export const SUCCESS_STORIES = [
     author: "Rohan Mehta",
     field: "FinTech",
     content: "Rohan Mehta, a young developer, created a micro-payment solution that is now being used by thousands of small vendors across India.",
-    image: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=1000",
+    image: "https://images.unsplash.com/photo-1556740738-b6a63e27c4df?auto=format&fit=crop&q=80&w=1000",
     fullStory: "Rohan Mehta, a 22-year-old developer, identified a gap in the digital payment ecosystem for small-scale vendors. He developed a lightweight, secure micro-payment gateway that integrates seamlessly with existing UPI systems. His innovation has empowered local businesses to accept digital payments without high transaction fees, contributing significantly to the Digital India initiative."
   }
 ];
@@ -245,39 +245,23 @@ export const MOCK_JOBS = [
 
 export const MOCK_EVENTS = [
   {
-    id: "e1",
-    name: "NASSCOM Technology & Leadership Forum",
-    date: "Feb 20-22, 2025",
-    location: "Mumbai, India",
-    organizer: "NASSCOM",
-    description: "Asia's largest tech leadership forum bringing together global executives, tech entrepreneurs, and policy makers.",
-    link: "https://nasscom.in/events"
+    id: '1',
+    name: 'Google I/O 2024',
+    date: 'May 14, 2024',
+    location: 'Mountain View, CA',
+    organizer: 'Google',
+    description: 'The year\'s most anticipated technical summit focusing on AI, Cloud, and the future of Computing.',
+    link: 'https://io.google/2024/',
+    banner: 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&q=80&w=2070'
   },
   {
-    id: "e2",
-    name: "Devfest India 2024",
-    date: "Dec 1-3, 2024",
-    location: "Multi-city / Online",
-    organizer: "GDG India",
-    description: "The largest community-led developer event in India focusing on Google technologies and open source.",
-    link: "https://devfestindia.com"
-  },
-  {
-    id: "e3",
-    name: "AWS Community Day India",
-    date: "Jan 15, 2025",
-    location: "Bangalore, India",
-    organizer: "AWS UG India",
-    description: "A community-led conference for AWS users to share insights, best practices, and network with experts.",
-    link: "https://awsugindia.in"
-  },
-  {
-    id: "e4",
-    name: "Global Tech Summit India",
-    date: "Mar 10-12, 2025",
-    location: "Hyderabad, India",
-    organizer: "Tech Summit Series",
-    description: "Exploring advancements in AI, Robotics, and Sustainable Tech within the Indian ecosystem.",
-    link: "https://globaltechsummit.com"
+    id: 'ind-1',
+    name: 'NASSCOM Technology & Leadership Forum',
+    date: 'Feb 20-22, 2025',
+    location: 'Mumbai, India',
+    organizer: 'NASSCOM',
+    description: 'Asia\'s largest tech leadership forum bringing together global executives, tech entrepreneurs, and policy makers.',
+    link: 'https://nasscom.in/ntlf2025',
+    banner: 'https://images.unsplash.com/photo-1475721027187-402474426028?auto=format&fit=crop&q=80&w=2070'
   }
 ];

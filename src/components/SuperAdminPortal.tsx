@@ -30,10 +30,13 @@ import {
   Camera,
   Image as ImageIcon,
   Upload,
-  X
+  X,
+  Sparkles,
+  Zap
 } from 'lucide-react';
 import { Notification, NotificationType } from './Notification';
 import { sendEmail } from '../services/emailService';
+import { analyzeCandidate } from '../services/aiService';
 import AdminPortal from './AdminPortal';
 import ProfileForm from './ProfileForm';
 
@@ -43,14 +46,17 @@ export default function SuperAdminPortal() {
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors'>('notifications');
+  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors' | 'recruiters' | 'student-apps'>('notifications');
   const [filterMode, setFilterMode] = useState<'pending' | 'all'>('all');
+  const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [authorizedAdmins, setAuthorizedAdmins] = useState<any[]>([]);
   const [mentors, setMentors] = useState<any[]>([]);
   const [achievements, setAchievements] = useState<any[]>([]);
   const [mentorApps, setMentorApps] = useState<any[]>([]);
   const [recruiterApps, setRecruiterApps] = useState<any[]>([]);
+  const [studentApps, setStudentApps] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
+  const [recruiters, setRecruiters] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isMentorModalOpen, setIsMentorModalOpen] = useState(false);
   const [isAchievementModalOpen, setIsAchievementModalOpen] = useState(false);
@@ -143,76 +149,61 @@ export default function SuperAdminPortal() {
     }
   };
 
-  // Data fetching optimization: Initial fetch + Focused Real-time Listeners
-  React.useEffect(() => {
-    if (!isAuthenticated) return;
-
-    // 1. Initial Load for all relevant collections
-    const fetchInitialData = async () => {
-      try {
-        const collectionsList = [
-          'system_notifications', 'authorized_admins', 'mentors', 
-          'manual_achievements', 'mentor_applications', 
-          'recruiter_applications', 'users'
-        ];
-        
-        const fetches = collectionsList.map(c => getDocs(collection(db, c)));
-        const results = await Promise.all(fetches);
-        
-        setNotifications(results[0].docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-        setAuthorizedAdmins(results[1].docs.map(d => ({ id: d.id, ...d.data() })));
-        setMentors(results[2].docs.map(d => ({ id: d.id, ...d.data() })));
-        setAchievements(results[3].docs.map(d => ({ id: d.id, ...d.data() })));
-        setMentorApps(results[4].docs.map(d => ({ id: d.id, ...d.data() })));
-        setRecruiterApps(results[5].docs.map(d => ({ id: d.id, ...d.data() })));
-        setStudents(results[6].docs.map(d => ({ id: d.id, ...d.data() })));
-        
-        setLoading(false);
-      } catch (err) {
-        console.error("SuperAdmin initial fetch failed:", err);
-        setLoading(false);
-      }
-    };
-
-    fetchInitialData();
-  }, [isAuthenticated]);
-
-  // 2. Focused Real-time Listeners based on Active Tab
+  // Data fetching optimization: Global Real-time Listeners for Super Admin
   React.useEffect(() => {
     if (!isAuthenticated) return;
     
-    let unsubs: (() => void)[] = [];
+    setLoading(true);
+    const unsubs: (() => void)[] = [];
 
-    if (activeTab === 'notifications') {
-      unsubs.push(onSnapshot(collection(db, 'system_notifications'), (snap) => {
-        setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-      }));
-    } else if (activeTab === 'admin-team') {
-      unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
-        setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }));
-    } else if (activeTab === 'mentor-approval') {
-      unsubs.push(onSnapshot(collection(db, 'mentor_applications'), (snap) => {
-        setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }));
-    } else if (activeTab === 'recruiter-approval') {
-      unsubs.push(onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
-        setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }));
-    } else if (activeTab === 'achievements') {
-      unsubs.push(onSnapshot(collection(db, 'manual_achievements'), (snap) => {
-        setAchievements(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }));
-    } else if (activeTab === 'students') {
-      unsubs.push(onSnapshot(collection(db, 'users'), (snap) => {
-        setStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }));
-    }
+    // 1. System Notifications
+    unsubs.push(onSnapshot(collection(db, 'system_notifications'), (snap) => {
+      setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+    }));
+
+    // 2. Admin Team
+    unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
+      setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+
+    // 3. Mentor Applications
+    unsubs.push(onSnapshot(collection(db, 'mentor_applications'), (snap) => {
+      setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
+    }));
+
+    // 4. Recruiter Applications
+    unsubs.push(onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
+      setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
+    }));
+
+    // 4.1 Student Applications (Talent Queue)
+    unsubs.push(onSnapshot(collection(db, 'applications'), (snap) => {
+      setStudentApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+    }));
+
+    // 5. Success Stories
+    unsubs.push(onSnapshot(collection(db, 'manual_achievements'), (snap) => {
+      setAchievements(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+
+    // 6. All Users (Students/Mentors/Recruiters)
+    unsubs.push(onSnapshot(collection(db, 'users'), (snap) => {
+      const allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setStudents(allUsers.filter((u: any) => u.role === 'student'));
+      setRecruiters(allUsers.filter((u: any) => u.role === 'recruiter'));
+    }));
+
+    // 7. Public Mentors Directory
+    unsubs.push(onSnapshot(collection(db, 'mentors'), (snap) => {
+      setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+
+    setLoading(false);
 
     return () => {
       unsubs.forEach(unsub => unsub());
     };
-  }, [isAuthenticated, activeTab]);
+  }, [isAuthenticated]);
 
   const handleMentorAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
     try {
@@ -302,6 +293,24 @@ export default function SuperAdminPortal() {
     } catch (err) {
       console.error(err);
       setUiNotification({ message: 'Action failed', type: 'error' });
+    }
+  };
+
+  const handleAIAnalysis = async (app: any, collectionName: 'mentor_applications' | 'recruiter_applications' | 'applications') => {
+    setAnalyzingId(app.id);
+    try {
+      const result = await analyzeCandidate(app);
+      await updateDoc(doc(db, collectionName, app.id), {
+        aiScore: result.score,
+        aiReasoning: result.reasoning,
+        aiAnalyzedAt: serverTimestamp()
+      });
+      setUiNotification({ message: 'AI Agent Evaluation Complete', type: 'success' });
+    } catch (err) {
+      console.error("AI Evaluation failed:", err);
+      setUiNotification({ message: 'AI Agent currently offline', type: 'error' });
+    } finally {
+      setAnalyzingId(null);
     }
   };
 
@@ -498,6 +507,10 @@ export default function SuperAdminPortal() {
     );
   }
 
+  const pendingMentors = mentorApps.filter(app => app.status === 'pending').length;
+  const pendingRecruiters = recruiterApps.filter(app => app.status === 'pending').length;
+  const pendingNotifications = notifications.filter(n => n.status !== 'handled').length;
+
   return (
     <div className="min-h-screen bg-[#020617] text-white pt-9 pb-20 md:pb-0">
       <AnimatePresence>
@@ -517,25 +530,47 @@ export default function SuperAdminPortal() {
 
         <div className="flex flex-col gap-6 flex-1">
           <button 
+            onClick={() => setActiveTab('student-apps')}
+            className={`p-4 rounded-2xl transition-all relative ${activeTab === 'student-apps' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Student Applications"
+          >
+            <Zap className="w-6 h-6" />
+          </button>
+          <button 
             onClick={() => setActiveTab('notifications')}
-            className={`p-4 rounded-2xl transition-all ${activeTab === 'notifications' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            className={`p-4 rounded-2xl transition-all relative ${activeTab === 'notifications' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
             title="Notification Queue"
           >
             <Inbox className="w-6 h-6" />
+            {pendingNotifications > 0 && (
+              <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-[#020617] animate-pulse">
+                {pendingNotifications}
+              </span>
+            )}
           </button>
           <button 
             onClick={() => setActiveTab('mentor-approval')}
-            className={`p-4 rounded-2xl transition-all ${activeTab === 'mentor-approval' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            className={`p-4 rounded-2xl transition-all relative ${activeTab === 'mentor-approval' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
             title="Mentor Approval"
           >
             <UserCheck className="w-6 h-6" />
+            {pendingMentors > 0 && (
+              <span className="absolute -top-1 -right-1 w-5 h-5 bg-indigo-500 text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-[#020617] animate-pulse">
+                {pendingMentors}
+              </span>
+            )}
           </button>
           <button 
             onClick={() => setActiveTab('recruiter-approval')}
-            className={`p-4 rounded-2xl transition-all ${activeTab === 'recruiter-approval' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            className={`p-4 rounded-2xl transition-all relative ${activeTab === 'recruiter-approval' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
             title="Recruiter Approval"
           >
             <Briefcase className="w-6 h-6" />
+            {pendingRecruiters > 0 && (
+              <span className="absolute -top-1 -right-1 w-5 h-5 bg-blue-500 text-white text-[10px] font-black flex items-center justify-center rounded-full border-2 border-[#020617] animate-pulse">
+                {pendingRecruiters}
+              </span>
+            )}
           </button>
           <button 
             onClick={() => setActiveTab('students')}
@@ -543,6 +578,13 @@ export default function SuperAdminPortal() {
             title="Student Matrix"
           >
             <GraduationCap className="w-6 h-6" />
+          </button>
+          <button 
+            onClick={() => setActiveTab('recruiters')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'recruiters' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Total Recruiters"
+          >
+            <Users className="w-6 h-6" />
           </button>
           <button 
             onClick={() => setActiveTab('system')}
@@ -583,47 +625,71 @@ export default function SuperAdminPortal() {
       </div>
 
       {/* Mobile Navigation (Bottom Bar) */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#020617]/90 backdrop-blur-2xl border-t border-white/10 flex justify-around items-center px-6 z-50 overflow-x-auto">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 h-20 bg-[#020617]/95 backdrop-blur-2xl border-t border-white/10 flex items-center px-6 z-50 overflow-x-auto no-scrollbar gap-8">
+        <button 
+          onClick={() => setActiveTab('student-apps')}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'student-apps' ? 'text-blue-400' : 'text-slate-500'}`}
+        >
+          <Zap className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Stud Apps</span>
+        </button>
         <button 
           onClick={() => setActiveTab('notifications')}
-          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'notifications' ? 'text-blue-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 relative ${activeTab === 'notifications' ? 'text-blue-400' : 'text-slate-500'}`}
         >
           <Inbox className="w-5 h-5" />
           <span className="text-[7px] font-black uppercase tracking-widest">Inbox</span>
+          {pendingNotifications > 0 && <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-400 rounded-full animate-ping" />}
         </button>
         <button 
           onClick={() => setActiveTab('mentor-approval')}
-          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'mentor-approval' ? 'text-indigo-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 relative ${activeTab === 'mentor-approval' ? 'text-indigo-400' : 'text-slate-500'}`}
         >
           <UserCheck className="w-5 h-5" />
-          <span className="text-[7px] font-black uppercase tracking-widest">Mentors</span>
+          <span className="text-[7px] font-black uppercase tracking-widest">Apply M</span>
+          {pendingMentors > 0 && <span className="absolute -top-1 -right-1 w-2 h-2 bg-indigo-400 rounded-full animate-ping" />}
         </button>
         <button 
           onClick={() => setActiveTab('recruiter-approval')}
-          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'recruiter-approval' ? 'text-indigo-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 relative ${activeTab === 'recruiter-approval' ? 'text-indigo-400' : 'text-slate-500'}`}
         >
           <Briefcase className="w-5 h-5" />
-          <span className="text-[7px] font-black uppercase tracking-widest">Recruiters</span>
+          <span className="text-[7px] font-black uppercase tracking-widest">Apply R</span>
+          {pendingRecruiters > 0 && <span className="absolute -top-1 -right-1 w-2 h-2 bg-blue-400 rounded-full animate-ping" />}
         </button>
         <button 
           onClick={() => setActiveTab('students')}
-          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'students' ? 'text-emerald-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'students' ? 'text-emerald-400' : 'text-slate-500'}`}
         >
           <GraduationCap className="w-5 h-5" />
           <span className="text-[7px] font-black uppercase tracking-widest">Students</span>
         </button>
         <button 
+          onClick={() => setActiveTab('recruiters')}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'recruiters' ? 'text-blue-400' : 'text-slate-500'}`}
+        >
+          <Users className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Recruiters</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('mentors')}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'mentors' ? 'text-blue-400' : 'text-slate-500'}`}
+        >
+          <UserIcon className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Mentors</span>
+        </button>
+        <button 
           onClick={() => setActiveTab('system')}
-          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'system' ? 'text-blue-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'system' ? 'text-blue-400' : 'text-slate-500'}`}
         >
           <Settings className="w-5 h-5" />
           <span className="text-[7px] font-black uppercase tracking-widest">System</span>
         </button>
         <button 
           onClick={() => setActiveTab('admin-team')}
-          className={`flex flex-col items-center gap-1 transition-all flex-shrink-0 min-w-[60px] ${activeTab === 'admin-team' ? 'text-blue-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'admin-team' ? 'text-blue-400' : 'text-slate-500'}`}
         >
-          <Users className="w-5 h-5" />
+          <ShieldCheck className="w-5 h-5" />
           <span className="text-[7px] font-black uppercase tracking-widest">Staff</span>
         </button>
         <button 
@@ -651,7 +717,135 @@ export default function SuperAdminPortal() {
         </header>
 
         <AnimatePresence mode="wait">
-          {activeTab === 'mentor-approval' ? (
+          {activeTab === 'student-apps' ? (
+            <motion.div
+              key="student-apps"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-12"
+            >
+               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+                  <h2 className="text-3xl font-bold flex items-center gap-3">
+                    <Zap className="w-8 h-8 text-blue-400" /> Talent Discovery Queue
+                  </h2>
+                  <div className="flex items-center gap-4">
+                    <div className="relative group w-full md:w-96">
+                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                      <input 
+                        type="text"
+                        placeholder="Search student applications..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                      />
+                    </div>
+                    <div className="px-5 py-4 rounded-2xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-500 whitespace-nowrap">
+                      {studentApps.length} Signals
+                    </div>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-white/5">
+                  <table className="w-full text-left border-collapse min-w-[1000px]">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-white/5">
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Candidate</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">AI Agent Score</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Feedback Path</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {studentApps
+                        .filter(app => 
+                           (app.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+                           (app.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                           (app.college || '').toLowerCase().includes(searchQuery.toLowerCase())
+                        )
+                        .map(app => (
+                        <tr key={app.id} className="group hover:bg-white/5 transition-all">
+                          <td className="px-8 py-8">
+                            <div className="flex items-center gap-4">
+                               <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
+                                  <GraduationCap className="w-6 h-6" />
+                               </div>
+                               <div>
+                                  <p className="font-bold text-white text-lg leading-tight mb-1">{app.name}</p>
+                                  <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest leading-none">
+                                    {app.college || 'Independent'} • {app.role || 'Scholar'}
+                                  </p>
+                               </div>
+                            </div>
+                          </td>
+                          <td className="px-8 py-8">
+                            <span className={`px-4 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest border ${
+                              app.status === 'pending' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                              app.status === 'reviewed' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
+                              'bg-slate-500/10 text-slate-500 border-slate-500/20'
+                            }`}>
+                              {app.status || 'PENDING'}
+                            </span>
+                          </td>
+                          <td className="px-8 py-8">
+                             <div className="flex items-center gap-3">
+                               {analyzingId === app.id ? (
+                                 <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
+                               ) : (
+                                 <button 
+                                   onClick={() => handleAIAnalysis(app, 'applications')}
+                                   className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-sm border transition-all ${
+                                     app.aiScore >= 80 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' :
+                                     app.aiScore >= 60 ? 'bg-blue-500/10 border-blue-500/30 text-blue-400' :
+                                     app.aiScore ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' :
+                                     'bg-white/5 border-white/10 text-slate-500 hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-400'
+                                   }`}
+                                 >
+                                   {app.aiScore ? `${app.aiScore}%` : <Sparkles className="w-5 h-5" />}
+                                 </button>
+                               )}
+                             </div>
+                          </td>
+                          <td className="px-8 py-8">
+                            <div className="max-w-[300px]">
+                               <p className="text-xs text-slate-400 font-medium italic line-clamp-2 group-hover:line-clamp-none transition-all">
+                                 {app.aiReasoning || 'Evaluation stream pending...'}
+                               </p>
+                            </div>
+                          </td>
+                          <td className="px-8 py-8 text-right">
+                            <div className="flex items-center justify-end gap-3 translate-x-4 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 transition-all">
+                               <button 
+                                 onClick={async () => { await updateDoc(doc(db, 'applications', app.id), { status: 'reviewed', updatedAt: serverTimestamp() }); setUiNotification({ message: 'Candidate Vetted', type: 'success' }) }}
+                                 className="p-3 rounded-2xl bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500 hover:text-white transition-all shadow-lg"
+                                 title="Verify Application"
+                               >
+                                 <CheckCircle2 className="w-5 h-5" />
+                               </button>
+                               <button 
+                                 onClick={async () => { if(window.confirm('Mark as Rejected?')) await updateDoc(doc(db, 'applications', app.id), { status: 'rejected', updatedAt: serverTimestamp() }) }}
+                                 className="p-3 rounded-2xl bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white transition-all shadow-lg"
+                                 title="Block Application"
+                               >
+                                 <X className="w-5 h-5" />
+                               </button>
+                               <button 
+                                 onClick={async () => { if(window.confirm('Delete this record?')) await deleteDoc(doc(db, 'applications', app.id)) }}
+                                 className="p-3 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:bg-red-900/50 hover:text-white transition-all"
+                                 title="Wipe Data"
+                               >
+                                 <Trash2 className="w-5 h-5" />
+                               </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+            </motion.div>
+          ) : activeTab === 'mentor-approval' ? (
             <motion.div
               key="mentor-approval"
               initial={{ opacity: 0, y: 20 }}
@@ -684,6 +878,7 @@ export default function SuperAdminPortal() {
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Email ID</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Designation</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Company</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">AI Score</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">LinkedIn</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Date</th>
@@ -703,6 +898,25 @@ export default function SuperAdminPortal() {
                           <td className="px-8 py-6 text-slate-400 text-sm">{app.officialEmail || app.email}</td>
                           <td className="px-8 py-6 text-indigo-400 font-medium text-sm">{app.designation}</td>
                           <td className="px-8 py-6 text-slate-300 font-bold text-sm">{app.company}</td>
+                          <td className="px-8 py-6">
+                            <div className="flex items-center gap-3">
+                              {analyzingId === app.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+                              ) : (
+                                <button 
+                                  onClick={() => handleAIAnalysis(app, 'mentor_applications')}
+                                  className={`px-3 py-1 rounded-lg text-[10px] font-black border transition-all ${
+                                    app.aiScore >= 80 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' :
+                                    app.aiScore >= 60 ? 'bg-blue-500/10 border-blue-500/30 text-blue-400' :
+                                    app.aiScore ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' :
+                                    'bg-white/5 border-white/10 text-slate-500 hover:border-indigo-500/50 hover:text-indigo-400'
+                                  }`}
+                                >
+                                  {app.aiScore ? `${app.aiScore}%` : <Sparkles className="w-3 h-3" />}
+                                </button>
+                              )}
+                            </div>
+                          </td>
                           <td className="px-8 py-6">
                             <a href={app.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline flex items-center gap-1.5 text-xs font-bold">
                               LinkedIn <ExternalLink className="w-3 h-3" />
@@ -793,6 +1007,7 @@ export default function SuperAdminPortal() {
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Official Email</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Designation</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Organization</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">AI Score</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">LinkedIn</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
                         <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Date</th>
@@ -812,6 +1027,25 @@ export default function SuperAdminPortal() {
                           <td className="px-8 py-6 text-slate-400 text-sm">{app.officialEmail || app.email}</td>
                           <td className="px-8 py-6 text-emerald-400 font-medium text-sm">{app.designation}</td>
                           <td className="px-8 py-6 text-slate-300 font-bold text-sm">{app.companyName}</td>
+                          <td className="px-8 py-6">
+                            <div className="flex items-center gap-3">
+                              {analyzingId === app.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+                              ) : (
+                                <button 
+                                  onClick={() => handleAIAnalysis(app, 'recruiter_applications')}
+                                  className={`px-3 py-1 rounded-lg text-[10px] font-black border transition-all ${
+                                    app.aiScore >= 80 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' :
+                                    app.aiScore >= 60 ? 'bg-blue-500/10 border-blue-500/30 text-blue-400' :
+                                    app.aiScore ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' :
+                                    'bg-white/5 border-white/10 text-slate-500 hover:border-indigo-500/50 hover:text-indigo-400'
+                                  }`}
+                                >
+                                  {app.aiScore ? `${app.aiScore}%` : <Sparkles className="w-3 h-3" />}
+                                </button>
+                              )}
+                            </div>
+                          </td>
                           <td className="px-8 py-6">
                             <a href={app.linkedin} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline flex items-center gap-1.5 text-xs font-bold">
                               LinkedIn <ExternalLink className="w-3 h-3" />
@@ -949,6 +1183,79 @@ export default function SuperAdminPortal() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </motion.div>
+          ) : activeTab === 'recruiters' ? (
+            <motion.div
+              key="recruiters"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-12"
+            >
+              <div>
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+                  <h2 className="text-3xl font-bold flex items-center gap-3">
+                    <Users className="w-8 h-8 text-blue-400" /> Active Recruiter Matrix
+                  </h2>
+                  <div className="relative group w-full md:w-96">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <input 
+                      type="text"
+                      placeholder="Search recruiters..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                    />
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-white/5">
+                  <table className="w-full text-left border-collapse min-w-[1000px]">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-white/5">
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Recruiter</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Company</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Designation</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Email</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Activity</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {recruiters
+                        .filter(u => 
+                          (u.displayName || u.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          (u.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (u.company || '').toLowerCase().includes(searchQuery.toLowerCase())
+                        )
+                        .map(u => (
+                        <tr key={u.id} className="group hover:bg-white/5 transition-all">
+                          <td className="px-8 py-6 border-l-4 border-transparent group-hover:border-blue-500">
+                            <div className="flex items-center gap-4">
+                              <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
+                                {u.photoURL ? <img src={u.photoURL} alt="" className="w-full h-full rounded-xl object-cover" /> : <UserIcon className="w-5 h-5" />}
+                              </div>
+                              <div className="font-bold text-white">{u.displayName || u.name || 'Incognito Agent'}</div>
+                            </div>
+                          </td>
+                          <td className="px-8 py-6 text-slate-300 font-medium">{u.company || 'N/A'}</td>
+                          <td className="px-8 py-6 text-blue-400 text-xs font-black uppercase tracking-widest">{u.designation || 'N/A'}</td>
+                          <td className="px-8 py-6 text-slate-400 text-sm">{u.email}</td>
+                          <td className="px-8 py-6">
+                            <div className="flex items-center gap-2">
+                              <span className={`w-2 h-2 rounded-full ${u.status === 'online' ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-slate-700'}`} />
+                              <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">{u.status || 'offline'}</span>
+                            </div>
+                          </td>
+                          <td className="px-8 py-6 text-right font-mono text-[10px] text-slate-500">
+                            {u.lastActive?.toDate ? new Date(u.lastActive.toDate()).toLocaleString() : 'UNKNOWN'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </motion.div>
           ) : activeTab === 'notifications' ? (
@@ -1648,6 +1955,19 @@ export default function SuperAdminPortal() {
                       <p className="text-slate-500 text-sm font-medium">{selectedApp.company || selectedApp.companyName}</p>
                     </div>
                   </div>
+
+                  {selectedApp.aiScore && (
+                    <div className="p-6 rounded-[32px] bg-indigo-500/5 border border-indigo-500/20 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-indigo-400" />
+                          <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest">AI Agent Analysis</span>
+                        </div>
+                        <span className="text-2xl font-black text-white">{selectedApp.aiScore}%</span>
+                      </div>
+                      <p className="text-sm text-slate-300 italic leading-relaxed">"{selectedApp.aiReasoning}"</p>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-4">

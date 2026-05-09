@@ -62,6 +62,83 @@ const MOCK_CONFERENCES: Conference[] = [
     region: 'International',
     banner: 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80&w=2070',
     link: 'https://build.microsoft.com/'
+  },
+  {
+    id: '3',
+    title: 'Web Summit 2024',
+    date: 'Nov 11-14, 2024',
+    location: 'Lisbon, Portugal',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://websummit.com/'
+  },
+  {
+    id: '4',
+    title: 'AWS re:Invent 2024',
+    date: 'Dec 2-6, 2024',
+    location: 'Las Vegas, NV',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://reinvent.awsevents.com/'
+  },
+  {
+    id: '5',
+    title: 'WWDC 2024',
+    date: 'June 10-14, 2024',
+    location: 'Cupertino, CA',
+    type: 'Online',
+    category: 'Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://developer.apple.com/wwdc24/'
+  },
+  {
+    id: '6',
+    title: 'Collision 2024',
+    date: 'June 17-20, 2024',
+    location: 'Toronto, Canada',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'International',
+    banner: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://collisionconf.com/'
+  },
+  {
+    id: 'ind-1',
+    title: 'NASSCOM Technology & Leadership Forum',
+    date: 'Feb 20-22, 2025',
+    location: 'Mumbai, India',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'India',
+    banner: 'https://images.unsplash.com/photo-1475721027187-402474426028?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://nasscom.in/ntlf2025'
+  },
+  {
+    id: 'ind-2',
+    title: 'PyCon India 2024',
+    date: 'Sept 20-23, 2024',
+    location: 'Bangalore, India',
+    type: 'Offline',
+    category: 'Technical',
+    region: 'India',
+    banner: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://in.pycon.org/2024/'
+  },
+  {
+    id: 'ind-3',
+    title: 'ET Global Business Summit',
+    date: 'March 15-16, 2025',
+    location: 'New Delhi, India',
+    type: 'Offline',
+    category: 'Non-Technical',
+    region: 'India',
+    banner: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80&w=2070',
+    link: 'https://et-gbs.com/'
   }
 ];
 

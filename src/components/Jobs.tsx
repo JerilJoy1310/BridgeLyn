@@ -58,40 +58,40 @@ const TIME_FILTERS = [
 
 const FALLBACK_JOBS: Job[] = [
   {
-    title: "Frontend Developer (React)",
-    company: "TechFlow Solutions",
-    location: "Remote / Bangalore",
-    experience: "0-2 Years",
-    description: "Join our core product team to build high-performance React applications. Experience with Tailwind CSS and Framer Motion is a plus.",
-    link: "https://www.linkedin.com/jobs/",
-    matchScore: 95
+    title: "Software Engineer (New Grad)",
+    company: "Google",
+    location: "Bangalore / Hyderabad",
+    experience: "0-1 Years",
+    description: "Join Google as a New Grad Software Engineer. Help build products that solve real-world problems for billions of users.",
+    link: "https://www.google.com/about/careers/applications/jobs/results/",
+    matchScore: 98
   },
   {
-    title: "Product Management Intern",
-    company: "Innovate Labs",
-    location: "Mumbai / Hybrid",
+    title: "SDE Intern (Summer 2024)",
+    company: "Amazon",
+    location: "Remote / Chennai",
     experience: "Internship",
-    description: "Work directly with the founders to define product roadmaps and conduct user research for our next-gen AI platform.",
-    link: "https://www.naukri.com/",
+    description: "Work on cutting-edge technologies and impact millions of customers globally. Ideal for final year engineering students.",
+    link: "https://www.amazon.jobs/en/job_categories/software-development",
+    matchScore: 96
+  },
+  {
+    title: "Associate Software Engineer",
+    company: "ZOHO Corp",
+    location: "Chennai / Tenkasi",
+    experience: "0-2 Years",
+    description: "Build world-class SaaS products from the ground up. Passion for coding and problem solving is all we look for.",
+    link: "https://www.zoho.com/careers/",
+    matchScore: 94
+  },
+  {
+    title: "Associate Product Analyst",
+    company: "Paytm",
+    location: "Noida / Bangalore",
+    experience: "Fresher",
+    description: "Analyze market trends and user behavior to shape the future of fintech in India. Strong analytical skills required.",
+    link: "https://paytm.com/careers/",
     matchScore: 92
-  },
-  {
-    title: "Data Analyst",
-    company: "DataViz Corp",
-    location: "Hyderabad",
-    experience: "1-3 Years",
-    description: "Transform complex datasets into actionable insights. Proficiency in SQL and Python required.",
-    link: "https://www.foundit.in/",
-    matchScore: 88
-  },
-  {
-    title: "Full Stack Engineer",
-    company: "Bridgelyn Partner Startup",
-    location: "Remote",
-    experience: "2-5 Years",
-    description: "Build scalable full-stack applications using TypeScript, Node.js, and React. Early-stage startup environment.",
-    link: "https://www.linkedin.com/jobs/",
-    matchScore: 97
   }
 ];
 

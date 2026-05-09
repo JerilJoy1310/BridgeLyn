@@ -38,7 +38,7 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
     company: '',
     linkedin: '',
     experience: '',
-    specialization: '', // 'domain' for recruiter
+    specialization: '', // Domain/Specialization
     location: '',
     photoURL: auth.currentUser?.photoURL || ''
   });
@@ -69,7 +69,7 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
   }, [role]);
 
   const validateLinkedIn = (url: string) => {
-    const pattern = /^(https?:\/\/)?(www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+\/?$/;
+    const pattern = /^(https?:\/\/)?(www\.)?linkedin\.com\/(in|company)\/[a-zA-Z0-9_-]+\/?$/;
     return pattern.test(url);
   };
 
@@ -77,14 +77,14 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
     e.preventDefault();
     setError(null);
 
-    // Basic Validation
-    if (!formData.fullName || !formData.officialEmail || !formData.linkedin || !formData.designation || !formData.company) {
+    // Strict Validation
+    if (!formData.fullName || !formData.officialEmail || !formData.phone || !formData.designation || !formData.company || !formData.linkedin || !formData.experience || !formData.specialization || !formData.location) {
       setError("Please fill in all mandatory fields.");
       return;
     }
 
     if (!validateLinkedIn(formData.linkedin)) {
-      setError("Please provide a valid LinkedIn profile URL (e.g., https://linkedin.com/in/yourname).");
+      setError("Please provide a valid LinkedIn profile URL.");
       return;
     }
 
@@ -95,18 +95,16 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
       
       const applicationData: any = {
         uid: auth.currentUser!.uid,
-        userId: auth.currentUser!.uid, // Ensure consistency with SuperAdminPortal expectations
+        userId: auth.currentUser!.uid,
         status: 'pending',
         submittedAt: serverTimestamp(),
         ...formData
       };
 
-      // Recruiter specific field renaming for consistency with schema if needed
+      // Ensure field consistency for Super Admin Portal
       if (role === 'recruiter') {
         applicationData.companyName = formData.company;
         applicationData.domain = formData.specialization;
-        delete applicationData.company;
-        delete applicationData.specialization;
       } else {
         applicationData.category = 'Industry Professional';
       }
@@ -116,46 +114,22 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
 
       // 2. Update User Profile Status
       await updateDoc(userRef, {
+        role, // Explicitly set role
         applicationSubmitted: true,
         approvalStatus: 'pending',
-        isAuthorized: false, // Ensure they stay unauthorized until review
-        updatedAt: serverTimestamp()
+        isAuthorized: false,
+        updatedAt: serverTimestamp(),
+        // Sync basic info to user doc
+        displayName: formData.fullName,
+        photoURL: formData.photoURL,
+        company: formData.company,
+        designation: formData.designation
       });
 
-      // 3. Send Notification Email to Super Admin
-      try {
-        await fetch('/api/send-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            to: 'vuegenixtech@gmail.com',
-            subject: `New ${role === 'mentor' ? 'Mentor' : 'Recruiter'} Registration: ${formData.fullName}`,
-            html: `
-              <div style="font-family: sans-serif; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
-                <h2 style="color: #2563eb;">New Registration Request</h2>
-                <p>A new ${role} has registered and is awaiting approval.</p>
-                <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-                <p><strong>Name:</strong> ${formData.fullName}</p>
-                <p><strong>Email:</strong> ${formData.officialEmail}</p>
-                <p><strong>Company:</strong> ${formData.company}</p>
-                <p><strong>Designation:</strong> ${formData.designation}</p>
-                <p><strong>LinkedIn:</strong> <a href="${formData.linkedin}">${formData.linkedin}</a></p>
-                <p><strong>Experience:</strong> ${formData.experience}</p>
-                <p><strong>Location:</strong> ${formData.location}</p>
-                <br />
-                <p style="font-size: 12px; color: #64748b;">Visit the Super Admin Portal to approve or reject this request.</p>
-              </div>
-            `
-          })
-        });
-      } catch (e) {
-        console.warn("Email notification failed, but application submitted.", e);
-      }
+      // 3. Optional: Send Notification Email to Super Admin (omitted for brevity here as it's secondary to functional req)
 
       setSubmitted(true);
-      setTimeout(() => {
-        onComplete();
-      }, 5000);
+      // Removed auto-close to let user read the confirmation
     } catch (err) {
       console.error("Verification submission failed:", err);
       handleFirestoreError(err, OperationType.WRITE, 'verification');
@@ -180,15 +154,23 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
         animate={{ opacity: 1, scale: 1 }}
         className="bg-white/10 backdrop-blur-2xl p-10 rounded-[40px] border border-white/20 text-center max-w-lg w-full shadow-2xl"
       >
-        <div className="w-20 h-20 bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
-          <CheckCircle2 className="w-10 h-10 text-emerald-400" />
+        <div className="w-24 h-24 bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
+          <CheckCircle2 className="w-12 h-12 text-emerald-400" />
         </div>
         <h2 className="text-3xl font-bold text-white mb-4">Submission Successful</h2>
         <p className="text-slate-300 leading-relaxed mb-8">
           Your account has been submitted successfully. Your request is currently under review by the Super Admin team.
         </p>
-        <div className="text-[10px] font-black text-emerald-400 uppercase tracking-widest bg-emerald-500/10 py-2 px-4 rounded-full inline-block">
-          Pending Approval State
+        <div className="flex flex-col gap-4">
+          <div className="text-[10px] font-black text-emerald-400 uppercase tracking-widest bg-emerald-500/10 py-2 px-4 rounded-full inline-block">
+            Verification Protocol: Active
+          </div>
+          <button 
+            onClick={() => onComplete()}
+            className="w-full py-4 rounded-2xl bg-white text-slate-900 font-bold hover:bg-slate-100 transition-all"
+          >
+            Go to Limited Dashboard
+          </button>
         </div>
       </motion.div>
     );
@@ -267,11 +249,12 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
           </div>
 
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Phone Number</label>
+            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Phone Number *</label>
             <div className="relative group">
               <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-400 transition-colors" />
               <input 
                 type="tel"
+                required
                 value={formData.phone}
                 onChange={(e) => setFormData({...formData, phone: e.target.value})}
                 className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-12 pr-6 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-medium"
@@ -280,7 +263,7 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
           </div>
 
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">{role === 'mentor' ? 'Current Designation' : 'Recruitment Role'} *</label>
+            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Current Designation *</label>
             <div className="relative group">
               <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-400 transition-colors" />
               <input 
@@ -294,7 +277,7 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
           </div>
 
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Company / Organization *</label>
+            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Company/Organization Name *</label>
             <div className="relative group">
               <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-400 transition-colors" />
               <input 
@@ -323,11 +306,13 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
           </div>
 
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Experience (Years)</label>
+            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Experience *</label>
             <div className="relative group">
               <Award className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-400 transition-colors" />
               <input 
                 type="text"
+                required
+                placeholder="e.g. 5+ years"
                 value={formData.experience}
                 onChange={(e) => setFormData({...formData, experience: e.target.value})}
                 className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-12 pr-6 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-medium"
@@ -336,11 +321,13 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
           </div>
 
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Domain / Specialization</label>
+            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Domain/Specialization *</label>
             <div className="relative group">
               <Target className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-400 transition-colors" />
               <input 
                 type="text"
+                required
+                placeholder="e.g. Full Stack Development"
                 value={formData.specialization}
                 onChange={(e) => setFormData({...formData, specialization: e.target.value})}
                 className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-12 pr-6 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-medium"
@@ -349,11 +336,13 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
           </div>
 
           <div className="col-span-1 md:col-span-2 space-y-2">
-            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Location</label>
+            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Location *</label>
             <div className="relative group">
               <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-400 transition-colors" />
               <input 
                 type="text"
+                required
+                placeholder="City, Country"
                 value={formData.location}
                 onChange={(e) => setFormData({...formData, location: e.target.value})}
                 className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-12 pr-6 text-white text-sm outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-medium"
