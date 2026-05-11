@@ -90,7 +90,9 @@ export default function MentorOnboarding() {
         experience: formData.experience,
         availability: formData.availability,
         communicationStyle: formData.communicationStyle,
-        projectDomains: formData.projectDomains
+        projectDomains: formData.projectDomains,
+        applicationSubmitted: true,
+        approvalStatus: 'pending'
       });
 
       // Notify Admin

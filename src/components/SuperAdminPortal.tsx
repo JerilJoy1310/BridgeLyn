@@ -46,11 +46,12 @@ export default function SuperAdminPortal() {
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors' | 'recruiters' | 'student-apps'>('notifications');
+  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors' | 'recruiters' | 'student-apps' | 'mentor-network'>('notifications');
   const [filterMode, setFilterMode] = useState<'pending' | 'all'>('all');
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [authorizedAdmins, setAuthorizedAdmins] = useState<any[]>([]);
   const [mentors, setMentors] = useState<any[]>([]);
+  const [allMentors, setAllMentors] = useState<any[]>([]);
   const [achievements, setAchievements] = useState<any[]>([]);
   const [mentorApps, setMentorApps] = useState<any[]>([]);
   const [recruiterApps, setRecruiterApps] = useState<any[]>([]);
@@ -69,7 +70,8 @@ export default function SuperAdminPortal() {
     description: '',
     image: '',
     linkedin: '',
-    company: ''
+    company: '',
+    email: ''
   });
   const [achievementFormData, setAchievementFormData] = useState({
     title: '',
@@ -158,7 +160,30 @@ export default function SuperAdminPortal() {
 
     // 1. System Notifications
     unsubs.push(onSnapshot(collection(db, 'system_notifications'), (snap) => {
-      setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+      const newNotifications = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      
+      // Trigger popup for new unread notifications (within last 30 seconds)
+      snap.docChanges().forEach(change => {
+        if (change.type === 'added') {
+          const data = change.doc.data();
+          const isRecent = data.createdAt && (Date.now() / 1000 - data.createdAt.seconds < 30);
+          if (isRecent && !data.read) {
+            setUiNotification({ 
+              message: `NEW REQUEST: ${data.title} - ${data.message}`, 
+              type: 'info' 
+            });
+            
+            // Play a subtle sound if possible or just rely on the visual alert
+            try {
+              const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+              audio.volume = 0.2;
+              audio.play().catch(() => {});
+            } catch (e) {}
+          }
+        }
+      });
+
+      setNotifications(newNotifications);
     }));
 
     // 2. Admin Team
@@ -190,6 +215,7 @@ export default function SuperAdminPortal() {
     unsubs.push(onSnapshot(collection(db, 'users'), (snap) => {
       const allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       setStudents(allUsers.filter((u: any) => u.role === 'student'));
+      setAllMentors(allUsers.filter((u: any) => u.role === 'mentor'));
       setRecruiters(allUsers.filter((u: any) => u.role === 'recruiter'));
     }));
 
@@ -204,6 +230,13 @@ export default function SuperAdminPortal() {
       unsubs.forEach(unsub => unsub());
     };
   }, [isAuthenticated]);
+
+  const isMentorSynced = (email: string, name: string) => {
+    return mentors.some(m => 
+      m.email?.toLowerCase() === email?.toLowerCase() || 
+      m.name?.toLowerCase() === name?.toLowerCase()
+    );
+  };
 
   const handleMentorAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
     try {
@@ -334,7 +367,7 @@ export default function SuperAdminPortal() {
       }
       setIsMentorModalOpen(false);
       setEditingMentor(null);
-      setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '' });
+      setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '', email: '' });
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'mentors');
     }
@@ -348,7 +381,8 @@ export default function SuperAdminPortal() {
       description: mentor.description,
       image: mentor.image,
       linkedin: mentor.linkedin,
-      company: mentor.company
+      company: mentor.company,
+      email: mentor.email || ''
     });
     setIsMentorModalOpen(true);
   };
@@ -587,6 +621,13 @@ export default function SuperAdminPortal() {
             <Users className="w-6 h-6" />
           </button>
           <button 
+            onClick={() => setActiveTab('mentor-network')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'mentor-network' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Mentor Network"
+          >
+            <ShieldCheck className="w-6 h-6" />
+          </button>
+          <button 
             onClick={() => setActiveTab('system')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'system' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
             title="System Settings"
@@ -670,6 +711,13 @@ export default function SuperAdminPortal() {
         >
           <Users className="w-5 h-5" />
           <span className="text-[7px] font-black uppercase tracking-widest">Recruiters</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('mentor-network')}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'mentor-network' ? 'text-indigo-400' : 'text-slate-500'}`}
+        >
+          <ShieldCheck className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Net Mentors</span>
         </button>
         <button 
           onClick={() => setActiveTab('mentors')}
@@ -1185,6 +1233,143 @@ export default function SuperAdminPortal() {
                 </table>
               </div>
             </motion.div>
+          ) : activeTab === 'mentor-network' ? (
+            <motion.div
+              key="mentor-network"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-12"
+            >
+              <div>
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+                  <h2 className="text-3xl font-bold flex items-center gap-3">
+                    <ShieldCheck className="w-8 h-8 text-indigo-400" /> Verified Mentor Network
+                  </h2>
+                  <div className="relative group w-full md:w-96">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <input 
+                      type="text"
+                      placeholder="Search verified mentors..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                    />
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-white/5">
+                  <table className="w-full text-left border-collapse min-w-[1000px]">
+                    <thead>
+                      <tr className="border-b border-white/10 bg-white/5">
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Mentor Identity</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Company / Role</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Expertise</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Verification</th>
+                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {allMentors
+                        .filter(u => 
+                          (u.displayName || u.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          (u.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (u.company || '').toLowerCase().includes(searchQuery.toLowerCase())
+                        )
+                        .map(u => (
+                        <tr key={u.id} className="group hover:bg-white/5 transition-all">
+                          <td className="px-8 py-6">
+                            <div className="flex items-center gap-4">
+                              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+                                {u.photoURL ? <img src={u.photoURL} alt="" className="w-full h-full rounded-xl object-cover" /> : <UserIcon className="w-5 h-5" />}
+                              </div>
+                              <div>
+                                <div className="font-bold text-white">{u.displayName || u.name || 'Anonymous Mentor'}</div>
+                                <div className="text-[10px] text-slate-500 font-mono">{u.email}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-8 py-6">
+                            <p className="text-slate-300 font-medium text-sm">{u.company || 'N/A'}</p>
+                            <p className="text-blue-400 text-[10px] uppercase font-black tracking-widest">{u.designation || u.title || 'Mentor'}</p>
+                          </td>
+                          <td className="px-8 py-6">
+                            <div className="flex flex-wrap gap-1">
+                              {(u.expertise || u.skills || []).slice(0, 2).map((skill: string, i: number) => (
+                                <span key={i} className="px-2 py-0.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[8px] font-black uppercase tracking-widest">
+                                  {skill}
+                                </span>
+                              ))}
+                              {(u.expertise?.length > 2) && <span className="text-[8px] text-slate-600 font-bold">+{u.expertise.length - 2}</span>}
+                            </div>
+                          </td>
+                          <td className="px-8 py-6">
+                            <div className="flex items-center gap-2">
+                              <span className={`w-2 h-2 rounded-full ${u.status === 'online' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-700'}`} />
+                              <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">{u.status || 'offline'}</span>
+                            </div>
+                          </td>
+                          <td className="px-8 py-6 text-[10px] text-indigo-400 font-black uppercase tracking-widest">
+                            {u.approvalStatus === 'approved' ? 'Verified Node' : 'Verification Active'}
+                          </td>
+                          <td className="px-8 py-6 text-right">
+                              {isMentorSynced(u.email, u.displayName || u.name) ? (
+                                <div className="flex flex-col items-center gap-1">
+                                  <div className="px-4 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[9px] font-black uppercase tracking-widest">
+                                    Linked to Public
+                                  </div>
+                                  <button 
+                                    onClick={() => {
+                                      const existing = mentors.find(m => m.email?.toLowerCase() === u.email?.toLowerCase() || m.name?.toLowerCase() === (u.displayName || u.name)?.toLowerCase());
+                                      if (existing) {
+                                        setEditingMentor(existing);
+                                        setMentorFormData({
+                                          name: existing.name || '',
+                                          title: existing.title || '',
+                                          description: existing.description || '',
+                                          image: existing.image || '',
+                                          linkedin: existing.linkedin || '',
+                                          company: existing.company || '',
+                                          email: u.email // Ensure email is preserved for lookup
+                                        });
+                                        setActiveTab('mentors');
+                                        setIsMentorModalOpen(true);
+                                      }
+                                    }}
+                                    className="text-[8px] text-blue-400 hover:underline font-bold uppercase"
+                                  >
+                                    Update Public Profile
+                                  </button>
+                                </div>
+                              ) : (
+                                <button 
+                                  onClick={() => {
+                                    setMentorFormData({
+                                      name: u.displayName || u.name || '',
+                                      title: u.designation || u.title || 'Expert Mentor',
+                                      description: u.bio || `Industry expert with focus on ${u.expertise ? u.expertise[0] : 'technical leadership'}.`,
+                                      image: u.photoURL || '',
+                                      linkedin: u.linkedin || '',
+                                      company: u.company || '',
+                                      email: u.email
+                                    });
+                                    setActiveTab('mentors');
+                                    setIsMentorModalOpen(true);
+                                  }}
+                                  className="px-4 py-2 rounded-xl bg-blue-600/10 text-blue-400 border border-blue-500/20 text-[9px] font-black uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all shadow-lg"
+                                >
+                                  Sync to Public
+                                </button>
+                              )}
+                            </td>
+                        </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </motion.div>
           ) : activeTab === 'recruiters' ? (
             <motion.div
               key="recruiters"
@@ -1339,11 +1524,12 @@ export default function SuperAdminPortal() {
                           notification.type === 'contact_form' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' : 
                           notification.type === 'system_alert' ? 'bg-red-500/10 text-red-400 border-red-500/20' :
                           notification.type === 'mentor_interest' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                          notification.type === 'mentor_request' ? 'bg-blue-600/10 text-blue-400 border-blue-500/20' :
                           notification.type === 'query_portal' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
                           'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                         }`}>
                           {notification.type === 'system_alert' ? <ShieldAlert className="w-8 h-8" /> : 
-                           notification.type === 'mentor_interest' ? <UserCheck className="w-8 h-8" /> :
+                           notification.type === 'mentor_interest' || notification.type === 'mentor_request' ? <UserCheck className="w-8 h-8" /> :
                            notification.type === 'query_portal' ? <MessageSquare className="w-8 h-8" /> :
                            <Mail className="w-8 h-8" />}
                         </div>
@@ -1352,6 +1538,7 @@ export default function SuperAdminPortal() {
                              <span className={`text-[10px] font-black uppercase tracking-widest ${
                                notification.type === 'system_alert' ? 'text-red-500' : 
                                notification.type === 'mentor_interest' ? 'text-amber-500' : 
+                               notification.type === 'mentor_request' ? 'text-blue-400' :
                                notification.type === 'query_portal' ? 'text-blue-500' :
                                'text-indigo-500'
                              }`}>
@@ -1407,7 +1594,7 @@ export default function SuperAdminPortal() {
                 <button 
                   onClick={() => {
                     setEditingMentor(null);
-                    setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '' });
+                    setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '', email: '' });
                     setIsMentorModalOpen(true);
                   }}
                   className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2"
@@ -1492,6 +1679,17 @@ export default function SuperAdminPortal() {
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Official Email</label>
+                            <input 
+                              required
+                              type="email"
+                              value={mentorFormData.email}
+                              onChange={(e) => setMentorFormData({...mentorFormData, email: e.target.value})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="mentor@company.com"
+                            />
+                          </div>
                           <div className="space-y-2">
                             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Company/Institution</label>
                             <input 

@@ -3,33 +3,43 @@ import { motion, AnimatePresence } from 'motion/react';
 import { SUCCESS_STORIES } from '../constants';
 import { Newspaper, Quote, TrendingUp, X, ArrowRight, Loader2, Sparkles, Share2, Heart } from 'lucide-react';
 import * as aiService from '../services/aiService';
+import { db } from '../firebase';
+import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 
 const NewsRoom: React.FC = () => {
   const [selectedStory, setSelectedStory] = useState<any | null>(null);
   const [liveStories, setLiveStories] = useState<any[]>([]);
+  const [manualStories, setManualStories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // 1. Fetch Manual News from Firestore
+    const q = query(collection(db, 'manual_achievements'), orderBy('createdAt', 'desc'));
+    const unsub = onSnapshot(q, (snap) => {
+      const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setManualStories(data);
+    });
+
+    // 2. Fetch AI News
     const fetchLiveNews = async () => {
       try {
         const data = await aiService.fetchLiveAchievements();
         if (data && data.length > 0) {
           setLiveStories(data);
-        } else {
-          setLiveStories(SUCCESS_STORIES);
         }
       } catch (err) {
         console.error("Failed to fetch live achievements:", err);
-        setLiveStories(SUCCESS_STORIES);
       } finally {
         setLoading(false);
       }
     };
 
     fetchLiveNews();
+    return () => unsub();
   }, []);
 
-  const storiesToDisplay = liveStories.length > 0 ? liveStories : SUCCESS_STORIES;
+  const storiesToDisplay = [...manualStories, ...liveStories];
+  const finalStories = storiesToDisplay.length > 0 ? storiesToDisplay : SUCCESS_STORIES;
 
   return (
     <section id="newsroom" className="py-24 bg-black">
@@ -64,7 +74,7 @@ const NewsRoom: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {storiesToDisplay.map((story, index) => (
+            {finalStories.map((story, index) => (
               <motion.div
                 key={story.id || index}
                 initial={{ opacity: 0, x: index % 2 === 0 ? -20 : 20 }}

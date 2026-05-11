@@ -325,7 +325,7 @@
       "description": "Stores general inquiries, contact form submissions, and system-wide admin alerts.",
       "type": "object",
       "properties": {
-        "type": { "type": "string", "enum": ["contact_form", "feedback", "mentor_interest", "system_alert"] },
+        "type": { "type": "string", "enum": ["contact_form", "feedback", "mentor_interest", "mentor_request", "system_alert"] },
         "fromName": { "type": "string" },
         "fromEmail": { "type": "string", "format": "email" },
         "subject": { "type": "string" },

@@ -95,7 +95,18 @@ export default function MentorMatching() {
         requestedAt: serverTimestamp()
       });
 
-      // 2. Send Email Notification
+      // 2. Create System Notification for Super Admin
+      await addDoc(collection(db, 'system_notifications'), {
+        title: 'New Mentor Connection Request',
+        message: `${auth.currentUser.displayName || auth.currentUser.email} is requesting to connect with ${selectedMentor.name}.`,
+        type: 'mentor_request',
+        studentId: auth.currentUser.uid,
+        mentorId: selectedMentor.id,
+        createdAt: serverTimestamp(),
+        read: false
+      });
+
+      // 3. Send Email Notification
       const { sendEmail } = await import('../services/emailService');
       await sendEmail(
         'vuegenixtech@gmail.com',

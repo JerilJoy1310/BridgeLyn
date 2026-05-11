@@ -15,10 +15,12 @@ import {
   ShieldCheck,
   UserCheck,
   ExternalLink,
-  MessageSquare
+  MessageSquare,
+  Loader2
 } from 'lucide-react';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { collection, query, where, getDocs, onSnapshot, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db, auth, handleFirestoreError, OperationType } from '../firebase';
+import { Notification, NotificationType } from './Notification';
 
 interface Mentor {
   id: string;
@@ -36,19 +38,73 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [isTableExpanded, setIsTableExpanded] = useState(false);
+  const [connectingId, setConnectingId] = useState<string | null>(null);
+  const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
+
+  const handleRequestInteraction = async (mentor: Mentor) => {
+    if (!auth.currentUser) {
+      onShowAuth();
+      return;
+    }
+
+    setConnectingId(mentor.id);
+    try {
+      // 1. Create System Notification for Super Admin
+      await addDoc(collection(db, 'system_notifications'), {
+        title: 'New Mentor Connection Request',
+        message: `${auth.currentUser.displayName || auth.currentUser.email} is requesting to connect with ${mentor.name}.`,
+        type: 'mentor_request',
+        studentId: auth.currentUser.uid,
+        mentorId: mentor.id,
+        createdAt: serverTimestamp(),
+        read: false
+      });
+
+      // 2. Create connection_request doc
+      await addDoc(collection(db, 'connection_requests'), {
+        studentId: auth.currentUser.uid,
+        studentEmail: auth.currentUser.email,
+        studentName: auth.currentUser.displayName,
+        mentorId: mentor.id,
+        mentorName: mentor.name,
+        status: 'pending',
+        requestedAt: serverTimestamp()
+      });
+
+      // 3. Send Email Notification to superadmin
+      const { sendEmail } = await import('../services/emailService');
+      await sendEmail(
+        'vuegenixtech@gmail.com',
+        `MENTOR INTERACTION REQUEST: ${auth.currentUser.displayName || auth.currentUser.email} wants to connect with ${mentor.name}`,
+        `
+          <div style="font-family: 'Inter', sans-serif; padding: 40px; background-color: #020617; color: #f8fafc; border-radius: 32px; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #3b82f6;">Mentor Interaction Request</h2>
+            <p><strong>Student:</strong> ${auth.currentUser.displayName} (${auth.currentUser.email})</p>
+            <p><strong>Target Mentor:</strong> ${mentor.name} (${mentor.company || 'N/A'})</p>
+            <p style="margin-top: 20px; color: #94a3b8; font-size: 13px;">Please review and authorize this connection in the Super Admin Portal.</p>
+          </div>
+        `
+      );
+
+      setNotification({ message: 'Request sent to Super Admin for approval.', type: 'success' });
+    } catch (err) {
+      console.error("Connection request failed:", err);
+      setNotification({ message: 'Failed to send request. Please try again.', type: 'error' });
+    } finally {
+      setConnectingId(null);
+    }
+  };
 
   useEffect(() => {
-    const fetchMentors = async () => {
-      try {
-        const snap = await getDocs(collection(db, 'mentors'));
-        const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
-        setMentors(mentorData);
-        setLoading(false);
-      } catch (err) {
-        handleFirestoreError(err, OperationType.GET, 'mentors');
-      }
-    };
-    fetchMentors();
+    const unsub = onSnapshot(collection(db, 'mentors'), (snap) => {
+      const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
+      setMentors(mentorData);
+      setLoading(false);
+    }, (err) => {
+      handleFirestoreError(err, OperationType.GET, 'mentors');
+      setLoading(false);
+    });
+    return () => unsub();
   }, []);
 
   const featuredMentors = mentors.length > 0 ? mentors.slice(0, 3) : [
@@ -95,6 +151,15 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
 
       <div className="max-w-7xl mx-auto">
         {/* Header */}
+        <AnimatePresence>
+          {notification && (
+            <Notification 
+              message={notification.message}
+              type={notification.type}
+              onClose={() => setNotification(null)}
+            />
+          )}
+        </AnimatePresence>
         <div className="text-center mb-24">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -187,11 +252,18 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                   </div>
 
                   <button 
-                    onClick={onShowAuth}
-                    className="w-full mt-6 py-4 rounded-2xl bg-white text-slate-900 font-bold text-sm tracking-wide hover:bg-slate-100 transition-all flex items-center justify-center gap-2 group/btn"
+                    onClick={() => handleRequestInteraction(mentor)}
+                    disabled={connectingId === mentor.id}
+                    className="w-full mt-6 py-4 rounded-2xl bg-white text-slate-900 font-bold text-sm tracking-wide hover:bg-slate-100 transition-all flex items-center justify-center gap-2 group/btn disabled:opacity-50"
                   >
-                    Connect with Mentor
-                    <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+                    {connectingId === mentor.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        Connect with Mentor
+                        <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -279,10 +351,11 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                       </td>
                       <td className="px-10 py-8 text-right">
                         <button 
-                          onClick={onShowAuth}
-                          className="px-6 py-3 rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest hover:bg-white hover:text-slate-900 transition-all group-hover:scale-105 active:scale-95"
+                          onClick={() => handleRequestInteraction(mentor)}
+                          disabled={connectingId === mentor.id}
+                          className="px-6 py-3 rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest hover:bg-white hover:text-slate-900 transition-all group-hover:scale-105 active:scale-95 disabled:opacity-50 disabled:scale-100"
                         >
-                          Request Interaction
+                          {connectingId === mentor.id ? 'Sending...' : 'Request Interaction'}
                         </button>
                       </td>
                     </tr>

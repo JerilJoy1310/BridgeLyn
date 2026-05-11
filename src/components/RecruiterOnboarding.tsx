@@ -12,7 +12,12 @@ import {
   Users,
   ShieldCheck,
   AlertCircle,
-  Loader2
+  Loader2,
+  User as UserIcon,
+  Mail,
+  Phone,
+  MapPin,
+  Clock
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { doc, setDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
@@ -28,14 +33,20 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
   const [formData, setFormData] = useState({
+    fullName: auth.currentUser?.displayName || '',
+    officialEmail: auth.currentUser?.email || '',
+    phone: '',
     companyName: '',
     designation: '',
     linkedinProfile: '',
+    experience: '',
+    location: '',
     website: '',
     industry: '',
     recruitmentGoals: '',
     hiringDomains: [] as string[],
-    referralSource: ''
+    referralSource: '',
+    photoURL: ''
   });
 
   const domains = [
@@ -57,8 +68,6 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
     try {
       const applicationData = {
         uid: auth.currentUser.uid,
-        email: auth.currentUser.email,
-        name: auth.currentUser.displayName,
         ...formData,
         status: 'pending',
         type: 'recruiter',
@@ -71,11 +80,16 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
 
       // 2. Update user basic info
       await updateDoc(doc(db, 'users', auth.currentUser.uid), {
+        displayName: formData.fullName,
         company: formData.companyName,
         designation: formData.designation,
         linkedin: formData.linkedinProfile,
-        onboardingComplete: true,
-        // Role is already set to recruiter by AuthPage/App.tsx
+        phone: formData.phone,
+        location: formData.location,
+        experience: formData.experience,
+        photoURL: formData.photoURL || auth.currentUser.photoURL,
+        approvalStatus: 'pending',
+        applicationSubmitted: true,
       });
 
       // 3. Notify Admin
@@ -85,7 +99,7 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
         userName: auth.currentUser.displayName,
         userEmail: auth.currentUser.email,
         title: 'New Recruiter Application',
-        message: `${auth.currentUser.displayName} from ${formData.companyName} has applied to join as a recruiter.`,
+        message: `${formData.fullName} from ${formData.companyName} has applied to join as a recruiter.`,
         status: 'unread',
         createdAt: serverTimestamp()
       });
@@ -93,14 +107,17 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
       // 4. Send Email to Super-Admin
       await sendEmail(
         'vuegenixtech@gmail.com',
-        `New Recruiter Application: ${auth.currentUser.displayName}`,
+        `New Recruiter Application: ${formData.fullName}`,
         `
           <div style="font-family: sans-serif; padding: 20px; border: 2px solid #3b82f6; border-radius: 20px;">
             <h2 style="color: #3b82f6;">New Recruiter Application</h2>
-            <p><strong>Name:</strong> ${auth.currentUser.displayName}</p>
-            <p><strong>Email:</strong> ${auth.currentUser.email}</p>
+            <p><strong>Name:</strong> ${formData.fullName}</p>
+            <p><strong>Official Email:</strong> ${formData.officialEmail}</p>
+            <p><strong>Phone:</strong> ${formData.phone}</p>
             <p><strong>Company:</strong> ${formData.companyName}</p>
             <p><strong>Designation:</strong> ${formData.designation}</p>
+            <p><strong>Experience:</strong> ${formData.experience}</p>
+            <p><strong>Location:</strong> ${formData.location}</p>
             <p><strong>LinkedIn:</strong> ${formData.linkedinProfile}</p>
             <p><strong>Hiring Domains:</strong> ${formData.hiringDomains.join(', ')}</p>
             <p><strong>Recruitment Goals:</strong> ${formData.recruitmentGoals}</p>
@@ -112,7 +129,7 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
       );
 
       setNotification({ 
-        message: 'Account submitted successfully. Your request is under review.', 
+        message: 'Your account has been submitted successfully. Your request is currently under review by the Super Admin team.', 
         type: 'success' 
       });
       
@@ -186,7 +203,62 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-2">
-                  <Building2 className="w-3 h-3" /> Company Name
+                  <UserIcon className="w-3 h-3" /> Full Name
+                </label>
+                <input 
+                  type="text"
+                  required
+                  placeholder="Official Profile Name"
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-blue-600 outline-none transition-all placeholder:text-zinc-600"
+                  value={formData.fullName}
+                  onChange={(e) => setFormData({...formData, fullName: e.target.value})}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-2">
+                  <Mail className="w-3 h-3" /> Official Email ID
+                </label>
+                <input 
+                  type="email"
+                  required
+                  placeholder="name@company.com"
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-blue-600 outline-none transition-all placeholder:text-zinc-600"
+                  value={formData.officialEmail}
+                  onChange={(e) => setFormData({...formData, officialEmail: e.target.value})}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-2">
+                  <Phone className="w-3 h-3" /> Phone Number
+                </label>
+                <input 
+                  type="tel"
+                  required
+                  placeholder="+1 (555) 000-0000"
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-blue-600 outline-none transition-all placeholder:text-zinc-600"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-2">
+                  <MapPin className="w-3 h-3" /> Current Location
+                </label>
+                <input 
+                  type="text"
+                  required
+                  placeholder="City, Country"
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-blue-600 outline-none transition-all placeholder:text-zinc-600"
+                  value={formData.location}
+                  onChange={(e) => setFormData({...formData, location: e.target.value})}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-2">
+                  <Building2 className="w-3 h-3" /> Company/Organization
                 </label>
                 <input 
                   type="text"
@@ -199,7 +271,7 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
               </div>
               <div className="space-y-2">
                 <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-2">
-                  <Briefcase className="w-3 h-3" /> Designation
+                  <Briefcase className="w-3 h-3" /> Current Designation
                 </label>
                 <input 
                   type="text"
@@ -210,11 +282,41 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
                   onChange={(e) => setFormData({...formData, designation: e.target.value})}
                 />
               </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-2">
+                  <Clock className="w-3 h-3" /> Years of Experience
+                </label>
+                <input 
+                  type="text"
+                  required
+                  placeholder="e.g. 5+ years"
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-blue-600 outline-none transition-all placeholder:text-zinc-600"
+                  value={formData.experience}
+                  onChange={(e) => setFormData({...formData, experience: e.target.value})}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-3">
+                   {formData.photoURL || auth.currentUser?.photoURL ? (
+                     <img src={formData.photoURL || auth.currentUser?.photoURL || ''} className="w-8 h-8 rounded-full object-cover" />
+                   ) : (
+                     <UserIcon className="w-3 h-3" />
+                   )}
+                   Profile Photo URL (Optional)
+                </label>
+                <input 
+                  type="url"
+                  placeholder="Direct image link"
+                  className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-blue-600 outline-none transition-all placeholder:text-zinc-600"
+                  value={formData.photoURL}
+                  onChange={(e) => setFormData({...formData, photoURL: e.target.value})}
+                />
+              </div>
             </div>
 
             <div className="space-y-2">
               <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-2">
-                <Linkedin className="w-3 h-3" /> LinkedIn Profile URL
+                <Linkedin className="w-3 h-3" /> LinkedIn Profile URL (Mandatory)
               </label>
               <input 
                 type="url"
@@ -226,22 +328,9 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
               />
             </div>
 
-            <div className="space-y-2">
-              <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2 flex items-center gap-2">
-                <Globe className="w-3 h-3" /> Company Website
-              </label>
-              <input 
-                type="url"
-                placeholder="https://company.com"
-                className="w-full bg-white/5 border border-white/10 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-blue-600 outline-none transition-all placeholder:text-zinc-600"
-                value={formData.website}
-                onChange={(e) => setFormData({...formData, website: e.target.value})}
-              />
-            </div>
-
             <button 
               onClick={() => setStep(2)}
-              disabled={!formData.companyName || !formData.designation || !formData.linkedinProfile}
+              disabled={!formData.fullName || !formData.officialEmail || !formData.phone || !formData.companyName || !formData.designation || !formData.linkedinProfile || !formData.location || !formData.experience}
               className="w-full py-5 rounded-2xl bg-blue-600 text-white font-black text-sm uppercase tracking-widest hover:bg-blue-500 transition-all flex items-center justify-center gap-3 shadow-xl disabled:opacity-50"
             >
               Continue to Preferences <ArrowRight className="w-5 h-5" />
