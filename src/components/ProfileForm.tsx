@@ -752,6 +752,40 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
           )}
         </AnimatePresence>
       </form>
+
+      {/* Secret Admin Portal Access */}
+      {(user?.email === 'vuegenixtech@gmail.com' || 
+        user?.email === 'jeriljoyjoseph2000@gmail.com' || 
+        user?.email === 'adminbridgelyn@gmail.com') && (
+        <motion.div 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="mt-20 pt-12 border-t border-white/5"
+        >
+          <div className="bg-gradient-to-br from-indigo-500/5 to-purple-500/5 rounded-[40px] border border-white/5 p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 flex items-center justify-center border border-indigo-500/20">
+                <Lock className="w-6 h-6 text-indigo-400" />
+              </div>
+              <div className="text-center md:text-left">
+                <h4 className="text-lg font-bold text-white uppercase tracking-tight">Governance Terminal</h4>
+                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Management Override Required</p>
+              </div>
+            </div>
+            <button 
+              onClick={() => {
+                if (onClose) onClose();
+                // We need a way to pass this back to App/Dashboard
+                // For now, let's assume we can trigger the portal tab
+                window.dispatchEvent(new CustomEvent('trigger-admin-portal'));
+              }}
+              className="px-8 py-4 rounded-2xl bg-indigo-600/10 border border-indigo-500/20 text-indigo-400 font-black uppercase text-[10px] tracking-[0.2em] hover:bg-indigo-600 hover:text-white transition-all shadow-lg"
+            >
+              Enter SuperAdmin Portal
+            </button>
+          </div>
+        </motion.div>
+      )}
     </div>
   );
 }

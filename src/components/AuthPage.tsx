@@ -10,7 +10,8 @@ import {
   AlertCircle,
   GraduationCap,
   UserCheck,
-  Briefcase
+  Briefcase,
+  Lock
 } from 'lucide-react';
 import { signInWithGoogle, signInWithEmail, signUpWithEmail, auth, db } from '../firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -20,16 +21,23 @@ import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 interface AuthPageProps {
   onBack: () => void;
   onSuccess: () => void;
+  isAdminMode?: boolean;
 }
 
-export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
+export default function AuthPage({ onBack, onSuccess, isAdminMode = false }: AuthPageProps) {
   const [user, loading] = useAuthState(auth);
   const [error, setError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<'student' | 'mentor' | 'recruiter' | 'admin' | null>(null);
+  const [selectedRole, setSelectedRole] = useState<'student' | 'mentor' | 'recruiter' | 'admin' | null>(isAdminMode ? 'admin' : null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+
+  useEffect(() => {
+    if (isAdminMode) {
+      setSelectedRole('admin');
+    }
+  }, [isAdminMode]);
 
   useEffect(() => {
     const checkUserRoleAndProceed = async () => {
@@ -119,8 +127,7 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
   const roles = [
     { id: 'student', title: 'Student', icon: GraduationCap, desc: 'Seeking mentorship & growth' },
     { id: 'mentor', title: 'Mentor', icon: UserCheck, desc: 'Industry expert & guide' },
-    { id: 'recruiter', title: 'Recruiter', icon: Briefcase, desc: 'Finding high-potential talent' },
-    { id: 'admin', title: 'Admin', icon: ShieldCheck, desc: 'Authorized Staff Only' }
+    { id: 'recruiter', title: 'Recruiter', icon: Briefcase, desc: 'Finding high-potential talent' }
   ];
 
   return (
@@ -139,44 +146,59 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
             onClick={onBack}
             className="flex items-center gap-2 text-zinc-500 hover:text-white transition-colors mx-auto font-bold text-sm uppercase tracking-widest mb-8"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to Home
+            <ArrowLeft className="w-4 h-4" /> {isAdminMode ? 'Exit Terminal' : 'Back to Home'}
           </button>
           
           <div className="flex items-center justify-center gap-3 text-3xl font-bold text-white font-display mb-2">
             <Globe className="w-10 h-10 text-blue-500" /> Bridgelyn
           </div>
-          <h1 className="text-4xl font-bold text-white tracking-tight">Identity Verification</h1>
-          <p className="text-zinc-400">Select your persona within the Bridgelyn ecosystem.</p>
+          <h1 className="text-4xl font-bold text-white tracking-tight">
+            {isAdminMode ? 'Governance Terminal' : 'Identity Verification'}
+          </h1>
+          <p className="text-zinc-400">
+            {isAdminMode ? 'Authorized personnel access only. Every action is logged.' : 'Select your persona within the Bridgelyn ecosystem.'}
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          {roles.map((role) => (
-              <button 
-                key={role.id}
-                onClick={() => setSelectedRole(role.id as any)}
-                className={`p-6 rounded-[32px] border-2 transition-all text-left space-y-4 relative overflow-hidden ${
-                  selectedRole === role.id 
-                    ? 'bg-blue-600/10 border-blue-500 shadow-2xl shadow-blue-500/20' 
-                    : 'bg-white/5 border-white/10 hover:border-white/20'
-                }`}
-              >
-                {role.id === 'admin' && (
-                  <div className="absolute top-4 right-4 px-2 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-[8px] font-black uppercase tracking-widest">
-                    Authorized Staff Only
+        {!isAdminMode && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+            {roles.map((role) => (
+                <button 
+                  key={role.id}
+                  onClick={() => setSelectedRole(role.id as any)}
+                  className={`p-6 rounded-[32px] border-2 transition-all text-left space-y-4 relative overflow-hidden ${
+                    selectedRole === role.id 
+                      ? 'bg-blue-600/10 border-blue-500 shadow-2xl shadow-blue-500/20' 
+                      : 'bg-white/5 border-white/10 hover:border-white/20'
+                  }`}
+                >
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                    selectedRole === role.id ? 'bg-blue-500 text-white' : 'bg-slate-800 text-slate-400'
+                  }`}>
+                    <role.icon className="w-6 h-6" />
                   </div>
-                )}
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                  selectedRole === role.id ? (role.id === 'admin' ? 'bg-purple-500 text-white' : 'bg-blue-500 text-white') : 'bg-slate-800 text-slate-400'
-                }`}>
-                  <role.icon className="w-6 h-6" />
+                  <div>
+                    <h3 className="text-white font-bold">{role.title}</h3>
+                    <p className="text-zinc-500 text-[10px] leading-relaxed">{role.desc}</p>
+                  </div>
+                </button>
+            ))}
+          </div>
+        )}
+
+        {isAdminMode && (
+           <div className="flex items-center justify-center mb-8">
+             <div className="px-6 py-3 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center gap-4">
+                <div className="w-10 h-10 rounded-xl bg-purple-500 flex items-center justify-center text-white">
+                  <ShieldCheck className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-white font-bold">{role.title}</h3>
-                  <p className="text-zinc-500 text-[10px] leading-relaxed">{role.desc}</p>
+                  <h3 className="text-white font-bold text-sm">SuperAdmin Interface</h3>
+                  <p className="text-purple-400 text-[8px] font-black uppercase tracking-widest">Level 5 Security Clearance</p>
                 </div>
-              </button>
-          ))}
-        </div>
+             </div>
+           </div>
+        )}
 
         <div className="bg-white/5 border border-white/10 p-8 rounded-[40px] backdrop-blur-xl relative overflow-hidden shadow-2xl">
           <div className="relative z-10 space-y-6">

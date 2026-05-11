@@ -179,6 +179,12 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
     };
   }, [user]);
 
+  React.useEffect(() => {
+    const handleTriggerAdmin = () => setActiveTab('admin_portal');
+    window.addEventListener('trigger-admin-portal', handleTriggerAdmin);
+    return () => window.removeEventListener('trigger-admin-portal', handleTriggerAdmin);
+  }, []);
+
   const [notification, setNotification] = useState<{ type: 'level' | 'badge', value: any } | null>(null);
   const [pendingTasksCount, setPendingTasksCount] = useState(0);
 
@@ -365,14 +371,6 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
           <div className="flex items-center gap-3 w-full md:w-auto overflow-hidden">
             <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 gap-1 overflow-x-auto scrollbar-hide scroll-smooth flex-1 md:flex-initial pb-2">
               <div className="flex gap-1.5 min-w-max px-2">
-                {isSpecialAdmin && (
-                  <button 
-                    onClick={() => setActiveTab('admin_portal')}
-                    className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'admin_portal' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
-                  >
-                    <Shield className="w-3 h-3 inline mr-1" /> Portal
-                  </button>
-                )}
                 {userRole === 'mentor' && (
                   <button 
                     onClick={() => setActiveTab('mentor_dashboard')}
@@ -381,12 +379,12 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                     <Briefcase className="w-3 h-3 inline mr-1" /> Dashboard
                   </button>
                 )}
-                {(userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor' || userRole === 'mentor') && (
+                {userRole === 'mentor' && (
                   <button 
                     onClick={() => setActiveTab('applications')}
                     className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'applications' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                   >
-                    Applications
+                    Student Requests
                   </button>
                 )}
                 {(userRole === 'student' || userRole === 'mentor') && (

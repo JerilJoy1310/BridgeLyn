@@ -99,6 +99,7 @@ export default function App() {
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [showVerificationPopup, setShowVerificationPopup] = useState(false);
   const [quotaExceededError, setQuotaExceededError] = useState<string | null>(null);
+  const [isAdminAuthMode, setIsAdminAuthMode] = useState(false);
 
   useEffect(() => {
     const handleQuotaExceeded = (e: any) => {
@@ -114,11 +115,29 @@ export default function App() {
   }, [view]);
 
   useEffect(() => {
-    // Secret Route Detection
+    // Secret Governance Route Detection
     const path = window.location.pathname;
-    if (path === '/Bridgelyn-portal') {
-      setView('admin_portal');
-      // Clean URL
+    if (path === '/governance') {
+      if (user) {
+        // If already logged in and is a special admin, go straight to portal
+        const isSpecial = 
+          user.email === ADMIN_EMAIL || 
+          user.email === 'jeriljoyjoseph2000@gmail.com' || 
+          user.email === 'adminbridgelyn@gmail.com' ||
+          user.email === 'vuegenixtech@gmail.com' ||
+          isAdminWhitelisted;
+          
+        if (isSpecial) {
+          setView('admin_portal');
+        } else {
+          setIsAdminAuthMode(true);
+          setView('auth');
+        }
+      } else {
+        setIsAdminAuthMode(true);
+        setView('auth');
+      }
+      // Clean URL to keep it hidden
       window.history.replaceState({}, document.title, '/');
     }
 
@@ -522,8 +541,19 @@ export default function App() {
             exit={{ opacity: 0 }}
           >
             <AuthPage 
-              onBack={() => setView('landing')} 
-              onSuccess={() => setView('landing')} 
+              onBack={() => {
+                setView('landing');
+                setIsAdminAuthMode(false);
+              }} 
+              onSuccess={() => {
+                if (isAdminAuthMode) {
+                  setView('admin_portal');
+                } else {
+                  setView('landing');
+                }
+                setIsAdminAuthMode(false);
+              }} 
+              isAdminMode={isAdminAuthMode}
             />
           </motion.div>
         ) : view === 'admin_portal' ? (

@@ -49,7 +49,8 @@ import {
   onSnapshot,
   deleteDoc,
   doc,
-  updateDoc
+  updateDoc,
+  limit
 } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
 import { Notification, NotificationType } from './Notification';
@@ -105,33 +106,40 @@ export default function AdminPortal() {
     // 1. Initial counts fetch
     const fetchCounts = async () => {
       try {
-        const collections = [
+        const collectionsToFetch = [
           'users', 'applications', 'tasks', 'access_requests', 
           'mentor_applications', 'escalations', 'system_notifications', 
           'bulk_data_requests', 'recruiter_applications'
         ];
         
-        // This is still quite a few reads but only happens once on portal load
-        // instead of every update to any collection
-        const fetches = collections.map(c => getDocs(collection(db, c)));
-        const results = await Promise.all(fetches);
+        const safeFetch = async (collName: string) => {
+          try {
+            const q = query(collection(db, collName), limit(100)); // Limit initial fetch for performance
+            return await getDocs(q);
+          } catch (e) {
+            console.warn(`Failed to fetch ${collName}:`, e);
+            return { docs: [] };
+          }
+        };
+
+        const results = await Promise.all(collectionsToFetch.map(c => safeFetch(c)));
         
-        const userList = results[0].docs.map(doc => ({ id: doc.id, ...doc.data() })) as User[];
+        const userList = (results[0].docs || []).map(doc => ({ id: doc.id, ...doc.data() })) as User[];
         setUsers(userList.sort((a, b) => (a.displayName || a.email || '').localeCompare(b.displayName || b.email || '')));
         setPendingApprovals(userList.filter(u => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
         
-        setStudentApps(results[1].docs.map(d => ({ id: d.id, ...d.data() })));
-        setTasks(results[2].docs.map(d => ({ id: d.id, ...d.data() })) as Task[]);
-        setAccessRequests(results[3].docs.map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
-        setMentorApps(results[4].docs.map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'screening' || a.status === 'pending'));
-        setEscalations(results[5].docs.map(d => ({ id: d.id, ...d.data() })).filter((e: any) => e.status === 'open' || e.status === 'pending' || e.status === 'active'));
-        setSystemNotifications(results[6].docs.map(d => ({ id: d.id, ...d.data() })));
-        setDataRequests(results[7].docs.map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
-        setRecruiterApps(results[8].docs.map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
+        setStudentApps((results[1].docs || []).map(d => ({ id: d.id, ...d.data() })));
+        setTasks((results[2].docs || []).map(d => ({ id: d.id, ...d.data() })) as Task[]);
+        setAccessRequests((results[3].docs || []).map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
+        setMentorApps((results[4].docs || []).map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'screening' || a.status === 'pending'));
+        setEscalations((results[5].docs || []).map(d => ({ id: d.id, ...d.data() })).filter((e: any) => e.status === 'open' || e.status === 'pending' || e.status === 'active'));
+        setSystemNotifications((results[6].docs || []).map(d => ({ id: d.id, ...d.data() })));
+        setDataRequests((results[7].docs || []).map(d => ({ id: d.id, ...d.data() })).filter((r: any) => r.status === 'pending'));
+        setRecruiterApps((results[8].docs || []).map(d => ({ id: d.id, ...d.data() })).filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
         
         setLoading(false);
       } catch (err) {
-        console.error("Initial counts fetch failed:", err);
+        console.error("Critical error in AdminPortal fetch:", err);
         setLoading(false);
       }
     };

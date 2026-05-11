@@ -557,6 +557,17 @@ export default function SuperAdminPortal() {
     );
   }
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#020617] flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-6">
+          <Loader2 className="w-12 h-12 text-blue-500 animate-spin" />
+          <p className="text-[10px] font-black text-slate-500 uppercase tracking-[0.4em] animate-pulse text-center">Initializing Governance Terminal...</p>
+        </div>
+      </div>
+    );
+  }
+
   const pendingMentors = mentorApps.filter(app => app.status === 'pending').length;
   const pendingRecruiters = recruiterApps.filter(app => app.status === 'pending').length;
   const pendingNotifications = notifications.filter(n => n.status !== 'handled').length;
