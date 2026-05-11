@@ -72,12 +72,19 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
     setIsSigningIn(true);
     try {
       localStorage.setItem('pending_role', selectedRole);
-      await signInWithGoogle();
+      const userResult = await signInWithGoogle();
+      if (!userResult) {
+        throw new Error("Sign-in completed but no user data was returned.");
+      }
+      setIsSigningIn(false); // Success, allow useEffect to proceed
     } catch (err: any) {
       console.error("Sign in error:", err);
-      setError(err.message || "Failed to sign in with Google. Please try again.");
+      let msg = err.message || "Failed to sign in. Please try again.";
+      if (msg.includes("popup-blocked")) {
+        msg = "SIGN-IN BLOCKED: Your browser blocked the login popup. Please click 'Always allow popups' in your address bar and try again.";
+      }
+      setError(msg);
       localStorage.removeItem('pending_role');
-    } finally {
       setIsSigningIn(false);
     }
   };

@@ -180,88 +180,88 @@ export const MENTOR_CATEGORIES = [
 export const SUCCESS_STORIES = [
   {
     id: 1,
-    title: "UPSC AIR 1: Journey from IIT Kanpur to Civil Services",
-    author: "Aditya Srivastava",
-    field: "Civil Services",
-    content: "Aditya Srivastava, an IIT Kanpur alumnus, topped the UPSC Civil Services Examination 2023. His journey is an inspiration for engineers aiming for administrative roles.",
-    image: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80&w=1000",
-    fullStory: "Aditya Srivastava, a graduate from IIT Kanpur, secured the top rank in the UPSC Civil Services Examination 2023. He chose Electrical Engineering as his optional subject. Aditya's success highlights the importance of consistent preparation and a strong foundation in one's core subjects. He previously worked at Goldman Sachs before dedicating himself fully to the UPSC journey."
+    title: "IIT Madras Grad's 'BhashaAI' wins Global Innovation Award 2026",
+    author: "Sarthak Gupta",
+    field: "Artificial Intelligence",
+    content: "Sarthak developed a localized LLM framework supporting 22 Indian languages with 95% accuracy, now adopted by several state governments.",
+    image: "https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&q=80&w=1000",
+    fullStory: "A graduate of IIT Madras, Sarthak Gupta dedicated his final year project to solving the digital language barrier in India. His project, BhashaAI, outshone entries from 50 countries to win the Global Innovation Award 2026. The model uses a unique architecture optimized for low-resource languages, making AI accessible to millions of non-English speakers across rural India."
   },
   {
     id: 2,
-    title: "From NIT to Google SDE: A Story of Persistence",
-    author: "Abhishek Kumar",
-    field: "Software Engineering",
-    content: "Abhishek Kumar, a student from NIT, secured a placement at Google India with a record-breaking package in 2024.",
-    image: "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&q=80&w=1000",
-    fullStory: "Abhishek Kumar, a Computer Science student from NIT, focused heavily on Data Structures and Algorithms from his second year. He participated in numerous competitive programming contests and contributed to open-source projects. His dedication paid off when he cleared multiple rounds of interviews at Google, securing a Software Development Engineer role with a package exceeding 50 LPA."
+    title: "Manipal Team's 'Surya-Sat' Successfully Deployed by ISRO",
+    author: "Ananya Sharma",
+    field: "Space Tech",
+    content: "Ananya led a team of 40 students to build India's most advanced student-made cubesat, focused on real-time climate monitoring.",
+    image: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=1000",
+    fullStory: "Surya-Sat, a project born in the labs of MIT Manipal, was successfully launched into orbit last month. Under Ananya's leadership, the team developed a high-resolution imaging system that provides real-time data on crop health to farmers. This achievement marks a new era for student contribution to India's space program."
   },
   {
     id: 3,
-    title: "Cracking SBI PO 2024: The Power of Strategy",
-    author: "Priyanka Das",
-    field: "Banking & Finance",
-    content: "Priyanka Das cleared the SBI PO 2024 exam, one of the most competitive banking exams in India, through disciplined self-study and mock tests.",
-    image: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=1000",
-    fullStory: "Priyanka Das, a commerce graduate, aimed for a career in the banking sector. She developed a strict 8-hour study schedule, focusing on quantitative aptitude, reasoning, and general awareness. By solving over 100 mock tests and analyzing her mistakes, she managed to clear the SBI PO 2024 exam in her first attempt, securing a position in one of India's largest public sector banks."
+    title: "Bridgelyn Community Celebrates 50+ GSoC 2026 Selections",
+    author: "Karthik R.",
+    field: "Open Source",
+    content: "A record-breaking 52 students from the Bridgelyn ecosystem were selected for Google Summer of Code (GSoC) 2026.",
+    image: "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&q=80&w=1000",
+    fullStory: "Bridgelyn's commitment to building real-world projects paid off this season. From specialized mentorship to peer review sessions, the community supported dozens of students in their open-source journey. Karthik, one of the selected students, will be working with the Linux Foundation on enhancing kernel security modules."
   },
   {
     id: 4,
-    title: "FinTech Innovation: Building for Digital India",
-    author: "Rohan Mehta",
+    title: "FinTech Breakthrough: AI-Driven Micro-Credit for Artisans",
+    author: "Tanvi Mohanty",
     field: "FinTech",
-    content: "Rohan Mehta, a young developer, created a micro-payment solution that is now being used by thousands of small vendors across India.",
+    content: "Tanvi's app 'Karigar' secured $1M in seed funding after helping 5,000+ local artisans access formal credit without collateral.",
     image: "https://images.unsplash.com/photo-1556740738-b6a63e27c4df?auto=format&fit=crop&q=80&w=1000",
-    fullStory: "Rohan Mehta, a 22-year-old developer, identified a gap in the digital payment ecosystem for small-scale vendors. He developed a lightweight, secure micro-payment gateway that integrates seamlessly with existing UPI systems. His innovation has empowered local businesses to accept digital payments without high transaction fees, contributing significantly to the Digital India initiative."
+    fullStory: "While still a final year student, Tanvi Mohanty developed 'Karigar', a platform that uses alternative data points like community trust and historical trade to provide credit scores for rural artisans. Her vision has transformed lives in Odisha, allowing craftsmen to scale their businesses through fair and transparent micro-loans."
   }
 ];
 
 export const MOCK_JOBS = [
   {
-    title: "Graduate Engineer Trainee",
-    company: "Tech Mahindra",
-    location: "Pune, India",
-    experience: "Fresher",
-    description: "Join our next-gen developer program focusing on cloud architecture and full-stack development. Looking for curious minds with strong foundations in Java or Python.",
-    link: "https://www.techmahindra.com/en-in/careers/"
-  },
-  {
-    title: "Junior Software Engineer",
-    company: "ZOHO Corporation",
-    location: "Chennai, India",
+    title: "AI Ethics Specialist (Graduate Role)",
+    company: "Google India",
+    location: "Bangalore, India",
     experience: "0-1 Years",
-    description: "Building scalable enterprise applications. Strong problem-solving skills and passion for clean code required. Exposure to web technologies is a plus.",
-    link: "https://www.zoho.com/careers/"
+    description: "Shape the future of responsible AI. Work on bias detection, fairness algorithms, and safety guardrails for multilingual LLMs. Looking for strong ethics-focused engineers.",
+    link: "https://careers.google.com/"
   },
   {
-    title: "Associate Product Analyst",
-    company: "Paytm",
-    location: "Noida, India",
-    experience: "Fresher",
-    description: "Help us shape the future of digital payments. Analyze user behavior, conduct market research, and work closely with product and engineering teams.",
-    link: "https://paytm.com/careers"
+    title: "L3 Software Development Engineer",
+    company: "Meta",
+    location: "Hyderabad, India",
+    experience: "Fresher/New Grad",
+    description: "Join our core infrastructure team building the next generation of social connectivity. Focus on low-latency data streaming and global-scale distributed systems.",
+    link: "https://www.metacareers.com/"
+  },
+  {
+    title: "Quantum Computing Intern",
+    company: "TCS Research",
+    location: "Mumbai, India",
+    experience: "Final Year Student",
+    description: "Explore the frontiers of quantum algorithms. You will work alongside PhD researchers on real-world optimization problems using noisy intermediate-scale quantum (NISQ) devices.",
+    link: "https://www.tcs.com/careers"
   }
 ];
 
 export const MOCK_EVENTS = [
   {
     id: '1',
-    name: 'Google I/O 2024',
-    date: 'May 14, 2024',
-    location: 'Mountain View, CA',
-    organizer: 'Google',
-    description: 'The year\'s most anticipated technical summit focusing on AI, Cloud, and the future of Computing.',
-    link: 'https://io.google/2024/',
-    banner: 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&q=80&w=2070'
+    name: 'India Tech Summit 2026',
+    date: 'August 15, 2026',
+    location: 'Bangalore / Virtual',
+    organizer: 'MeitY & Industry Partners',
+    description: 'The largest gathering of tech talent in India, focusing on the $1 Trillion Digital Economy vision and deep-tech innovation.',
+    link: 'https://indiatechsummit2026.gov.in',
+    banner: 'https://images.unsplash.com/photo-1540575861501-7ce0e220bed1?auto=format&fit=crop&q=80&w=2070'
   },
   {
-    id: 'ind-1',
-    name: 'NASSCOM Technology & Leadership Forum',
-    date: 'Feb 20-22, 2025',
-    location: 'Mumbai, India',
-    organizer: 'NASSCOM',
-    description: 'Asia\'s largest tech leadership forum bringing together global executives, tech entrepreneurs, and policy makers.',
-    link: 'https://nasscom.in/ntlf2025',
-    banner: 'https://images.unsplash.com/photo-1475721027187-402474426028?auto=format&fit=crop&q=80&w=2070'
+    id: '2',
+    name: 'Web3 & AI Convergence 2026',
+    date: 'Sept 10-12, 2026',
+    location: 'Hyderabad, India',
+    organizer: 'Bridgelyn Labs',
+    description: 'Exploring the intersection of decentralized identity and generative AI. Exclusive access for Bridgelyn verified members.',
+    link: 'https://bridgelyn.com/events/convergence',
+    banner: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80&w=2070'
   }
 ];

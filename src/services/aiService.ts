@@ -40,7 +40,7 @@ export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
   try {
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: "Search for the latest positive news articles (last 30 days) about Indian students achieving great things in tech, research, or social impact. Focus on real student names, specific competitions (like Google GSOC, Microsoft Imagine Cup, university awards), or breakthrough researchers.",
+      contents: "Search for the latest positive news articles from April and May 2026 about Indian students achieving great things in tech, research, or social impact. Focus on real student names, specific competitions (like Google GSOC 2026, university awards), or breakthrough researchers. Current Date: 2026-05-11.",
       config: {
         tools: [{ googleSearch: {} }],
         responseMimeType: "application/json",
@@ -79,7 +79,7 @@ export const fetchLiveEvents = async (): Promise<TechEvent[]> => {
   try {
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
-      contents: "Search for upcoming global and Indian tech conferences and events in the next 6 months focusing on major tech hubs (like Bangalore, Hyderabad, Pune, SF, London) and virtual gatherings. Ensure a mix of international and domestic Indian events.",
+      contents: "Search for upcoming global and Indian tech conferences and events scheduled for late 2026 and 2027. Focus on major tech hubs (Bangalore, Hyderabad, Pune, SF, London) and virtual gatherings. Current Date: 2026-05-11.",
       config: {
         tools: [{ googleSearch: {} }],
         responseMimeType: "application/json",

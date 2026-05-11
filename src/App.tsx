@@ -166,10 +166,9 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      // 1. Sync User Document
+      // 1. User Logic
       const userRef = doc(db, 'users', user.uid);
       const unsubUser = onSnapshot(userRef, async (snap) => {
-        // Special hardcoded admins + whitelist
         const isSpecialAdmin = 
           (user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) || 
           (user.email?.toLowerCase() === 'jeriljoyjoseph2000@gmail.com') || 
@@ -178,7 +177,6 @@ export default function App() {
         
         const pendingRole = localStorage.getItem('pending_role');
 
-        // Role determination logic moved to be safer
         if (!snap.exists()) {
           const role = isSpecialAdmin ? 'admin' : (pendingRole || 'student');
           localStorage.removeItem('pending_role');
@@ -194,7 +192,7 @@ export default function App() {
             status: 'online',
             lastActive: serverTimestamp(),
             createdAt: serverTimestamp(),
-            isAuthorized: !isMentorOrRecruiter, // Require manual approval for mentors/recruiters
+            isAuthorized: !isMentorOrRecruiter,
             applicationSubmitted: false,
             approvalStatus: isMentorOrRecruiter ? 'pending' : 'approved'
           };
@@ -202,82 +200,44 @@ export default function App() {
           setUserRole(role);
         } else {
           const data = snap.data();
-          // Set online status if not already online
           if (data.status !== 'online') {
-            await updateDoc(userRef, { 
+            updateDoc(userRef, { 
               status: 'online',
               lastActive: serverTimestamp()
-            }).catch(e => console.error("Error updating online status:", e));
+            }).catch(() => {});
           }
           
-          // Role determination
           setUserRole(data.role);
 
-          // Verification Check for Mentors and Recruiters
           if (data.role === 'mentor' || data.role === 'recruiter') {
             if (!data.applicationSubmitted) {
               setPendingUserRole(data.role as any);
               setShowVerificationPopup(true);
-            } else if (data.approvalStatus === 'pending') {
-              setApplicationStatus('pending');
-            } else if (data.approvalStatus === 'rejected') {
-              setApplicationStatus('rejected');
             } else {
-              setApplicationStatus('approved');
+              setApplicationStatus(data.approvalStatus || 'pending');
             }
           } else {
             setApplicationStatus('approved');
           }
 
-          // If special admin is somehow not admin or not authorized, fix it
           const isCurrentAdmin = data.role === 'admin' || data.role === 'super_admin' || data.role === 'editor';
           if (isSpecialAdmin && (!isCurrentAdmin || !data.isAuthorized)) {
             const finalRole = data.role === 'super_admin' ? 'super_admin' : 'admin';
-            await updateDoc(userRef, { role: finalRole, isAuthorized: true });
-            setUserRole(finalRole);
-          } else if (!isSpecialAdmin && isCurrentAdmin) {
-            // Revoked Admin Access: Demote to student
-            await updateDoc(userRef, { role: 'student', isAuthorized: true });
-            setUserRole('student');
-          } else {
-            setUserRole(data.role);
-          }
-
-          // 1.1 Check Application Status for Mentors/Recruiters
-          if (data.role === 'mentor' || data.role === 'recruiter') {
-            const collectionName = data.role === 'mentor' ? 'mentor_applications' : 'recruiter_applications';
-            const appRef = doc(db, collectionName, user.uid);
-            const unsubApp = onSnapshot(appRef, (appSnap) => {
-              if (appSnap.exists()) {
-                setApplicationStatus(appSnap.data().status);
-              } else {
-                setApplicationStatus(null); // No application yet
-              }
-            });
-            return () => {
-              unsubUser();
-              unsubProfile();
-              unsubApp();
-            };
-          } else {
-            setApplicationStatus('approved'); // Students/Admins don't need this specific check for now per user request
+            updateDoc(userRef, { role: finalRole, isAuthorized: true }).catch(() => {});
+          } else if (!isSpecialAdmin && isCurrentAdmin && data.role !== 'editor') {
+            updateDoc(userRef, { role: 'student', isAuthorized: true }).catch(() => {});
           }
         }
       }, (err) => {
         handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
       });
 
-      // 2. Check Profile Completeness
+      // 2. Profile Logic
       const profileRef = doc(db, 'profiles', user.uid);
       const unsubProfile = onSnapshot(profileRef, (snap) => {
         if (snap.exists()) {
           const data = snap.data();
-          const isComplete = !!(
-            data.name && 
-            data.personalEmail && 
-            data.phoneNumber && 
-            data.role
-          );
+          const isComplete = !!(data.name && data.personalEmail && data.phoneNumber && data.role);
           setIsProfileComplete(isComplete);
         } else {
           setIsProfileComplete(false);
@@ -293,8 +253,9 @@ export default function App() {
     } else {
       setUserRole(null);
       setIsProfileComplete(true);
+      setApplicationStatus(null);
     }
-  }, [user]);
+  }, [user, isAdminWhitelisted]);
 
   const isAdminRole = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
 

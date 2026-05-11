@@ -58,20 +58,20 @@ const TIME_FILTERS = [
 
 const FALLBACK_JOBS: Job[] = [
   {
-    title: "Software Engineer (New Grad)",
+    title: "AI Reserach Engineer (New Grad 2026)",
     company: "Google",
     location: "Bangalore / Hyderabad",
     experience: "0-1 Years",
-    description: "Join Google as a New Grad Software Engineer. Help build products that solve real-world problems for billions of users.",
+    description: "Join Google as a New Grad Research Engineer. Help build the next generation of multimodal AI models and safe deployment frameworks.",
     link: "https://www.google.com/about/careers/applications/jobs/results/",
     matchScore: 98
   },
   {
-    title: "SDE Intern (Summer 2024)",
+    title: "Frontend Architecture Intern (Summer 2026)",
     company: "Amazon",
     location: "Remote / Chennai",
     experience: "Internship",
-    description: "Work on cutting-edge technologies and impact millions of customers globally. Ideal for final year engineering students.",
+    description: "Work on web-scale frontend architectures using modern rendering patterns. Ideal for 3rd/4th year engineering students.",
     link: "https://www.amazon.jobs/en/job_categories/software-development",
     matchScore: 96
   },

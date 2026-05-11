@@ -43,19 +43,19 @@ interface Conference {
 const MOCK_CONFERENCES: Conference[] = [
   {
     id: '1',
-    title: 'Google I/O 2024',
-    date: 'May 14, 2024',
+    title: 'Google I/O 2026',
+    date: 'May 12-14, 2026',
     location: 'Mountain View, CA',
     type: 'Offline',
     category: 'Technical',
     region: 'International',
     banner: 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://io.google/2024/'
+    link: 'https://io.google/2026/'
   },
   {
     id: '2',
-    title: 'Microsoft Build',
-    date: 'May 21-23, 2024',
+    title: 'Microsoft Build 2026',
+    date: 'May 26-28, 2026',
     location: 'Seattle, WA',
     type: 'Online',
     category: 'Technical',
@@ -65,8 +65,8 @@ const MOCK_CONFERENCES: Conference[] = [
   },
   {
     id: '3',
-    title: 'Web Summit 2024',
-    date: 'Nov 11-14, 2024',
+    title: 'Web Summit 2026',
+    date: 'Nov 10-13, 2026',
     location: 'Lisbon, Portugal',
     type: 'Offline',
     category: 'Technical',
@@ -75,70 +75,26 @@ const MOCK_CONFERENCES: Conference[] = [
     link: 'https://websummit.com/'
   },
   {
-    id: '4',
-    title: 'AWS re:Invent 2024',
-    date: 'Dec 2-6, 2024',
-    location: 'Las Vegas, NV',
-    type: 'Offline',
-    category: 'Technical',
-    region: 'International',
-    banner: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://reinvent.awsevents.com/'
-  },
-  {
-    id: '5',
-    title: 'WWDC 2024',
-    date: 'June 10-14, 2024',
-    location: 'Cupertino, CA',
-    type: 'Online',
-    category: 'Technical',
-    region: 'International',
-    banner: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://developer.apple.com/wwdc24/'
-  },
-  {
-    id: '6',
-    title: 'Collision 2024',
-    date: 'June 17-20, 2024',
-    location: 'Toronto, Canada',
-    type: 'Offline',
-    category: 'Technical',
-    region: 'International',
-    banner: 'https://images.unsplash.com/photo-1540575861501-7ce0e220bed1?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://collisionconf.com/'
-  },
-  {
     id: 'ind-1',
-    title: 'NASSCOM Technology & Leadership Forum',
-    date: 'Feb 20-22, 2025',
+    title: 'NASSCOM Technology & Leadership Forum 2027',
+    date: 'Feb 15-17, 2027',
     location: 'Mumbai, India',
     type: 'Offline',
     category: 'Technical',
     region: 'India',
     banner: 'https://images.unsplash.com/photo-1475721027187-402474426028?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://nasscom.in/ntlf2025'
+    link: 'https://nasscom.in/ntlf2027'
   },
   {
     id: 'ind-2',
-    title: 'PyCon India 2024',
-    date: 'Sept 20-23, 2024',
+    title: 'India AI Summit 2026',
+    date: 'Aug 20-22, 2026',
     location: 'Bangalore, India',
     type: 'Offline',
     category: 'Technical',
     region: 'India',
     banner: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://in.pycon.org/2024/'
-  },
-  {
-    id: 'ind-3',
-    title: 'ET Global Business Summit',
-    date: 'March 15-16, 2025',
-    location: 'New Delhi, India',
-    type: 'Offline',
-    category: 'Non-Technical',
-    region: 'India',
-    banner: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80&w=2070',
-    link: 'https://et-gbs.com/'
+    link: 'https://in.pycon.org/2026/'
   }
 ];
 
