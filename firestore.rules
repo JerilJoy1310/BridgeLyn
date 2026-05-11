@@ -282,7 +282,7 @@ service cloud.firestore {
 
     // Gamification collection
     match /gamification/{userId} {
-      allow read: if isAuthenticated(); // Needed for leaderboard and personal progress
+      allow read: if true; // Public for Hall of Fame and Leaderboard
       allow create, update: if isAuthenticated() && isOwner(userId);
       allow delete: if isAdmin();
     }

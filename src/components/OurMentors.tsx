@@ -96,7 +96,7 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   };
 
   useEffect(() => {
-    const q = query(collection(db, 'mentors'), orderBy('rank', 'desc'));
+    const q = query(collection(db, 'mentors'), orderBy('rank', 'asc'));
     const unsub = onSnapshot(q, (snap) => {
       const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
       setMentors(mentorData);
@@ -106,7 +106,11 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
       // Fallback in case of missing index or data inconsistencies 
       onSnapshot(collection(db, 'mentors'), (snap) => {
         const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
-        setMentors(mentorData.sort((a: any, b: any) => (b.rank || 0) - (a.rank || 0)));
+        setMentors(mentorData.sort((a: any, b: any) => {
+          const ra = a.rank === 0 || a.rank === undefined ? 999999 : a.rank;
+          const rb = b.rank === 0 || b.rank === undefined ? 999999 : b.rank;
+          return ra - rb;
+        }));
         setLoading(false);
       });
     });

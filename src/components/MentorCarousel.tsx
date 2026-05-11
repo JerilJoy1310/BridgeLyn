@@ -20,7 +20,7 @@ export default function MentorCarousel() {
   useEffect(() => {
     const q = query(
       collection(db, 'mentors'), 
-      orderBy('rank', 'desc'),
+      orderBy('rank', 'asc'),
       limit(20)
     );
     const unsub = onSnapshot(
@@ -34,7 +34,11 @@ export default function MentorCarousel() {
         // Fallback for indexing issues
         onSnapshot(collection(db, 'mentors'), (snap) => {
           const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
-          setMentors(mentorList.sort((a: any, b: any) => (b.rank || 0) - (a.rank || 0)).slice(0, 20));
+          setMentors(mentorList.sort((a: any, b: any) => {
+            const ra = a.rank === 0 || a.rank === undefined ? 999999 : a.rank;
+            const rb = b.rank === 0 || b.rank === undefined ? 999999 : b.rank;
+            return ra - rb;
+          }).slice(0, 20));
         });
       }
     );

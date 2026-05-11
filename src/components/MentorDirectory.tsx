@@ -44,7 +44,12 @@ export default function MentorDirectory() {
             id: doc.id,
             ...doc.data()
           })) as Mentor[];
-          setMentors(list);
+          // Sort by rank ascending (1 is top), fallback to 999999 for unranked/0
+          setMentors(list.sort((a: any, b: any) => {
+            const ra = a.rank === 0 || a.rank === undefined ? 999999 : a.rank;
+            const rb = b.rank === 0 || b.rank === undefined ? 999999 : b.rank;
+            return ra - rb;
+          }));
           setLoading(false);
         }, (err) => {
           console.warn("MentorDirectory: Insufficient permissions", err);

@@ -238,7 +238,11 @@ export default function SuperAdminPortal() {
 
     // 7. Public Mentors Directory
     unsubs.push(onSnapshot(collection(db, 'mentors'), (snap) => {
-      setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => {
+        const ra = a.rank === 0 || a.rank === undefined ? 999999 : a.rank;
+        const rb = b.rank === 0 || b.rank === undefined ? 999999 : b.rank;
+        return ra - rb;
+      }));
     }));
 
     setLoading(false);
@@ -1637,7 +1641,11 @@ export default function SuperAdminPortal() {
 
               {/* Mentor Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {[...mentors].sort((a, b) => (b.rank || 0) - (a.rank || 0)).map(mentor => (
+                {[...mentors].sort((a, b) => {
+                  const ra = a.rank === 0 || a.rank === undefined ? 999999 : a.rank;
+                  const rb = b.rank === 0 || b.rank === undefined ? 999999 : b.rank;
+                  return ra - rb;
+                }).map(mentor => (
                   <div key={mentor.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 group hover:border-blue-500/30 transition-all">
                       <div className="flex items-center gap-6 mb-6">
                         <div className="w-20 h-20 rounded-3xl overflow-hidden bg-black border border-white/10 relative">
@@ -1744,7 +1752,7 @@ export default function SuperAdminPortal() {
                             />
                           </div>
                           <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Priority Rank (Higher = First)</label>
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Priority Rank (1 = First, 0 = Last)</label>
                             <input 
                               type="number"
                               value={mentorFormData.rank}

@@ -23,7 +23,9 @@ import {
   ListTodo,
   FileText,
   ArrowRightLeft,
-  Calendar
+  Calendar,
+  UserCheck,
+  ArrowRight
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where, serverTimestamp, setDoc } from 'firebase/firestore';
