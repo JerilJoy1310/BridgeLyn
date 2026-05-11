@@ -18,7 +18,7 @@ import {
   MessageSquare,
   Loader2
 } from 'lucide-react';
-import { collection, query, where, getDocs, onSnapshot, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, onSnapshot, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { Notification, NotificationType } from './Notification';
 
@@ -96,13 +96,19 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   };
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'mentors'), (snap) => {
+    const q = query(collection(db, 'mentors'), orderBy('rank', 'desc'));
+    const unsub = onSnapshot(q, (snap) => {
       const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
       setMentors(mentorData);
       setLoading(false);
     }, (err) => {
-      handleFirestoreError(err, OperationType.GET, 'mentors');
-      setLoading(false);
+      console.warn("Ordered fetch failed, falling back to client-side sort:", err);
+      // Fallback in case of missing index or data inconsistencies 
+      onSnapshot(collection(db, 'mentors'), (snap) => {
+        const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
+        setMentors(mentorData.sort((a: any, b: any) => (b.rank || 0) - (a.rank || 0)));
+        setLoading(false);
+      });
     });
     return () => unsub();
   }, []);

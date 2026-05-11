@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { collection, onSnapshot, query, limit } from 'firebase/firestore';
+import { collection, onSnapshot, query, limit, orderBy } from 'firebase/firestore';
 import { db } from '../firebase';
 import { Linkedin, ExternalLink } from 'lucide-react';
 
@@ -18,11 +18,24 @@ export default function MentorCarousel() {
   const [mentors, setMentors] = useState<Mentor[]>([]);
 
   useEffect(() => {
+    const q = query(
+      collection(db, 'mentors'), 
+      orderBy('rank', 'desc'),
+      limit(20)
+    );
     const unsub = onSnapshot(
-      query(collection(db, 'mentors'), limit(20)),
+      q,
       (snap) => {
         const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
         setMentors(mentorList);
+      },
+      (err) => {
+        console.warn("Ordered fetch failed for carousel:", err);
+        // Fallback for indexing issues
+        onSnapshot(collection(db, 'mentors'), (snap) => {
+          const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
+          setMentors(mentorList.sort((a: any, b: any) => (b.rank || 0) - (a.rank || 0)).slice(0, 20));
+        });
       }
     );
     return () => unsub();

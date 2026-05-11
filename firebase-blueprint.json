@@ -359,6 +359,7 @@
         "image": { "type": "string", "format": "uri" },
         "linkedin": { "type": "string", "format": "uri" },
         "company": { "type": "string" },
+        "rank": { "type": "number", "description": "Priority score for sorting (higher comes first)." },
         "createdAt": { "type": "string" },
         "updatedAt": { "type": "string" }
       },

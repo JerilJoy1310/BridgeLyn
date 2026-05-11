@@ -71,7 +71,8 @@ export default function SuperAdminPortal() {
     image: '',
     linkedin: '',
     company: '',
-    email: ''
+    email: '',
+    rank: 0
   });
   const [achievementFormData, setAchievementFormData] = useState({
     title: '',
@@ -383,7 +384,7 @@ export default function SuperAdminPortal() {
       }
       setIsMentorModalOpen(false);
       setEditingMentor(null);
-      setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '', email: '' });
+      setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '', email: '', rank: 0 });
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'mentors');
     }
@@ -398,7 +399,8 @@ export default function SuperAdminPortal() {
       image: mentor.image,
       linkedin: mentor.linkedin,
       company: mentor.company,
-      email: mentor.email || ''
+      email: mentor.email || '',
+      rank: mentor.rank || 0
     });
     setIsMentorModalOpen(true);
   };
@@ -1632,13 +1634,16 @@ export default function SuperAdminPortal() {
 
               {/* Mentor Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {mentors.map(mentor => (
+                {[...mentors].sort((a, b) => (b.rank || 0) - (a.rank || 0)).map(mentor => (
                   <div key={mentor.id} className="p-8 rounded-[40px] bg-white/5 border border-white/10 group hover:border-blue-500/30 transition-all">
-                    <div className="flex items-center gap-6 mb-6">
-                      <div className="w-20 h-20 rounded-3xl overflow-hidden bg-black border border-white/10">
-                        <img src={mentor.image || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop'} alt={mentor.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                      </div>
-                      <div>
+                      <div className="flex items-center gap-6 mb-6">
+                        <div className="w-20 h-20 rounded-3xl overflow-hidden bg-black border border-white/10 relative">
+                          <img src={mentor.image || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop'} alt={mentor.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                          <div className="absolute bottom-1 right-1 bg-blue-600 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full border border-white/10">
+                            Rank: {mentor.rank || 0}
+                          </div>
+                        </div>
+                        <div>
                         <h4 className="text-xl font-bold text-white">{mentor.name}</h4>
                         <p className="text-xs text-blue-400 font-black uppercase tracking-widest">{mentor.title}</p>
                         <p className="text-[10px] text-slate-500 font-medium">{mentor.company}</p>
@@ -1733,6 +1738,16 @@ export default function SuperAdminPortal() {
                               onChange={(e) => setMentorFormData({...mentorFormData, linkedin: e.target.value})}
                               className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
                               placeholder="https://linkedin.com/in/..."
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2">Priority Rank (Higher = First)</label>
+                            <input 
+                              type="number"
+                              value={mentorFormData.rank}
+                              onChange={(e) => setMentorFormData({...mentorFormData, rank: parseInt(e.target.value) || 0})}
+                              className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                              placeholder="0"
                             />
                           </div>
                         </div>
