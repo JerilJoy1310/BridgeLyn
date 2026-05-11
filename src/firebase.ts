@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, signInWithEmailAndPassword as firebaseSignInWithEmailAndPassword, createUserWithEmailAndPassword as firebaseCreateUserWithEmailAndPassword } from 'firebase/auth';
 import { getFirestore, collection, doc, setDoc, getDoc, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -24,6 +24,34 @@ export const signInWithGoogle = async () => {
       throw new Error("This domain is not authorized for Google Sign-in. Please check your Firebase settings.");
     }
     throw new Error(error.message || "Failed to sign in with Google. Please try again.");
+  }
+};
+
+export const signInWithEmail = async (email: string, pass: string) => {
+  try {
+    const result = await firebaseSignInWithEmailAndPassword(auth, email, pass);
+    return result.user;
+  } catch (error: any) {
+    console.error("Error signing in with Email:", error);
+    if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+      throw new Error("Invalid email or password. Super Admins must use authorized credentials.");
+    }
+    throw new Error(error.message || "Failed to sign in. Please try again.");
+  }
+};
+
+export const signUpWithEmail = async (email: string, pass: string) => {
+  try {
+    const result = await firebaseCreateUserWithEmailAndPassword(auth, email, pass);
+    return result.user;
+  } catch (error: any) {
+    console.error("Error signing up with Email:", error);
+    if (error.code === 'auth/email-already-in-use') {
+      throw new Error("This email is already registered. Please login instead.");
+    } else if (error.code === 'auth/weak-password') {
+      throw new Error("Password is too weak. Use at least 6 characters.");
+    }
+    throw new Error(error.message || "Failed to create account. Please try again.");
   }
 };
 

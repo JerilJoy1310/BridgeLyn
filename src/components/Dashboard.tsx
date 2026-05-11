@@ -58,7 +58,10 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
 }) {
   const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
   const isRecruiter = userRole === 'recruiter' || userRole === 'company';
-  const isSpecialAdmin = user?.email === 'vuegenixtech@gmail.com' || user?.email === 'jeriljoyjoseph2000@gmail.com';
+  const isSpecialAdmin = 
+    user?.email === 'vuegenixtech@gmail.com' || 
+    user?.email === 'jeriljoyjoseph2000@gmail.com' ||
+    user?.email === 'adminbridgelyn@gmail.com';
   const [searchTerm, setSearchTerm] = useState('');
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
   const [systemNotification, setSystemNotification] = useState<{ message: string; type: NotificationType } | null>(null);

@@ -153,6 +153,7 @@ export default function App() {
       user.email === ADMIN_EMAIL || 
       user.email === 'jeriljoyjoseph2000@gmail.com' || 
       user.email === 'adminbridgelyn@gmail.com' ||
+      user.email === 'vuegenixtech@gmail.com' ||
       isAdminWhitelisted;
       
     const pendingRole = localStorage.getItem('pending_role');
@@ -173,6 +174,7 @@ export default function App() {
           (user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) || 
           (user.email?.toLowerCase() === 'jeriljoyjoseph2000@gmail.com') || 
           (user.email?.toLowerCase() === 'adminbridgelyn@gmail.com') ||
+          (user.email?.toLowerCase() === 'vuegenixtech@gmail.com') ||
           isAdminWhitelisted;
         
         const pendingRole = localStorage.getItem('pending_role');
@@ -185,9 +187,9 @@ export default function App() {
 
           const newUser = {
             uid: user.uid,
-            displayName: user.displayName,
+            displayName: user.displayName || 'Super Admin',
             email: user.email,
-            photoURL: user.photoURL,
+            photoURL: user.photoURL || `https://ui-avatars.com/api/?name=Admin&background=random`,
             role, 
             status: 'online',
             lastActive: serverTimestamp(),

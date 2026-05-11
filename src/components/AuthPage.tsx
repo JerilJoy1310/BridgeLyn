@@ -12,7 +12,7 @@ import {
   UserCheck,
   Briefcase
 } from 'lucide-react';
-import { signInWithGoogle, auth, db } from '../firebase';
+import { signInWithGoogle, signInWithEmail, signUpWithEmail, auth, db } from '../firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { useEffect, useState } from 'react';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -27,6 +27,9 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [selectedRole, setSelectedRole] = useState<'student' | 'mentor' | 'recruiter' | 'admin' | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
 
   useEffect(() => {
     const checkUserRoleAndProceed = async () => {
@@ -85,6 +88,30 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
       }
       setError(msg);
       localStorage.removeItem('pending_role');
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) {
+      setError("Please enter both email and password.");
+      return;
+    }
+    setError(null);
+    setIsSigningIn(true);
+    try {
+      localStorage.setItem('pending_role', 'admin');
+      const userResult = authMode === 'login' 
+        ? await signInWithEmail(email, password)
+        : await signUpWithEmail(email, password);
+        
+      if (!userResult) {
+        throw new Error("Authentication failed.");
+      }
+      setIsSigningIn(false);
+    } catch (err: any) {
+      setError(err.message);
       setIsSigningIn(false);
     }
   };
@@ -176,20 +203,87 @@ export default function AuthPage({ onBack, onSuccess }: AuthPageProps) {
                 </div>
               )}
               
-              <button 
-                onClick={handleGoogleSignIn}
-                disabled={loading || isSigningIn}
-                className="w-full py-5 rounded-2xl bg-white text-slate-900 font-black text-sm uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center justify-center gap-3 shadow-xl disabled:opacity-50"
-              >
-                {loading || isSigningIn ? (
-                  <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-                ) : (
-                  <>
-                    <img src="https://www.google.com/favicon.ico" className="w-5 h-5" alt="Google" />
-                    Continue to {selectedRole || 'Dashboard'}
-                  </>
-                )}
-              </button>
+              {selectedRole === 'admin' ? (
+                <form onSubmit={handleEmailAuth} className="space-y-4">
+                  <div className="flex p-1 bg-white/5 rounded-xl mb-4">
+                    <button 
+                      type="button"
+                      onClick={() => setAuthMode('login')}
+                      className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${authMode === 'login' ? 'bg-purple-600 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    >
+                      Login
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={() => setAuthMode('signup')}
+                      className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${authMode === 'signup' ? 'bg-purple-600 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}
+                    >
+                      Initialize Account
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2">Official Email</label>
+                    <input 
+                      type="email" 
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-purple-500/50"
+                      placeholder="admin@bridgelyn.com"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-zinc-500 uppercase tracking-widest px-2">Key Clearance</label>
+                    <input 
+                      type="password" 
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 px-6 text-white outline-none focus:ring-2 focus:ring-purple-500/50"
+                      placeholder="••••••••"
+                      required
+                    />
+                  </div>
+                  <button 
+                    type="submit"
+                    disabled={loading || isSigningIn}
+                    className="w-full py-5 rounded-2xl bg-purple-600 text-white font-black text-sm uppercase tracking-widest hover:bg-purple-500 transition-all flex items-center justify-center gap-3 shadow-xl disabled:opacity-50"
+                  >
+                    {loading || isSigningIn ? (
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    ) : (
+                      <>
+                        <Lock className="w-5 h-5" />
+                        {authMode === 'login' ? 'Authorize Session' : 'Create Admin Account'}
+                      </>
+                    )}
+                  </button>
+                  <p className="text-[10px] text-center text-zinc-500 uppercase tracking-[0.2em] font-bold py-2">— OR —</p>
+                  <button 
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={loading || isSigningIn}
+                    className="w-full py-4 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-xs uppercase tracking-widest hover:bg-white/10 transition-all flex items-center justify-center gap-3"
+                  >
+                    <img src="https://www.google.com/favicon.ico" className="w-4 h-4" alt="Google" />
+                    Sign in with Google
+                  </button>
+                </form>
+              ) : (
+                <button 
+                  onClick={handleGoogleSignIn}
+                  disabled={loading || isSigningIn}
+                  className="w-full py-5 rounded-2xl bg-white text-slate-900 font-black text-sm uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center justify-center gap-3 shadow-xl disabled:opacity-50"
+                >
+                  {loading || isSigningIn ? (
+                    <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+                  ) : (
+                    <>
+                      <img src="https://www.google.com/favicon.ico" className="w-5 h-5" alt="Google" />
+                      Continue to {selectedRole || 'Dashboard'}
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </div>

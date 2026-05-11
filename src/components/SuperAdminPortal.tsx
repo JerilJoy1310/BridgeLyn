@@ -120,6 +120,22 @@ export default function SuperAdminPortal() {
   // but fulfilling the "username password kind" request for the demo
   const ADMIN_PASSWORD = "BridgelynSuperAdmin2024"; 
 
+  // Auto-login for hardcoded super admins
+  React.useEffect(() => {
+    if (auth.currentUser?.email) {
+      const email = auth.currentUser.email.toLowerCase();
+      const isSuperAdminEmail = [
+        'jeriljoyjoseph2000@gmail.com',
+        'adminbridgelyn@gmail.com',
+        'vuegenixtech@gmail.com'
+      ].includes(email);
+
+      if (isSuperAdminEmail) {
+        setIsAuthenticated(true);
+      }
+    }
+  }, [auth.currentUser]);
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password === ADMIN_PASSWORD) {
