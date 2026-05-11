@@ -885,21 +885,21 @@ export default function SuperAdminPortal() {
           className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'admin-team' ? 'text-blue-400' : 'text-slate-500'}`}
         >
           <ShieldCheck className="w-5 h-5" />
-          <span className="text-[7px] font-black uppercase tracking-widest">Staff</span>
+          <span className="text-[7px] font-black uppercase tracking-widest">Admins</span>
         </button>
         <button 
           onClick={() => setActiveTab('authorized-mentors')}
-          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'authorized-mentors' ? 'text-blue-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'authorized-mentors' ? 'text-indigo-400' : 'text-slate-500'}`}
         >
           <UserCheck className="w-5 h-5" />
-          <span className="text-[7px] font-black uppercase tracking-widest">Auth M</span>
+          <span className="text-[7px] font-black uppercase tracking-widest">Mentor WL</span>
         </button>
         <button 
           onClick={() => setActiveTab('authorized-recruiters')}
-          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'authorized-recruiters' ? 'text-blue-400' : 'text-slate-500'}`}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'authorized-recruiters' ? 'text-emerald-400' : 'text-slate-500'}`}
         >
           <Briefcase className="w-5 h-5" />
-          <span className="text-[7px] font-black uppercase tracking-widest">Auth R</span>
+          <span className="text-[7px] font-black uppercase tracking-widest">Recruiter WL</span>
         </button>
         <button 
           onClick={() => setIsAuthenticated(false)}
@@ -2161,9 +2161,9 @@ export default function SuperAdminPortal() {
               <div className="bg-white/5 rounded-[32px] md:rounded-[40px] border border-white/10 p-5 md:p-12">
                 <div className="w-full">
                   <h2 className="text-2xl md:text-3xl font-bold mb-3 md:mb-4 flex items-center gap-3">
-                    <UserCheck className="w-6 h-6 md:w-8 h-8 text-blue-400" /> Authorized Mentor Whitelist
+                    <UserCheck className="w-6 h-6 md:w-8 h-8 text-blue-400" /> Authorized Mentor Email Whitelist
                   </h2>
-                  <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Whitelisted mentors bypass the standard approval flow. Ideal for industry veterans and partners.</p>
+                  <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Add mentor mail IDs here. Only these authorized emails will be permitted to access the Mentor Portal.</p>
 
                   <div className="flex flex-col lg:flex-row gap-8 mb-12">
                      <form 
@@ -2189,7 +2189,7 @@ export default function SuperAdminPortal() {
                          type="submit"
                          className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl transition-all flex items-center justify-center gap-2 whitespace-nowrap"
                        >
-                         <UserCheck className="w-4 h-4" /> Add Mentor
+                         <UserCheck className="w-4 h-4" /> Authorize Mail ID
                        </button>
                      </form>
 
@@ -2272,9 +2272,9 @@ export default function SuperAdminPortal() {
               <div className="bg-white/5 rounded-[32px] md:rounded-[40px] border border-white/10 p-5 md:p-12">
                 <div className="w-full">
                   <h2 className="text-2xl md:text-3xl font-bold mb-3 md:mb-4 flex items-center gap-3">
-                    <Briefcase className="w-6 h-6 md:w-8 h-8 text-blue-400" /> Recruiter Access Whitelist
+                    <Briefcase className="w-6 h-6 md:w-8 h-8 text-blue-400" /> Authorized Recruiter Email Whitelist
                   </h2>
-                  <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Grant immediate recruiter status to specific partners. Direct sign-in enabled.</p>
+                  <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Add recruiter mail IDs here. Only these authorized emails will be permitted to access the Recruiter Portal.</p>
 
                   <div className="flex flex-col lg:flex-row gap-8 mb-12">
                      <form 
@@ -2300,7 +2300,7 @@ export default function SuperAdminPortal() {
                          type="submit"
                          className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl transition-all flex items-center justify-center gap-2 whitespace-nowrap"
                        >
-                         <Briefcase className="w-4 h-4" /> Add Partner
+                         <Briefcase className="w-4 h-4" /> Authorize Mail ID
                        </button>
                      </form>
 

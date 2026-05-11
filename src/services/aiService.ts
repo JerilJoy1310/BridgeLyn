@@ -31,10 +31,79 @@ export interface TechEvent {
   description: string;
 }
 
+const FALLBACK_ACHIEVEMENTS: Achievement[] = [
+  {
+    id: "f1",
+    title: "Bridgelyn Student Wins Global Hackathon",
+    author: "Arjun Mehta",
+    field: "Software Engineering",
+    content: "IIT Bangalore student Arjun Mehta secured the top spot at the International Sustainable Tech Hackathon 2026 for his AI-driven water conservation model.",
+    image: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&q=80",
+    link: "#"
+  },
+  {
+    id: "f2",
+    title: "Breakthrough in Decentralized Identity",
+    author: "Sara Khan",
+    field: "Cybersecurity",
+    content: "Sara Khan's research on zero-knowledge proofs for student identity verification was published in the 2026 IEEE Security & Privacy journal.",
+    image: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80",
+    link: "#"
+  }
+];
+
+const FALLBACK_EVENTS: TechEvent[] = [
+  {
+    id: "e1",
+    name: "India Tech Summit 2026",
+    date: "Sept 12-14, 2026",
+    location: "Bangalore, India",
+    organizer: "NASSCOM",
+    description: "The largest gathering of tech innovators and students in Asia, focusing on AI and SaaS.",
+    link: "#"
+  },
+  {
+    id: "e2",
+    name: "Global Web3 Conference",
+    date: "Oct 5, 2026",
+    location: "Virtual / SF",
+    organizer: "Web3 Foundation",
+    description: "Deep dive into the future of decentralized applications and identity.",
+    link: "#"
+  }
+];
+
+const handleAIError = (error: any, type: string) => {
+  if (error && error.message && error.message.includes("429")) {
+    console.warn(`Quota exceeded for AI ${type}, serving fallback data. Error:`, error.message);
+  } else {
+    console.error(`AI ${type} Error:`, error);
+  }
+};
+
+// Simple Service Cache
+const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+const cache: Record<string, { data: any, timestamp: number }> = {};
+
+const getCachedData = (key: string) => {
+  const cached = cache[key];
+  if (cached && (Date.now() - cached.timestamp < CACHE_DURATION)) {
+    return cached.data;
+  }
+  return null;
+};
+
+const setCachedData = (key: string, data: any) => {
+  cache[key] = { data, timestamp: Date.now() };
+};
+
 export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
+  const cached = getCachedData("achievements");
+  if (cached) return cached;
+
   if (!process.env.GEMINI_API_KEY) {
     console.warn("GEMINI_API_KEY missing");
-    return [];
+    return FALLBACK_ACHIEVEMENTS;
   }
 
   try {
@@ -63,17 +132,24 @@ export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
       }
     });
 
-    return JSON.parse(response.text || "[]");
+    const result = JSON.parse(response.text || "[]");
+    if (result && result.length > 0) {
+      setCachedData("achievements", result);
+    }
+    return result;
   } catch (err) {
-    console.error("AI Achievements Error:", err);
-    return [];
+    handleAIError(err, "Achievements");
+    return FALLBACK_ACHIEVEMENTS;
   }
 };
 
 export const fetchLiveEvents = async (): Promise<TechEvent[]> => {
+  const cached = getCachedData("events");
+  if (cached) return cached;
+
   if (!process.env.GEMINI_API_KEY) {
     console.warn("GEMINI_API_KEY missing");
-    return [];
+    return FALLBACK_EVENTS;
   }
 
   try {
@@ -102,17 +178,44 @@ export const fetchLiveEvents = async (): Promise<TechEvent[]> => {
       }
     });
 
-    return JSON.parse(response.text || "[]");
+    const result = JSON.parse(response.text || "[]");
+    if (result && result.length > 0) {
+      setCachedData("events", result);
+    }
+    return result;
   } catch (err) {
-    console.error("AI Events Error:", err);
-    return [];
+    handleAIError(err, "Events");
+    return FALLBACK_EVENTS;
   }
 };
 
+const FALLBACK_JOBS: Job[] = [
+  {
+    title: "Junior Full Stack Developer",
+    company: "TechNova Solutions",
+    location: "Bangalore (Remote Friendly)",
+    experience: "0-2 Years",
+    description: "Looking for bright minds to join our scaling SaaS team. Proficiency in React and Node.js required.",
+    link: "#"
+  },
+  {
+    title: "AI Research Assistant",
+    company: "Innovation Labs India",
+    location: "Hyderabad",
+    experience: "Fresher",
+    description: "Join our team working on localized LLMs for Indian languages. Strong Python skills needed.",
+    link: "#"
+  }
+];
+
 export const fetchLiveJobs = async (customQuery: string = "Entry level software engineer india"): Promise<Job[]> => {
+  const cacheKey = `jobs_${customQuery}`;
+  const cached = getCachedData(cacheKey);
+  if (cached) return cached;
+
   if (!process.env.GEMINI_API_KEY) {
     console.warn("GEMINI_API_KEY missing");
-    return [];
+    return FALLBACK_JOBS;
   }
 
   try {
@@ -141,10 +244,14 @@ export const fetchLiveJobs = async (customQuery: string = "Entry level software 
       }
     });
 
-    return JSON.parse(response.text || "[]");
+    const result = JSON.parse(response.text || "[]");
+    if (result && result.length > 0) {
+      setCachedData(cacheKey, result);
+    }
+    return result;
   } catch (err) {
-    console.error("AI Jobs Error:", err);
-    return [];
+    handleAIError(err, "Jobs");
+    return FALLBACK_JOBS;
   }
 };
 
