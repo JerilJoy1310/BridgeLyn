@@ -53,6 +53,7 @@ import EmotionalSupport from './components/EmotionalSupport';
 import MentorNetwork from './components/MentorNetwork';
 import CommunityLinks from './components/CommunityLinks';
 import NavigationMap from './components/NavigationMap';
+import HallOfFame from './components/HallOfFame';
 import StudentShowcase from './components/StudentShowcase';
 import SessionMonitor from './components/SessionMonitor';
 import PlatformDisclaimer from './components/PlatformDisclaimer';
@@ -901,6 +902,9 @@ export default function App() {
       
       {/* AI Live Network Section */}
       <LiveHighway />
+
+      {/* Talent Recognition Hall of Fame */}
+      <HallOfFame onAction={() => handleFeatureAccess('apply')} />
 
       {/* Conferences Section */}
       <Conferences />

@@ -188,7 +188,7 @@ export default function Leaderboard() {
                 </div>
                 <div className="col-span-6 md:col-span-2 md:flex flex-col items-center gap-2 hidden lg:flex">
                   <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden">
-                    <div className="h-full bg-blue-600" style={{ width: `${(user.xp % 1000) / 10}%` }} />
+                    <div className="h-full bg-blue-600" style={{ width: user.level >= 10 && user.xp >= 10000 ? '100%' : `${(user.xp % 1000) / 10}%` }} />
                   </div>
                   <span className="text-[8px] font-bold text-blue-400 uppercase tracking-widest flex items-center gap-1">
                     <TrendingUp className="w-2.5 h-2.5" /> High Performance

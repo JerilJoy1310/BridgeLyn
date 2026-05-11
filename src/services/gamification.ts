@@ -71,7 +71,12 @@ export const awardXP = async (userId: string, amount: number, reason: string) =>
     const currentXP = data.xp || 0;
     const currentBadges = data.badges || [];
     const newXP = currentXP + amount;
-    const newLevel = Math.floor(newXP / 1000) + 1;
+    // Level 1: 0-999
+    // Level 2: 1000-1999
+    // ...
+    // Level 10: 9000+ (capped)
+    const calculatedLevel = Math.floor(newXP / 1000) + 1;
+    const newLevel = Math.min(10, calculatedLevel);
     const oldLevel = data.level || 1;
     
     let badgeAwarded: Badge | null = null;

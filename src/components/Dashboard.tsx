@@ -581,16 +581,46 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                 <div className="h-3 w-full bg-slate-800 rounded-full overflow-hidden border border-white/5">
                   <motion.div 
                     initial={{ width: 0 }}
-                    animate={{ width: `${(userXP.xp % 1000) / 10}%` }}
+                    animate={{ width: userXP.level >= 10 && userXP.xp >= 10000 ? '100%' : `${(userXP.xp % 1000) / 10}%` }}
                     className="h-full bg-blue-600 shadow-[0_0_20px_rgba(37,99,235,0.4)]"
                   />
                 </div>
                 <div className="flex justify-between text-[10px] font-bold text-slate-600 uppercase tracking-widest">
                   <span>Current Level</span>
-                  <span>Next Milestone: {(userXP.level) * 1000} XP</span>
+                  <span>
+                    {userXP.level < 8 
+                      ? `${8000 - userXP.xp} XP to Level 8 Mentor Grade`
+                      : userXP.level < 10 
+                        ? `${(userXP.level) * 1000 - userXP.xp} XP to Next Milestone`
+                        : 'Maximum Level Achieved'}
+                  </span>
                 </div>
               </div>
             </div>
+
+            {userRole === 'student' && userXP.level >= 8 && (
+              <motion.div 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-6 rounded-[32px] bg-indigo-600/10 border border-indigo-500/30 flex items-center justify-between gap-6"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg">
+                    <UserCheck className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-bold text-white mb-1 uppercase tracking-tight">Mentor Eligibility Unlocked</h4>
+                    <p className="text-slate-400 text-xs">You have achieved Level {userXP.level}. You are now eligible to apply for internal mentorship roles.</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setActiveTab('mentor_apply')}
+                  className="px-6 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold uppercase tracking-widest hover:bg-indigo-500 transition-all flex items-center gap-2"
+                >
+                  Apply Now <ArrowRight className="w-3 h-3" />
+                </button>
+              </motion.div>
+            )}
 
             {userXP.badges && userXP.badges.length > 0 && (
               <div className="flex flex-wrap gap-4">
