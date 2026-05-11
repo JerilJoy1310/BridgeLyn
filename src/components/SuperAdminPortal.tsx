@@ -46,7 +46,7 @@ export default function SuperAdminPortal() {
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors' | 'recruiters' | 'student-apps' | 'mentor-network'>('notifications');
+  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors' | 'recruiters' | 'student-apps' | 'mentor-network'>('mentors');
   const [filterMode, setFilterMode] = useState<'pending' | 'all'>('all');
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [authorizedAdmins, setAuthorizedAdmins] = useState<any[]>([]);
@@ -205,7 +205,7 @@ export default function SuperAdminPortal() {
 
     // 2. Admin Team
     unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
-      setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.rank || 0) - (a.rank || 0)));
     }));
 
     // 3. Mentor Applications
@@ -469,6 +469,7 @@ export default function SuperAdminPortal() {
         email: email,
         status: 'approved',
         addedBy: auth.currentUser?.email || 'SuperAdmin',
+        rank: 0,
         createdAt: serverTimestamp()
       });
       setNewAdminEmail('');
@@ -593,6 +594,13 @@ export default function SuperAdminPortal() {
 
         <div className="flex flex-col gap-6 flex-1">
           <button 
+            onClick={() => setActiveTab('mentors')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'mentors' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Public Mentors"
+          >
+            <UserIcon className="w-6 h-6" />
+          </button>
+          <button 
             onClick={() => setActiveTab('student-apps')}
             className={`p-4 rounded-2xl transition-all relative ${activeTab === 'student-apps' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
             title="Student Applications"
@@ -671,13 +679,6 @@ export default function SuperAdminPortal() {
             <ShieldCheck className="w-6 h-6" />
           </button>
           <button 
-            onClick={() => setActiveTab('mentors')}
-            className={`p-4 rounded-2xl transition-all ${activeTab === 'mentors' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
-            title="Public Mentors"
-          >
-            <UserIcon className="w-6 h-6" />
-          </button>
-          <button 
             onClick={() => setActiveTab('achievements')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'achievements' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
             title="Success Stories"
@@ -696,6 +697,13 @@ export default function SuperAdminPortal() {
 
       {/* Mobile Navigation (Bottom Bar) */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 h-20 bg-[#020617]/95 backdrop-blur-2xl border-t border-white/10 flex items-center px-6 z-50 overflow-x-auto no-scrollbar gap-8">
+        <button 
+          onClick={() => setActiveTab('mentors')}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'mentors' ? 'text-blue-400' : 'text-slate-500'}`}
+        >
+          <UserIcon className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Mentors</span>
+        </button>
         <button 
           onClick={() => setActiveTab('student-apps')}
           className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'student-apps' ? 'text-blue-400' : 'text-slate-500'}`}
@@ -747,13 +755,6 @@ export default function SuperAdminPortal() {
         >
           <ShieldCheck className="w-5 h-5" />
           <span className="text-[7px] font-black uppercase tracking-widest">Net Mentors</span>
-        </button>
-        <button 
-          onClick={() => setActiveTab('mentors')}
-          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'mentors' ? 'text-blue-400' : 'text-slate-500'}`}
-        >
-          <UserIcon className="w-5 h-5" />
-          <span className="text-[7px] font-black uppercase tracking-widest">Mentors</span>
         </button>
         <button 
           onClick={() => setActiveTab('system')}
@@ -1360,7 +1361,8 @@ export default function SuperAdminPortal() {
                                           image: existing.image || '',
                                           linkedin: existing.linkedin || '',
                                           company: existing.company || '',
-                                          email: u.email // Ensure email is preserved for lookup
+                                          email: u.email,
+                                          rank: existing.rank || 0
                                         });
                                         setActiveTab('mentors');
                                         setIsMentorModalOpen(true);
@@ -1381,7 +1383,8 @@ export default function SuperAdminPortal() {
                                       image: u.photoURL || '',
                                       linkedin: u.linkedin || '',
                                       company: u.company || '',
-                                      email: u.email
+                                      email: u.email,
+                                      rank: 0
                                     });
                                     setActiveTab('mentors');
                                     setIsMentorModalOpen(true);
@@ -1623,7 +1626,7 @@ export default function SuperAdminPortal() {
                 <button 
                   onClick={() => {
                     setEditingMentor(null);
-                    setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '', email: '' });
+                    setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '', email: '', rank: 0 });
                     setIsMentorModalOpen(true);
                   }}
                   className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2"
@@ -2073,8 +2076,11 @@ export default function SuperAdminPortal() {
                               <tr key={admin.id} className="group hover:bg-white/5 transition-all">
                                 <td className="px-10 py-10">
                                   <div className="flex items-center gap-6">
-                                    <div className="w-16 h-16 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 border border-blue-500/10 group-hover:scale-110 transition-transform">
+                                    <div className="w-16 h-16 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 border border-blue-500/10 group-hover:scale-110 transition-transform relative">
                                       <Mail className="w-8 h-8" />
+                                      <div className="absolute -top-2 -right-2 bg-blue-600 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full border border-white/10 shadow-lg">
+                                        R: {admin.rank || 0}
+                                      </div>
                                     </div>
                                     <div className="min-w-0">
                                       <p className="font-bold text-white text-xl tracking-tight mb-1 truncate">{admin.email}</p>
@@ -2087,11 +2093,24 @@ export default function SuperAdminPortal() {
                                 </td>
                                 <td className="px-10 py-10">
                                   <div className="space-y-1.5">
-                                    <div className="text-[8px] font-black text-slate-600 uppercase tracking-[0.2em]">Timestamp</div>
-                                    <div className="flex items-center gap-2 text-slate-300 font-mono text-xs">
-                                      <Clock className="w-3.5 h-3.5" />
-                                      {admin.createdAt?.toDate ? new Date(admin.createdAt.toDate()).toLocaleString() : 'LEGACY SOURCE'}
-                                    </div>
+                                    <div className="text-[8px] font-black text-slate-600 uppercase tracking-[0.2em]">Priority Matrix</div>
+                                    <button 
+                                      onClick={async () => {
+                                        const newRank = prompt('Enter new rank for this admin (higher = first):', admin.rank || 0);
+                                        if (newRank !== null) {
+                                          try {
+                                            await updateDoc(doc(db, 'authorized_admins', admin.id), { rank: parseInt(newRank) || 0 });
+                                            setUiNotification({ message: 'Admin rank updated.', type: 'success' });
+                                          } catch (err) {
+                                            handleFirestoreError(err, OperationType.UPDATE, 'authorized_admins');
+                                          }
+                                        }
+                                      }}
+                                      className="flex items-center gap-2 text-blue-400 hover:text-white transition-colors text-[10px] font-black uppercase tracking-widest"
+                                    >
+                                      <Zap className="w-3.5 h-3.5" />
+                                      Adjust Priority
+                                    </button>
                                   </div>
                                 </td>
                                 <td className="px-10 py-10">
