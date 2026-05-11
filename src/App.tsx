@@ -101,6 +101,7 @@ export default function App() {
   const [showVerificationPopup, setShowVerificationPopup] = useState(false);
   const [quotaExceededError, setQuotaExceededError] = useState<string | null>(null);
   const [isAdminAuthMode, setIsAdminAuthMode] = useState(false);
+  const [authPortalMode, setAuthPortalMode] = useState<'student' | 'mentor' | 'recruiter' | 'admin' | undefined>(undefined);
 
   useEffect(() => {
     const handleQuotaExceeded = (e: any) => {
@@ -132,13 +133,22 @@ export default function App() {
           setView('admin_portal');
         } else {
           setIsAdminAuthMode(true);
+          setAuthPortalMode('admin');
           setView('auth');
         }
       } else {
         setIsAdminAuthMode(true);
+        setAuthPortalMode('admin');
         setView('auth');
       }
-      // Clean URL to keep it hidden
+      window.history.replaceState({}, document.title, '/');
+    } else if (path === '/mentors') {
+      setAuthPortalMode('mentor');
+      setView('auth');
+      window.history.replaceState({}, document.title, '/');
+    } else if (path === '/recruiter') {
+      setAuthPortalMode('recruiter');
+      setView('auth');
       window.history.replaceState({}, document.title, '/');
     }
 
@@ -308,14 +318,14 @@ export default function App() {
     }
   }, []);
 
-  const handleFeatureAccess = (targetView: typeof view, href?: string) => {
+  const handleFeatureAccess = (targetView: typeof view, href?: string, portalMode?: typeof authPortalMode) => {
     if (!user) {
+      if (portalMode) setAuthPortalMode(portalMode);
       setView('auth');
       return;
     }
-    if (!isProfileComplete) {
+    if (!isProfileComplete && targetView !== 'dashboard') {
       setView('dashboard');
-      // We'll assume Dashboard handles showing the profile tab if incomplete
       return;
     }
     if (href && href.startsWith('#')) {
@@ -545,16 +555,19 @@ export default function App() {
               onBack={() => {
                 setView('landing');
                 setIsAdminAuthMode(false);
+                setAuthPortalMode(undefined);
               }} 
               onSuccess={() => {
-                if (isAdminAuthMode) {
+                if (isAdminAuthMode || authPortalMode === 'admin') {
                   setView('admin_portal');
                 } else {
                   setView('landing');
                 }
                 setIsAdminAuthMode(false);
+                setAuthPortalMode(undefined);
               }} 
               isAdminMode={isAdminAuthMode}
+              portalMode={authPortalMode}
             />
           </motion.div>
         ) : view === 'admin_portal' ? (
@@ -619,6 +632,13 @@ export default function App() {
           </div>
           
           <div className="hidden lg:flex items-center gap-8">
+            <button 
+              onClick={() => handleFeatureAccess('mentors')}
+              className="text-[10px] font-black text-blue-400 hover:text-blue-300 transition-colors uppercase tracking-[0.2em] flex items-center gap-2"
+            >
+              <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+              Partner Network
+            </button>
             {Object.entries(NAV_STRUCTURE).map(([category, items]) => (
               <div 
                 key={category} 
@@ -905,6 +925,55 @@ export default function App() {
 
       {/* Talent Recognition Hall of Fame */}
       <HallOfFame onAction={() => handleFeatureAccess('apply')} />
+
+      {/* Professional Ecosystem Entry */}
+      <section className="py-24 px-6">
+        <div className="max-w-7xl mx-auto">
+          <div className="grid md:grid-cols-2 gap-8">
+            <motion.div 
+               whileHover={{ y: -10 }}
+               className="p-10 rounded-[48px] bg-indigo-600/10 border border-indigo-500/20 backdrop-blur-xl group relative overflow-hidden"
+            >
+              <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/2" />
+              <div className="w-16 h-16 rounded-2xl bg-indigo-500/20 flex items-center justify-center mb-8 text-indigo-400">
+                <UserCheck className="w-8 h-8" />
+              </div>
+              <h3 className="text-3xl font-bold text-white mb-4">Mentor Network</h3>
+              <p className="text-slate-400 mb-8 leading-relaxed">Join our elite faculty of industry veterans. Share your expertise and shape the leaders of tomorrow.</p>
+              <button 
+                onClick={() => {
+                  setAuthPortalMode('mentor');
+                  setView('auth');
+                }}
+                className="px-8 py-4 rounded-2xl bg-indigo-600 text-white font-bold hover:bg-indigo-500 transition-all flex items-center gap-2 group/btn"
+              >
+                Sign In as Mentor <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+              </button>
+            </motion.div>
+
+            <motion.div 
+               whileHover={{ y: -10 }}
+               className="p-10 rounded-[48px] bg-emerald-600/10 border border-emerald-500/20 backdrop-blur-xl group relative overflow-hidden"
+            >
+              <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/2" />
+              <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 flex items-center justify-center mb-8 text-emerald-400">
+                <Briefcase className="w-8 h-8" />
+              </div>
+              <h3 className="text-3xl font-bold text-white mb-4">Recruiter Portal</h3>
+              <p className="text-slate-400 mb-8 leading-relaxed">Access verified, top-tier talent. Bridgelyn provides the most reliable pre-vetted talent pipeline in the industry.</p>
+              <button 
+                onClick={() => {
+                  setAuthPortalMode('recruiter');
+                  setView('auth');
+                }}
+                className="px-8 py-4 rounded-2xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition-all flex items-center gap-2 group/btn"
+              >
+                Talent Access <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+              </button>
+            </motion.div>
+          </div>
+        </div>
+      </section>
 
       {/* Conferences Section */}
       <Conferences />
