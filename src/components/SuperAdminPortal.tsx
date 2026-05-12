@@ -513,14 +513,18 @@ export default function SuperAdminPortal() {
 
   const handleAddAuthorizedMentor = async (email: string) => {
     const e = email.trim().toLowerCase();
-    if (!e) return;
+    if (!e || !e.includes('@')) {
+      setUiNotification({ message: 'Invalid email address.', type: 'error' });
+      return;
+    }
     try {
       await setDoc(doc(db, 'authorized_mentors', e), {
         email: e,
         addedBy: auth.currentUser?.email || 'SuperAdmin',
         createdAt: serverTimestamp()
       });
-      setUiNotification({ message: `Mentor ${e} whitelisted.`, type: 'success' });
+      setUiNotification({ message: `Mentor ${e} whitelisted successfully.`, type: 'success' });
+      setNewMentorEmail('');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'authorized_mentors');
     }
@@ -528,14 +532,18 @@ export default function SuperAdminPortal() {
 
   const handleAddAuthorizedRecruiter = async (email: string) => {
     const e = email.trim().toLowerCase();
-    if (!e) return;
+    if (!e || !e.includes('@')) {
+      setUiNotification({ message: 'Invalid email address.', type: 'error' });
+      return;
+    }
     try {
       await setDoc(doc(db, 'authorized_recruiters', e), {
         email: e,
         addedBy: auth.currentUser?.email || 'SuperAdmin',
         createdAt: serverTimestamp()
       });
-      setUiNotification({ message: `Recruiter ${e} whitelisted.`, type: 'success' });
+      setUiNotification({ message: `Recruiter ${e} whitelisted successfully.`, type: 'success' });
+      setNewRecruiterEmail('');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'authorized_recruiters');
     }
@@ -543,14 +551,18 @@ export default function SuperAdminPortal() {
 
   const handleAddAuthorizedStudent = async (email: string) => {
     const e = email.trim().toLowerCase();
-    if (!e) return;
+    if (!e || !e.includes('@')) {
+      setUiNotification({ message: 'Invalid email address.', type: 'error' });
+      return;
+    }
     try {
       await setDoc(doc(db, 'authorized_students', e), {
         email: e,
         addedBy: auth.currentUser?.email || 'SuperAdmin',
         createdAt: serverTimestamp()
       });
-      setUiNotification({ message: `Student ${e} whitelisted.`, type: 'success' });
+      setUiNotification({ message: `Student ${e} whitelisted successfully.`, type: 'success' });
+      setNewStudentEmail('');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'authorized_students');
     }
@@ -2249,7 +2261,7 @@ export default function SuperAdminPortal() {
                     <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Whitelist industry professionals by their email. Only authorized accounts can create mentor profiles.</p>
 
                     <div className="flex flex-col lg:flex-row gap-8 mb-12">
-                       <form onSubmit={(e) => { e.preventDefault(); handleAddAuthorizedMentor(newMentorEmail); setNewMentorEmail(''); }} className="flex flex-col sm:flex-row gap-3 flex-1">
+                       <form onSubmit={(e) => { e.preventDefault(); handleAddAuthorizedMentor(newMentorEmail); }} className="flex flex-col sm:flex-row gap-3 flex-1">
                          <div className="relative flex-1 group">
                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-blue-400" />
                            <input type="email" required value={newMentorEmail} onChange={(e) => setNewMentorEmail(e.target.value)} placeholder="mentor@industry.com" className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50" />
@@ -2311,7 +2323,7 @@ export default function SuperAdminPortal() {
                     <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Manage recruitment access. Only emails listed here can deploy job postings and access the Talent Pool.</p>
 
                     <div className="flex flex-col lg:flex-row gap-8 mb-12">
-                       <form onSubmit={(e) => { e.preventDefault(); handleAddAuthorizedRecruiter(newRecruiterEmail); setNewRecruiterEmail(''); }} className="flex flex-col sm:flex-row gap-3 flex-1">
+                       <form onSubmit={(e) => { e.preventDefault(); handleAddAuthorizedRecruiter(newRecruiterEmail); }} className="flex flex-col sm:flex-row gap-3 flex-1">
                          <div className="relative flex-1 group">
                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-blue-400" />
                            <input type="email" required value={newRecruiterEmail} onChange={(e) => setNewRecruiterEmail(e.target.value)} placeholder="recruiter@company.com" className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50" />
@@ -2373,7 +2385,7 @@ export default function SuperAdminPortal() {
                     <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Authorize student IDs for pre-vetted access. Useful for university-sponsored participants or early cohorts.</p>
 
                     <div className="flex flex-col lg:flex-row gap-8 mb-12">
-                       <form onSubmit={(e) => { e.preventDefault(); handleAddAuthorizedStudent(newStudentEmail); setNewStudentEmail(''); }} className="flex flex-col sm:flex-row gap-3 flex-1">
+                       <form onSubmit={(e) => { e.preventDefault(); handleAddAuthorizedStudent(newStudentEmail); }} className="flex flex-col sm:flex-row gap-3 flex-1">
                          <div className="relative flex-1 group">
                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-blue-400" />
                            <input type="email" required value={newStudentEmail} onChange={(e) => setNewStudentEmail(e.target.value)} placeholder="student@university.edu" className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50" />

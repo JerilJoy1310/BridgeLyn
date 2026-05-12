@@ -15,6 +15,7 @@ interface UserContextType {
   isMentorAuthorized: boolean;
   isRecruiterAuthorized: boolean;
   isStudentAuthorized: boolean;
+  isAuthLoaded: boolean;
   isProfileComplete: boolean;
   isSpecialAdmin: boolean;
   isAdminRole: boolean;
@@ -52,6 +53,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   });
   const [isQuotaExceeded, setIsQuotaExceeded] = useState(false);
   const [quotaError, setQuotaError] = useState<string | null>(null);
+  const [isAuthLoaded, setIsAuthLoaded] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
@@ -72,18 +74,29 @@ export function UserProvider({ children }: { children: ReactNode }) {
       setIsMentorAuthorized(false);
       setIsRecruiterAuthorized(false);
       setIsStudentAuthorized(false);
+      setIsAuthLoaded(true);
       setIsInitialized(true);
       return;
     }
 
     const email = user.email?.toLowerCase() || 'none';
+    let loadedCount = 0;
+    const checkLoaded = () => {
+      loadedCount++;
+      if (loadedCount >= 5) { // 4 whitelist + 1 user data
+        setIsAuthLoaded(true);
+        setIsInitialized(true);
+      }
+    };
 
     // 1. Whitelist Listeners
     const unsubWhitelist = onSnapshot(doc(db, 'authorized_admins', email), (snap) => {
       const isWhite = snap.exists();
       setIsAdminWhitelisted(isWhite);
       localStorage.setItem('is_admin_whitelisted', String(isWhite));
+      checkLoaded();
     }, (err) => {
+      checkLoaded();
       if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
         setIsQuotaExceeded(true);
       }
@@ -93,7 +106,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
       const isAuth = snap.exists();
       setIsMentorAuthorized(isAuth);
       localStorage.setItem('is_mentor_authorized', String(isAuth));
+      checkLoaded();
     }, (err) => {
+      checkLoaded();
       if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
         setIsQuotaExceeded(true);
       }
@@ -103,7 +118,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
       const isAuth = snap.exists();
       setIsRecruiterAuthorized(isAuth);
       localStorage.setItem('is_recruiter_authorized', String(isAuth));
+      checkLoaded();
     }, (err) => {
+      checkLoaded();
       if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
         setIsQuotaExceeded(true);
       }
@@ -113,7 +130,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
       const isAuth = snap.exists();
       setIsStudentAuthorized(isAuth);
       localStorage.setItem('is_student_authorized', String(isAuth));
+      checkLoaded();
     }, (err) => {
+      checkLoaded();
       if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
         setIsQuotaExceeded(true);
       }
@@ -134,7 +153,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
           }).catch(() => {});
         }
       }
+      checkLoaded();
     }, (err) => {
+      checkLoaded();
       if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
         setIsQuotaExceeded(true);
       }
@@ -153,7 +174,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    setIsInitialized(true);
     return () => {
       unsubWhitelist();
       unsubMentorWhite();
@@ -187,6 +207,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       isMentorAuthorized,
       isRecruiterAuthorized,
       isStudentAuthorized,
+      isAuthLoaded,
       isProfileComplete,
       isSpecialAdmin,
       isAdminRole,
