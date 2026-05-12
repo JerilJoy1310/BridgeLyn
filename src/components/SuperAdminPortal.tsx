@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc, getDocs } from 'firebase/firestore';
+import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc, getDocs, limit } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { 
   Users,
@@ -176,185 +176,106 @@ export default function SuperAdminPortal() {
     }
   };
 
-  // Data fetching optimization: Global Real-time Listeners for Super Admin
-  React.useEffect(() => {
-    if (!isAuthenticated) return;
-    
-    setLoading(true);
-    const unsubs: (() => void)[] = [];
-
-    // 1. System Notifications
-    unsubs.push(onSnapshot(collection(db, 'system_notifications'), (snap) => {
-      const newNotifications = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    // Data fetching optimization: Tab-specific Real-time Listeners
+    React.useEffect(() => {
+      if (!isAuthenticated) return;
       
-      // Trigger popup for new unread notifications (within last 30 seconds)
-      snap.docChanges().forEach(change => {
-        if (change.type === 'added') {
-          const data = change.doc.data();
-          const isRecent = data.createdAt && (Date.now() / 1000 - data.createdAt.seconds < 30);
-          if (isRecent && !data.read) {
-            setUiNotification({ 
-              message: `NEW REQUEST: ${data.title} - ${data.message}`, 
-              type: 'info' 
-            });
-            
-            // Play a subtle sound if possible or just rely on the visual alert
-            try {
-              const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
-              audio.volume = 0.2;
-              audio.play().catch(() => {});
-            } catch (e) {}
+      const unsubs: (() => void)[] = [];
+
+      // Always listen to system notifications for alerts
+      unsubs.push(onSnapshot(collection(db, 'system_notifications'), (snap) => {
+        const newNotifications = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        
+        snap.docChanges().forEach(change => {
+          if (change.type === 'added') {
+            const data = change.doc.data();
+            const isRecent = data.createdAt && (Date.now() / 1000 - data.createdAt.seconds < 30);
+            if (isRecent && !data.read) {
+              setUiNotification({ 
+                message: `NEW REQUEST: ${data.title} - ${data.message}`, 
+                type: 'info' 
+              });
+            }
           }
+        });
+        setNotifications(newNotifications);
+      }, (err) => {
+        if (!err.message.toLowerCase().includes('quota') && !err.message.toLowerCase().includes('resource')) {
+          handleFirestoreError(err, OperationType.GET, 'system_notifications');
         }
-      });
-
-      setNotifications(newNotifications);
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Notifications snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'system_notifications');
-      }
-    }));
-
-    // 2. Admin Team
-    unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
-      setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.rank || 0) - (a.rank || 0)));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Admins whitelist snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'authorized_admins');
-      }
-    }));
-
-    // 2.1 Authorized Mentors
-    unsubs.push(onSnapshot(collection(db, 'authorized_mentors'), (snap) => {
-      setAuthorizedMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Authorized mentors snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'authorized_mentors');
-      }
-    }));
-
-    // 2.2 Authorized Recruiters
-    unsubs.push(onSnapshot(collection(db, 'authorized_recruiters'), (snap) => {
-      setAuthorizedRecruiters(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Authorized recruiters snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'authorized_recruiters');
-      }
-    }));
-
-    // 2.3 Authorized Students
-    unsubs.push(onSnapshot(collection(db, 'authorized_students'), (snap) => {
-      setAuthorizedStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Authorized students snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'authorized_students');
-      }
-    }));
-
-    // 3. Mentor Applications
-    unsubs.push(onSnapshot(collection(db, 'mentor_applications'), (snap) => {
-      setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Mentor applications snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'mentor_applications');
-      }
-    }));
-
-    // 4. Recruiter Applications
-    unsubs.push(onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
-      setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Recruiter applications snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'recruiter_applications');
-      }
-    }));
-
-    // 4.1 Student Applications (Talent Queue)
-    unsubs.push(onSnapshot(collection(db, 'applications'), (snap) => {
-      setStudentApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Student applications snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'applications');
-      }
-    }));
-
-    // 5. Success Stories
-    unsubs.push(onSnapshot(collection(db, 'manual_achievements'), (snap) => {
-      setAchievements(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Manual achievements snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'manual_achievements');
-      }
-    }));
-
-    // 6. All Users (Students/Mentors/Recruiters)
-    unsubs.push(onSnapshot(collection(db, 'users'), (snap) => {
-      const allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setStudents(allUsers.filter((u: any) => u.role === 'student'));
-      setAllMentors(allUsers.filter((u: any) => u.role === 'mentor'));
-      setRecruiters(allUsers.filter((u: any) => u.role === 'recruiter'));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Users snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'users');
-      }
-    }));
-
-    // 7. Public Mentors Directory
-    unsubs.push(onSnapshot(collection(db, 'mentors'), (snap) => {
-      setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => {
-        const ra = a.rank === 0 || a.rank === undefined ? 999999 : a.rank;
-        const rb = b.rank === 0 || b.rank === undefined ? 999999 : b.rank;
-        return ra - rb;
       }));
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Public mentors snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'mentors');
+
+      // Tab-specific data loading
+      if (activeTab === 'admin-team') {
+        unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
+          setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.rank || 0) - (a.rank || 0)));
+        }));
       }
-    }));
 
-    // 8. Gamification Engine Data
-    unsubs.push(onSnapshot(collection(db, 'gamification'), (snap) => {
-      const data: Record<string, any> = {};
-      snap.docs.forEach(doc => {
-        data[doc.id] = doc.data();
-      });
-      setGamificationData(data);
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("Gamification Data snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, 'gamification');
+      if (activeTab === 'authorizations') {
+        unsubs.push(onSnapshot(collection(db, 'authorized_mentors'), (snap) => {
+          setAuthorizedMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }));
+        unsubs.push(onSnapshot(collection(db, 'authorized_recruiters'), (snap) => {
+          setAuthorizedRecruiters(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }));
+        unsubs.push(onSnapshot(collection(db, 'authorized_students'), (snap) => {
+          setAuthorizedStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }));
       }
-    }));
 
-    setLoading(false);
+      if (activeTab === 'mentor-approval') {
+        unsubs.push(onSnapshot(collection(db, 'mentor_applications'), (snap) => {
+          setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
+        }));
+      }
 
-    return () => {
-      unsubs.forEach(unsub => unsub());
-    };
-  }, [isAuthenticated]);
+      if (activeTab === 'recruiter-approval') {
+        unsubs.push(onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
+          setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
+        }));
+      }
+
+      if (activeTab === 'student-apps') {
+        unsubs.push(onSnapshot(collection(db, 'applications'), (snap) => {
+          setStudentApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+        }));
+      }
+
+      if (activeTab === 'achievements') {
+        unsubs.push(onSnapshot(collection(db, 'manual_achievements'), (snap) => {
+          setAchievements(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }));
+      }
+
+      if (['students', 'mentors', 'recruiters'].includes(activeTab)) {
+        // Limit total users fetch to save quota, or filter by role in query
+        const q = query(collection(db, 'users'), limit(500));
+        unsubs.push(onSnapshot(q, (snap) => {
+          const allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          setStudents(allUsers.filter((u: any) => u.role === 'student'));
+          setAllMentors(allUsers.filter((u: any) => u.role === 'mentor'));
+          setRecruiters(allUsers.filter((u: any) => u.role === 'recruiter'));
+        }));
+      }
+
+      if (activeTab === 'mentor-network') {
+        unsubs.push(onSnapshot(collection(db, 'mentors'), (snap) => {
+          setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (a.rank || 999) - (b.rank || 999)));
+        }));
+      }
+
+      if (activeTab === 'system') {
+        unsubs.push(onSnapshot(collection(db, 'gamification'), (snap) => {
+          const data: Record<string, any> = {};
+          snap.docs.forEach(doc => { data[doc.id] = doc.data(); });
+          setGamificationData(data);
+        }));
+      }
+
+      setLoading(false);
+      return () => unsubs.forEach(unsub => unsub());
+    }, [isAuthenticated, activeTab]);
 
   const isMentorSynced = (email: string, name: string) => {
     return mentors.some(m => 

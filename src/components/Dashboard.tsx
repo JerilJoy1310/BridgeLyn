@@ -51,6 +51,8 @@ import { Notification, NotificationType } from './Notification';
 
 import RecruiterOnboarding from './RecruiterOnboarding';
 
+import { useUser } from '../contexts/UserContext';
+
 export default function Dashboard({ onBack, userRole, onViewShowcase, user, applicationStatus }: { 
   onBack: () => void, 
   userRole: string | null,
@@ -58,12 +60,15 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
   user: any,
   applicationStatus: 'pending' | 'reviewing' | 'approved' | 'rejected' | null
 }) {
-  const isAdmin = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
+  const { 
+    userData: contextUserData, 
+    isSpecialAdmin, 
+    isAdminRole,
+    isQuotaExceeded
+  } = useUser();
+
+  const isAdmin = isAdminRole;
   const isRecruiter = userRole === 'recruiter' || userRole === 'company';
-  const isSpecialAdmin = 
-    user?.email === 'vuegenixtech@gmail.com' || 
-    user?.email === 'jeriljoyjoseph2000@gmail.com' ||
-    user?.email === 'adminbridgelyn@gmail.com';
   const [searchTerm, setSearchTerm] = useState('');
   const [authorizingId, setAuthorizingId] = useState<string | null>(null);
   const [systemNotification, setSystemNotification] = useState<{ message: string; type: NotificationType } | null>(null);
@@ -94,7 +99,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
   const [activeTab, setActiveTab] = useState<string>('');
   const initialRoleSet = React.useRef(false);
   const [userXP, setUserXP] = useState<any>(null);
-  const [userData, setUserData] = useState<any>(null);
+  const userData = contextUserData;
 
   React.useEffect(() => {
     if (!userRole) return;
@@ -112,56 +117,6 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
 
   React.useEffect(() => {
     if (!user) return;
-
-    const setOnlineStatus = async (status: 'online' | 'offline') => {
-      try {
-        await setDoc(doc(db, 'users', user.uid), {
-          status,
-          lastActive: serverTimestamp()
-        }, { merge: true });
-      } catch (err) {
-        console.warn("Status update failed:", err);
-      }
-    };
-
-    // Set online on mount
-    setOnlineStatus('online');
-
-    // Heartbeat to keep status fresh
-    const heartbeat = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        setOnlineStatus('online');
-      }
-    }, 60000); // Every minute
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        setOnlineStatus('online');
-      }
-    };
-
-    const handleBeforeUnload = () => {
-      // Use navigator.sendBeacon if possible for more reliability, 
-      // but updateDoc might work in many cases or we accept some staleness
-      // Note: Firebase doesn't support sendBeacon directly easily here
-      setOnlineStatus('offline');
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('beforeunload', handleBeforeUnload);
-
-    const unsubUser = onSnapshot(doc(db, 'users', user.uid), (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        setUserData(data);
-      }
-    }, (err) => {
-      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-        console.warn("User data snapshot failed due to quota.");
-      } else {
-        handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
-      }
-    });
 
     const unsubXP = onSnapshot(doc(db, 'gamification', user.uid), (snap) => {
       if (snap.exists()) {
@@ -184,11 +139,6 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
     }
 
     return () => {
-      clearInterval(heartbeat);
-      setOnlineStatus('offline');
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      unsubUser();
       unsubXP();
     };
   }, [user]);

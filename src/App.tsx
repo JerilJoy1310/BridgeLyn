@@ -74,15 +74,29 @@ import OurMentors from './components/OurMentors';
 import MentorCarousel from './components/MentorCarousel';
 import LiveHighway from './components/LiveHighway';
 import ProfessionalVerification from './components/ProfessionalVerification';
-import { auth, signInWithGoogle, logout, db, handleFirestoreError, OperationType } from './firebase';
+import { auth, signInWithGoogle, logout, db } from './firebase';
 import { ADMIN_EMAIL } from './services/emailService';
-import { useAuthState } from 'react-firebase-hooks/auth';
-import { doc, setDoc, getDoc, serverTimestamp, collection, addDoc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { useUser } from './contexts/UserContext';
 import { syncToSheets } from './lib/sheets';
+import { doc, updateDoc } from 'firebase/firestore';
 
 type ViewType = 'landing' | 'dashboard' | 'showcase' | 'eligibility' | 'apply' | 'auth' | 'jobs' | 'resume-checker' | 'admin_portal' | 'mentors';
 
 export default function App() {
+  const { 
+    user, 
+    loading, 
+    isProfileComplete, 
+    isSpecialAdmin, 
+    isAdminRole, 
+    applicationStatus,
+    isQuotaExceeded,
+    setIsQuotaExceeded,
+    quotaError,
+    authError,
+    userData
+  } = useUser();
+
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeMegaMenu, setActiveMegaMenu] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -92,33 +106,12 @@ export default function App() {
     return (saved && allowed.includes(saved as ViewType)) ? (saved as ViewType) : 'landing';
   });
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
-  const [user, loading, error] = useAuthState(auth);
-  const [userRole, setUserRole] = useState<string | null>(null);
-  const [applicationStatus, setApplicationStatus] = useState<'pending' | 'reviewing' | 'approved' | 'rejected' | null>(null);
-  const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
-  const [isAdminWhitelisted, setIsAdminWhitelisted] = useState<boolean>(false);
-  const [isWhitelistLoading, setIsWhitelistLoading] = useState<boolean>(true);
-  const [isQuotaExceeded, setIsQuotaExceeded] = useState<boolean>(false);
   const [authBlockingError, setAuthBlockingError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const handleQuotaExceeded = () => setIsQuotaExceeded(true);
-    window.addEventListener('firestore-quota-exceeded', handleQuotaExceeded);
-    return () => window.removeEventListener('firestore-quota-exceeded', handleQuotaExceeded);
-  }, []);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [showVerificationPopup, setShowVerificationPopup] = useState(false);
-  const [quotaExceededError, setQuotaExceededError] = useState<string | null>(null);
   const [isAdminAuthMode, setIsAdminAuthMode] = useState(false);
   const [authPortalMode, setAuthPortalMode] = useState<'student' | 'mentor' | 'recruiter' | 'admin' | undefined>(undefined);
-
-  useEffect(() => {
-    const handleQuotaExceeded = (e: any) => {
-      setQuotaExceededError(e.detail?.error || "Firestore Quota Exceeded");
-    };
-    window.addEventListener('firestore-quota-exceeded', handleQuotaExceeded);
-    return () => window.removeEventListener('firestore-quota-exceeded', handleQuotaExceeded);
-  }, []);
   const [pendingUserRole, setPendingUserRole] = useState<'mentor' | 'recruiter' | null>(null);
 
   useEffect(() => {
@@ -134,15 +127,7 @@ export default function App() {
 
     if (adminPaths.includes(path)) {
       if (user) {
-        // If already logged in and is a special admin, go straight to portal
-        const isSpecial = 
-          user.email === ADMIN_EMAIL || 
-          user.email === 'jeriljoyjoseph2000@gmail.com' || 
-          user.email === 'adminbridgelyn@gmail.com' ||
-          user.email === 'vuegenixtech@gmail.com' ||
-          isAdminWhitelisted;
-          
-        if (isSpecial) {
+        if (isSpecialAdmin) {
           setView('admin_portal');
         } else {
           setIsAdminAuthMode(true);
@@ -170,40 +155,10 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  useEffect(() => {
-    if (user?.email) {
-      setIsWhitelistLoading(true);
-      const unsub = onSnapshot(doc(db, 'authorized_admins', user.email.toLowerCase()), (snap) => {
-        const whitelisted = snap.exists();
-        setIsAdminWhitelisted(whitelisted);
-        setIsWhitelistLoading(false);
-      }, (err) => {
-        if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
-          console.warn("Whitelist check hit quota limit.");
-          setIsQuotaExceeded(true);
-        } else {
-          console.error("Whitelist check failed:", err);
-        }
-        setIsWhitelistLoading(false);
-      });
-      return () => unsub();
-    } else {
-      setIsAdminWhitelisted(false);
-      setIsWhitelistLoading(false);
-    }
-  }, [user]);
-
   // Reactive Access Enforcement
   useEffect(() => {
-    if (!user || isWhitelistLoading) return;
+    if (!user || loading) return;
 
-    const isSpecialAdmin = 
-      user.email === ADMIN_EMAIL || 
-      user.email === 'jeriljoyjoseph2000@gmail.com' || 
-      user.email === 'adminbridgelyn@gmail.com' ||
-      user.email === 'vuegenixtech@gmail.com' ||
-      isAdminWhitelisted;
-      
     const pendingRole = localStorage.getItem('pending_role');
 
     if (pendingRole === 'admin' && !isSpecialAdmin) {
@@ -211,103 +166,21 @@ export default function App() {
       localStorage.removeItem('pending_role');
       auth.signOut();
     }
-  }, [user, isAdminWhitelisted, isWhitelistLoading]);
+  }, [user, isSpecialAdmin, loading]);
 
   useEffect(() => {
-    if (user) {
-      // 1. User Logic
-      const userRef = doc(db, 'users', user.uid);
-      const unsubUser = onSnapshot(userRef, async (snap) => {
-        const isSpecialAdmin = 
-          (user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) || 
-          (user.email?.toLowerCase() === 'jeriljoyjoseph2000@gmail.com') || 
-          (user.email?.toLowerCase() === 'adminbridgelyn@gmail.com') ||
-          (user.email?.toLowerCase() === 'vuegenixtech@gmail.com') ||
-          isAdminWhitelisted;
-        
-        const pendingRole = localStorage.getItem('pending_role');
-
-        if (!snap.exists()) {
-          const role = isSpecialAdmin ? 'admin' : (pendingRole || 'student');
-          localStorage.removeItem('pending_role');
-
-          const isMentorOrRecruiter = role === 'mentor' || role === 'recruiter';
-
-          const newUser = {
-            uid: user.uid,
-            displayName: user.displayName || 'Super Admin',
-            email: user.email,
-            photoURL: user.photoURL || `https://ui-avatars.com/api/?name=Admin&background=random`,
-            role, 
-            status: 'online',
-            lastActive: serverTimestamp(),
-            createdAt: serverTimestamp(),
-            isAuthorized: !isMentorOrRecruiter,
-            applicationSubmitted: false,
-            approvalStatus: isMentorOrRecruiter ? 'pending' : 'approved'
-          };
-          await setDoc(userRef, newUser);
-          setUserRole(role);
-        } else {
-          const data = snap.data();
-          if (data.status !== 'online') {
-            updateDoc(userRef, { 
-              status: 'online',
-              lastActive: serverTimestamp()
-            }).catch(() => {});
-          }
-          
-          setUserRole(data.role);
-
-          if (data.role === 'mentor' || data.role === 'recruiter') {
-            if (!data.applicationSubmitted) {
-              setPendingUserRole(data.role as any);
-              setShowVerificationPopup(true);
-            } else {
-              setApplicationStatus(data.approvalStatus || 'pending');
-            }
-          } else {
-            setApplicationStatus('approved');
-          }
-
-          const isCurrentAdmin = data.role === 'admin' || data.role === 'super_admin' || data.role === 'editor';
-          if (isSpecialAdmin && (!isCurrentAdmin || !data.isAuthorized)) {
-            const finalRole = data.role === 'super_admin' ? 'super_admin' : 'admin';
-            updateDoc(userRef, { role: finalRole, isAuthorized: true }).catch(() => {});
-          } else if (!isSpecialAdmin && isCurrentAdmin && data.role !== 'editor') {
-            updateDoc(userRef, { role: 'student', isAuthorized: true }).catch(() => {});
-          }
+    if (user && userData) {
+      const data = userData;
+      if (data.role === 'mentor' || data.role === 'recruiter') {
+        if (!data.applicationSubmitted) {
+          setPendingUserRole(data.role as any);
+          setShowVerificationPopup(true);
         }
-      }, (err) => {
-        handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
-      });
-
-      // 2. Profile Logic
-      const profileRef = doc(db, 'profiles', user.uid);
-      const unsubProfile = onSnapshot(profileRef, (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          const isComplete = !!(data.name && data.personalEmail && data.phoneNumber && data.role);
-          setIsProfileComplete(isComplete);
-        } else {
-          setIsProfileComplete(false);
-        }
-      }, (err) => {
-        handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`);
-      });
-
-      return () => {
-        unsubUser();
-        unsubProfile();
-      };
-    } else {
-      setUserRole(null);
-      setIsProfileComplete(true);
-      setApplicationStatus(null);
+      }
+    } else if (!user) {
+      setPendingUserRole(null);
     }
-  }, [user, isAdminWhitelisted]);
-
-  const isAdminRole = userRole === 'admin' || userRole === 'super_admin' || userRole === 'editor';
+  }, [user, userData]);
 
   useEffect(() => {
     if (!user) return;
@@ -366,15 +239,28 @@ export default function App() {
               <h1 className="text-2xl font-black uppercase tracking-tighter text-white">System Overload</h1>
               <p className="text-slate-400 text-sm leading-relaxed">
                 We've reached our daily database quota. This usually resets every 24 hours.
-                <span className="block mt-2 font-bold text-blue-400">Services will resume automatically. Please check back shortly.</span>
               </p>
+              {quotaError && (
+                <div className="p-4 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-500 font-mono text-left break-words">
+                  {quotaError}
+                </div>
+              )}
+              <p className="text-blue-400 font-bold text-sm">Services will resume automatically. Please check back shortly.</p>
             </div>
-            <button 
-              onClick={() => window.location.reload()}
-              className="px-8 py-4 bg-white text-black font-black uppercase text-[10px] tracking-widest rounded-2xl hover:bg-slate-200 transition-all"
-            >
-              Check Availability
-            </button>
+            <div className="flex flex-col gap-3">
+              <button 
+                onClick={() => window.location.reload()}
+                className="w-full py-4 bg-white text-black font-black uppercase text-[10px] tracking-widest rounded-2xl hover:bg-slate-200 transition-all shadow-xl shadow-white/5"
+              >
+                Check Availability
+              </button>
+              <button 
+                onClick={() => setIsQuotaExceeded(false)}
+                className="w-full py-4 bg-white/5 text-slate-400 font-black uppercase text-[10px] tracking-widest rounded-2xl hover:bg-white/10 transition-all"
+              >
+                Continue Anyway (Experimental)
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -445,7 +331,7 @@ export default function App() {
           >
             <Dashboard 
               onBack={() => setView('landing')} 
-              userRole={userRole} 
+              userRole={userData?.role} 
               user={user}
               applicationStatus={applicationStatus}
               onViewShowcase={(uid) => {
@@ -628,11 +514,11 @@ export default function App() {
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           >
       {/* Auth Error Banner */}
-      {error && (
-        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md px-6">
+      {authError && (
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[100] w-full max-md px-6">
           <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm font-bold flex items-center gap-3 backdrop-blur-xl shadow-2xl">
             <X className="w-5 h-5 flex-shrink-0" />
-            <p>Authentication Error: {error.message}. Please check if your domain is authorized in Firebase Console.</p>
+            <p>Authentication Error: {authError.message}. Please check if your domain is authorized in Firebase Console.</p>
           </div>
         </div>
       )}
@@ -1132,38 +1018,6 @@ export default function App() {
 
       {/* Platform Disclaimer */}
       <PlatformDisclaimer />
-
-      {/* Quota Exceeded Notification Overlay */}
-      <AnimatePresence>
-        {quotaExceededError && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 50 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 50 }}
-            className="fixed bottom-24 left-6 right-6 md:left-auto md:right-8 md:w-[400px] bg-rose-500 text-white p-6 rounded-[32px] shadow-2xl z-[200] border border-white/20"
-          >
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                <LucideIcons.AlertTriangle className="w-6 h-6" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="font-bold text-lg">Daily Limit Reached</h3>
-                <p className="text-xs text-rose-100 leading-relaxed font-medium">
-                  {quotaExceededError}
-                </p>
-                <div className="pt-2">
-                  <button 
-                    onClick={() => setQuotaExceededError(null)}
-                    className="px-4 py-2 bg-white text-rose-600 rounded-xl text-xs font-bold hover:bg-rose-50 transition-colors"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* About the Creator */}
       <AboutCreator />
