@@ -12,6 +12,9 @@ interface UserContextType {
   userData: DocumentData | null;
   profileData: DocumentData | null;
   isAdminWhitelisted: boolean;
+  isMentorAuthorized: boolean;
+  isRecruiterAuthorized: boolean;
+  isStudentAuthorized: boolean;
   isProfileComplete: boolean;
   isSpecialAdmin: boolean;
   isAdminRole: boolean;
@@ -38,6 +41,15 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [isAdminWhitelisted, setIsAdminWhitelisted] = useState<boolean>(() => {
     return localStorage.getItem('is_admin_whitelisted') === 'true';
   });
+  const [isMentorAuthorized, setIsMentorAuthorized] = useState<boolean>(() => {
+    return localStorage.getItem('is_mentor_authorized') === 'true';
+  });
+  const [isRecruiterAuthorized, setIsRecruiterAuthorized] = useState<boolean>(() => {
+    return localStorage.getItem('is_recruiter_authorized') === 'true';
+  });
+  const [isStudentAuthorized, setIsStudentAuthorized] = useState<boolean>(() => {
+    return localStorage.getItem('is_student_authorized') === 'true';
+  });
   const [isQuotaExceeded, setIsQuotaExceeded] = useState(false);
   const [quotaError, setQuotaError] = useState<string | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
@@ -57,15 +69,50 @@ export function UserProvider({ children }: { children: ReactNode }) {
       setUserData(null);
       setProfileData(null);
       setIsAdminWhitelisted(false);
+      setIsMentorAuthorized(false);
+      setIsRecruiterAuthorized(false);
+      setIsStudentAuthorized(false);
       setIsInitialized(true);
       return;
     }
 
-    // 1. Whitelist Listener
-    const unsubWhitelist = onSnapshot(doc(db, 'authorized_admins', user.email?.toLowerCase() || 'none'), (snap) => {
+    const email = user.email?.toLowerCase() || 'none';
+
+    // 1. Whitelist Listeners
+    const unsubWhitelist = onSnapshot(doc(db, 'authorized_admins', email), (snap) => {
       const isWhite = snap.exists();
       setIsAdminWhitelisted(isWhite);
       localStorage.setItem('is_admin_whitelisted', String(isWhite));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
+        setIsQuotaExceeded(true);
+      }
+    });
+
+    const unsubMentorWhite = onSnapshot(doc(db, 'authorized_mentors', email), (snap) => {
+      const isAuth = snap.exists();
+      setIsMentorAuthorized(isAuth);
+      localStorage.setItem('is_mentor_authorized', String(isAuth));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
+        setIsQuotaExceeded(true);
+      }
+    });
+
+    const unsubRecruiterWhite = onSnapshot(doc(db, 'authorized_recruiters', email), (snap) => {
+      const isAuth = snap.exists();
+      setIsRecruiterAuthorized(isAuth);
+      localStorage.setItem('is_recruiter_authorized', String(isAuth));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
+        setIsQuotaExceeded(true);
+      }
+    });
+
+    const unsubStudentWhite = onSnapshot(doc(db, 'authorized_students', email), (snap) => {
+      const isAuth = snap.exists();
+      setIsStudentAuthorized(isAuth);
+      localStorage.setItem('is_student_authorized', String(isAuth));
     }, (err) => {
       if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
         setIsQuotaExceeded(true);
@@ -109,6 +156,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
     setIsInitialized(true);
     return () => {
       unsubWhitelist();
+      unsubMentorWhite();
+      unsubRecruiterWhite();
+      unsubStudentWhite();
       unsubUser();
       unsubProfile();
     };
@@ -134,6 +184,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
       userData, 
       profileData, 
       isAdminWhitelisted, 
+      isMentorAuthorized,
+      isRecruiterAuthorized,
+      isStudentAuthorized,
       isProfileComplete,
       isSpecialAdmin,
       isAdminRole,

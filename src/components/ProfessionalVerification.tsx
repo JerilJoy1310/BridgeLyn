@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { doc, setDoc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { useUser } from '../contexts/UserContext';
 
 interface ProfessionalVerificationProps {
   role: 'mentor' | 'recruiter';
@@ -27,11 +28,14 @@ interface ProfessionalVerificationProps {
 }
 
 const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ role, onComplete, onCancel }) => {
+  const { isMentorAuthorized, isRecruiterAuthorized } = useUser();
   const [loading, setLoading] = useState(false);
   const [checkingExisting, setCheckingExisting] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   
+  const isAuthorized = role === 'mentor' ? isMentorAuthorized : isRecruiterAuthorized;
+
   const [formData, setFormData] = useState({
     fullName: auth.currentUser?.displayName || '',
     officialEmail: auth.currentUser?.email || '',
@@ -79,6 +83,11 @@ const ProfessionalVerification: React.FC<ProfessionalVerificationProps> = ({ rol
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth.currentUser) return;
+
+    if (!isAuthorized) {
+      setError(`ACCESS DENIED: Your email (${auth.currentUser.email}) is not whitelisted for ${role} access. Please contact the Governance team.`);
+      return;
+    }
 
     setError(null);
 

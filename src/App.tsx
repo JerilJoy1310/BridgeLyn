@@ -89,6 +89,9 @@ export default function App() {
     isProfileComplete, 
     isSpecialAdmin, 
     isAdminRole, 
+    isMentorAuthorized,
+    isRecruiterAuthorized,
+    isStudentAuthorized,
     applicationStatus,
     isQuotaExceeded,
     setIsQuotaExceeded,
@@ -160,13 +163,36 @@ export default function App() {
     if (!user || loading) return;
 
     const pendingRole = localStorage.getItem('pending_role');
+    const actualRole = userData?.role;
 
-    if (pendingRole === 'admin' && !isSpecialAdmin) {
-      setAuthBlockingError("ACCESS DENIED: Your email is not authorized for administrative access. Please contact the Super Admin to be whitelisted.");
+    // Admin Check
+    if ((pendingRole === 'admin' || actualRole === 'admin' || actualRole === 'super_admin') && !isSpecialAdmin) {
+       // Allow super_admin bootstrap
+       const isBootstrap = user.email?.toLowerCase() === 'jeriljoyjoseph2000@gmail.com';
+       if (!isBootstrap) {
+          setAuthBlockingError("ACCESS DENIED: Your email is not authorized for administrative access. Please contact the Super Admin team to be whitelisted.");
+          localStorage.removeItem('pending_role');
+          auth.signOut();
+          return;
+       }
+    }
+
+    // Mentor Check
+    if ((pendingRole === 'mentor' || actualRole === 'mentor') && !isMentorAuthorized) {
+      setAuthBlockingError("ACCESS DENIED: Your domain is not recognized in our authorized Mentor directory. Access to the Mentor Portal requires pre-authorization via the Governance Terminal.");
       localStorage.removeItem('pending_role');
       auth.signOut();
+      return;
     }
-  }, [user, isSpecialAdmin, loading]);
+
+    // Recruiter Check
+    if ((pendingRole === 'recruiter' || actualRole === 'recruiter') && !isRecruiterAuthorized) {
+      setAuthBlockingError("ACCESS DENIED: Partner verification failed. Your email is not whitelisted for Recruiter access. Please contact our Partnerships team.");
+      localStorage.removeItem('pending_role');
+      auth.signOut();
+      return;
+    }
+  }, [user, isSpecialAdmin, isMentorAuthorized, isRecruiterAuthorized, loading, userData?.role]);
 
   useEffect(() => {
     if (user && userData) {

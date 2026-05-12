@@ -124,7 +124,7 @@ export default function Conferences() {
         const data = await aiService.fetchLiveEvents();
         if (data && data.length > 0) {
           // Adapt AI data to Conference interface if needed
-          const adaptedData = data.map((item: any) => ({
+          const adaptedData = data.map((item: any, idx: number) => ({
             id: item.id || String(Math.random()),
             title: item.title || item.name,
             date: item.date || 'TBA',
@@ -132,7 +132,13 @@ export default function Conferences() {
             type: (item.type as any) || 'Online',
             category: (item.category as any) || 'Technical',
             region: (item.region as any) || (Math.random() > 0.5 ? 'India' : 'International'),
-            banner: item.banner || `https://images.unsplash.com/photo-1540575861501-7ce0e220bed1?auto=format&fit=crop&q=80&w=2070`,
+            banner: item.banner || [
+              'https://images.unsplash.com/photo-1540575861501-7ce0e220bed1?auto=format&fit=crop&q=80&w=2070',
+              'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&q=80&w=2070',
+              'https://images.unsplash.com/photo-1475721027187-402474426028?auto=format&fit=crop&q=80&w=2070',
+              'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&q=80&w=2070',
+              'https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&q=80&w=2070'
+            ][idx % 5],
             link: item.link || '#'
           }));
           setLiveConferences(adaptedData);
