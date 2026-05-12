@@ -827,7 +827,7 @@ export default function SuperAdminPortal() {
           <button 
             onClick={() => setActiveTab('authorizations')}
             className={`p-4 rounded-2xl transition-all ${activeTab === 'authorizations' ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
-            title="Global Whitelists"
+            title="ID Governance (Mentors/Recruiters/Students)"
           >
             <ShieldCheck className="w-6 h-6" />
           </button>
@@ -921,7 +921,7 @@ export default function SuperAdminPortal() {
           className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'authorizations' ? 'text-emerald-400' : 'text-slate-500'}`}
         >
           <ShieldCheck className="w-5 h-5" />
-          <span className="text-[7px] font-black uppercase tracking-widest">Whitelist</span>
+          <span className="text-[7px] font-black uppercase tracking-widest">Governance</span>
         </button>
         <button 
           onClick={() => setIsAuthenticated(false)}
@@ -1591,15 +1591,23 @@ export default function SuperAdminPortal() {
                   <h2 className="text-3xl font-bold flex items-center gap-3">
                     <Users className="w-8 h-8 text-blue-400" /> Active Recruiter Matrix
                   </h2>
-                  <div className="relative group w-full md:w-96">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                    <input 
-                      type="text"
-                      placeholder="Search recruiters..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
-                    />
+                  <div className="flex items-center gap-4">
+                    <button 
+                      onClick={() => { setActiveTab('authorizations'); setAuthSubTab('recruiter'); }}
+                      className="px-6 py-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase tracking-widest shadow-xl flex items-center gap-2"
+                    >
+                      <Briefcase className="w-4 h-4" /> Authorize New Recruiter
+                    </button>
+                    <div className="relative group w-full md:w-96">
+                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                      <input 
+                        type="text"
+                        placeholder="Search recruiters..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -1795,20 +1803,28 @@ export default function SuperAdminPortal() {
               exit={{ opacity: 0, y: -20 }}
               className="space-y-8"
             >
-              <div className="flex items-center justify-between mb-8 pb-4 border-b border-white/5">
+              <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 pb-4 border-b border-white/5 gap-6">
                 <h2 className="text-2xl font-bold flex items-center gap-3">
                   <UserCheck className="w-6 h-6 text-blue-400" /> Public Mentor Directory
                 </h2>
-                <button 
-                  onClick={() => {
-                    setEditingMentor(null);
-                    setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '', email: '', rank: 0 });
-                    setIsMentorModalOpen(true);
-                  }}
-                  className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2"
-                >
-                  <Users className="w-4 h-4" /> Add Mentor
-                </button>
+                <div className="flex items-center gap-3">
+                  <button 
+                    onClick={() => { setActiveTab('authorizations'); setAuthSubTab('mentor'); }}
+                    className="px-6 py-3 rounded-2xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/20 font-black uppercase text-[10px] tracking-widest hover:bg-indigo-600 hover:text-white shadow-xl flex items-center gap-2 transition-all"
+                  >
+                    <ShieldCheck className="w-4 h-4" /> Whitelist Mentor
+                  </button>
+                  <button 
+                    onClick={() => {
+                      setEditingMentor(null);
+                      setMentorFormData({ name: '', title: '', description: '', image: '', linkedin: '', company: '', email: '', rank: 0 });
+                      setIsMentorModalOpen(true);
+                    }}
+                    className="px-6 py-3 rounded-2xl bg-blue-600 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-500 shadow-xl flex items-center gap-2 transition-all"
+                  >
+                    <Users className="w-4 h-4" /> Add Public Mentor
+                  </button>
+                </div>
               </div>
 
               {/* Mentor Grid */}
