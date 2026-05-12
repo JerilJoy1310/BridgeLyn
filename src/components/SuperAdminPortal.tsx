@@ -32,8 +32,11 @@ import {
   Upload,
   X,
   Sparkles,
-  Zap
+  Zap,
+  FileUp
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import Papa from 'papaparse';
 import { Notification, NotificationType } from './Notification';
 import { sendEmail } from '../services/emailService';
 import { analyzeCandidate } from '../services/aiService';
@@ -577,6 +580,69 @@ export default function SuperAdminPortal() {
     }
   };
 
+  const handleBulkUpload = async (file: File, type: 'mentor' | 'recruiter' | 'student') => {
+    try {
+      setUiNotification({ message: 'Processing file...', type: 'info' });
+      
+      const fileExt = file.name.split('.').pop()?.toLowerCase();
+      let emails: string[] = [];
+
+      if (fileExt === 'csv') {
+        const text = await file.text();
+        const result = Papa.parse(text, { header: true });
+        emails = result.data
+          .map((row: any) => row.email || row.Email || row['Email Address'] || Object.values(row)[0])
+          .filter(e => e && typeof e === 'string' && e.includes('@'))
+          .map(e => e.trim().toLowerCase());
+      } else if (fileExt === 'xlsx' || fileExt === 'xls') {
+        const buffer = await file.arrayBuffer();
+        const workbook = XLSX.read(buffer);
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const data: any[] = XLSX.utils.sheet_to_json(firstSheet);
+        emails = data
+          .map((row: any) => row.email || row.Email || row['Email Address'] || Object.values(row)[0])
+          .filter(e => e && typeof e === 'string' && e.includes('@'))
+          .map(e => e.trim().toLowerCase());
+      } else {
+        throw new Error('Unsupported file format. Please use CSV or Excel.');
+      }
+
+      const uniqueEmails = Array.from(new Set(emails));
+      if (uniqueEmails.length === 0) {
+        throw new Error('No valid emails found in the file. Ensure you have an "email" column.');
+      }
+
+      setUiNotification({ message: `Authorizing ${uniqueEmails.length} accounts...`, type: 'info' });
+      
+      const collectionName = type === 'mentor' ? 'authorized_mentors' : 
+                          type === 'recruiter' ? 'authorized_recruiters' : 'authorized_students';
+
+      // Use a loop to satisfy rules (Firestore limit is 500 per batch usually, but individual setDocs are fine here since it's an admin tool)
+      let count = 0;
+      for (const email of uniqueEmails) {
+        try {
+          await setDoc(doc(db, collectionName, email), {
+            email,
+            addedBy: auth.currentUser?.email || 'SuperAdmin',
+            createdAt: serverTimestamp()
+          });
+          count++;
+        } catch (e) {
+          console.error(`Failed to authorize ${email}:`, e);
+        }
+      }
+
+      setUiNotification({ 
+        message: `Successfully authorized ${count} ${type}s.`, 
+        type: count > 0 ? 'success' : 'error' 
+      });
+
+    } catch (err) {
+      console.error("Bulk upload error:", err);
+      setUiNotification({ message: err instanceof Error ? err.message : 'Bulk upload failed.', type: 'error' });
+    }
+  };
+
   const handleAddAuthorizedStudent = async (email: string) => {
     const e = email.trim().toLowerCase();
     if (!e || !e.includes('@')) {
@@ -619,53 +685,6 @@ export default function SuperAdminPortal() {
       await deleteDoc(doc(db, 'authorized_students', email.toLowerCase()));
     }
   };
-
-  const handleBulkUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'mentor' | 'recruiter' | 'student') => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const text = event.target?.result as string;
-      const emails = text.split(/[\n,\r]+/).map(email => email.trim().toLowerCase()).filter(email => email && email.includes('@'));
-      
-      if (emails.length === 0) {
-        setUiNotification({ message: 'No valid email addresses found in file.', type: 'error' });
-        return;
-      }
-
-      let collectionName = '';
-      if (type === 'mentor') collectionName = 'authorized_mentors';
-      else if (type === 'recruiter') collectionName = 'authorized_recruiters';
-      else if (type === 'student') collectionName = 'authorized_students';
-
-      setUiNotification({ message: `Processing ${emails.length} emails...`, type: 'info' });
-
-      const chunkSize = 500;
-      let processed = 0;
-
-      for (let i = 0; i < emails.length; i += chunkSize) {
-        const chunk = emails.slice(i, i + chunkSize);
-        try {
-          await Promise.all(chunk.map(email => 
-            setDoc(doc(db, collectionName, email), {
-              email,
-              addedBy: auth.currentUser?.email || 'SuperAdmin',
-              createdAt: serverTimestamp()
-            })
-          ));
-          processed += chunk.length;
-        } catch (err) {
-          console.error(`Error in bulk chunk ${i}:`, err);
-        }
-      }
-
-      setUiNotification({ message: `Success: ${processed} ${type}s authorized.`, type: 'success' });
-      e.target.value = '';
-    };
-    reader.readAsText(file);
-  };
-   
 
   const handleMarkHandled = async (id: string) => {
     await updateDoc(doc(db, 'system_notifications', id), {
@@ -2300,9 +2319,15 @@ export default function SuperAdminPortal() {
                        </form>
                        <div className="flex items-center gap-3">
                           <label className="cursor-pointer group">
-                             <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => handleBulkUpload(e, 'mentor')} />
-                             <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 flex items-center justify-center gap-2">
-                                <ShieldCheck className="w-4 h-4 text-indigo-400" /> Bulk Add
+                             <input type="file" accept=".csv,.xlsx,.xls" className="hidden" 
+                               onChange={(e) => {
+                                 const file = e.target.files?.[0];
+                                 if (file) handleBulkUpload(file, 'mentor');
+                                 e.target.value = '';
+                               }} 
+                             />
+                             <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 flex items-center justify-center gap-2 transition-all">
+                                <FileUp className="w-4 h-4 text-indigo-400" /> Bulk Add
                              </div>
                           </label>
                        </div>
@@ -2362,9 +2387,15 @@ export default function SuperAdminPortal() {
                        </form>
                        <div className="flex items-center gap-3">
                           <label className="cursor-pointer group">
-                             <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => handleBulkUpload(e, 'recruiter')} />
-                             <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 flex items-center justify-center gap-2">
-                                <ShieldCheck className="w-4 h-4 text-blue-400" /> Bulk Add
+                             <input type="file" accept=".csv,.xlsx,.xls" className="hidden" 
+                               onChange={(e) => {
+                                 const file = e.target.files?.[0];
+                                 if (file) handleBulkUpload(file, 'recruiter');
+                                 e.target.value = '';
+                               }} 
+                             />
+                             <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 flex items-center justify-center gap-2 transition-all">
+                                <FileUp className="w-4 h-4 text-blue-400" /> Bulk Add
                              </div>
                           </label>
                        </div>
@@ -2424,9 +2455,15 @@ export default function SuperAdminPortal() {
                        </form>
                        <div className="flex items-center gap-3">
                           <label className="cursor-pointer group">
-                             <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => handleBulkUpload(e, 'student')} />
-                             <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 flex items-center justify-center gap-2">
-                                <ShieldCheck className="w-4 h-4 text-emerald-400" /> Bulk Add
+                             <input type="file" accept=".csv,.xlsx,.xls" className="hidden" 
+                               onChange={(e) => {
+                                 const file = e.target.files?.[0];
+                                 if (file) handleBulkUpload(file, 'student');
+                                 e.target.value = '';
+                               }} 
+                             />
+                             <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 flex items-center justify-center gap-2 transition-all">
+                                <FileUp className="w-4 h-4 text-emerald-400" /> Bulk Add
                              </div>
                           </label>
                        </div>
