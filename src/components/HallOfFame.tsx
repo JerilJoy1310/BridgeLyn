@@ -14,7 +14,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { collection, query, orderBy, limit, onSnapshot, where } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, handleFirestoreError, OperationType } from '../firebase';
 
 interface LeaderboardUser {
   id: string;
@@ -53,7 +53,18 @@ export default function HallOfFame({ onAction }: { onAction: () => void }) {
       setUsers(topUsers);
       setLoading(false);
     }, (err) => {
-      console.error("Hall of Fame fetch error:", err);
+      const errorMessage = err.message.toLowerCase();
+      if (errorMessage.includes('quota exceeded') || errorMessage.includes('resource-exhausted')) {
+        console.warn("Hall of Fame Quota Exceeded. Using cached/empty data.");
+        // We could provide hardcoded fallback users here if we wanted
+        setUsers([
+          { id: 'f1', name: 'Arjun Mehta', xp: 9500, level: 10, role: 'student' },
+          { id: 'f2', name: 'Sara Khan', xp: 8200, level: 8, role: 'student' },
+          { id: 'f3', name: 'Vikram Singh', xp: 7800, level: 7, role: 'student' }
+        ]);
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'gamification');
+      }
       setLoading(false);
     });
 
@@ -75,7 +86,7 @@ export default function HallOfFame({ onAction }: { onAction: () => void }) {
             The <span className="text-gradient-blue text-italic italic">Hall of Fame</span>
           </h2>
           <p className="text-lg text-slate-400 font-medium leading-relaxed max-w-2xl mx-auto">
-            Recognizing the top performers in the Bridgelyn ecosystem. Ranks are determined by verified contributions, skill assessments, and industry engagement.
+            Showcasing the top 1% of the Bridgelyn ecosystem. Ranks are determined by verified contributions, skill assessments, and industry-grade engagement levels.
           </p>
         </div>
 
@@ -160,12 +171,17 @@ export default function HallOfFame({ onAction }: { onAction: () => void }) {
                         </div>
                       </td>
                       <td className="px-10 py-8 text-right">
-                        <button 
-                          onClick={onAction}
-                          className="px-6 py-3 rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-600 hover:border-blue-600 transition-all shadow-xl group/btn"
-                        >
-                          Showcase <ExternalLink className="w-3 h-3 inline ml-2 group-hover/btn:translate-x-1 transition-transform" />
-                        </button>
+                        <div className="flex flex-col items-end gap-1">
+                          <button 
+                            onClick={onAction}
+                            className="px-6 py-3 rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest hover:bg-blue-600 hover:border-blue-600 transition-all shadow-xl group/btn"
+                          >
+                            Showcase <ExternalLink className="w-3 h-3 inline ml-2 group-hover/btn:translate-x-1 transition-transform" />
+                          </button>
+                          {user.level >= 8 && (
+                            <span className="text-[7px] font-black text-indigo-400 uppercase tracking-widest mt-1 animate-pulse">Assign as Mentor</span>
+                          )}
+                        </div>
                       </td>
                     </motion.tr>
                   ))}
@@ -178,17 +194,17 @@ export default function HallOfFame({ onAction }: { onAction: () => void }) {
         {/* Milestone Path */}
         <div className="mt-20 grid grid-cols-2 md:grid-cols-4 gap-6">
           {[
-            { lvl: 2, title: 'Explorer', xp: '1,000 XP', icon: Zap },
-            { lvl: 5, title: 'Lead Status', xp: '5,000 XP', icon: Shield },
-            { lvl: 8, title: 'Mentor Access', xp: '8,000 XP', icon: UserCheck },
-            { lvl: 10, title: 'Elite Legend', xp: '10,000 XP', icon: Trophy }
+            { lvl: 2, title: 'Rise of Talent', xp: '1,000 XP', icon: Zap, color: 'blue' },
+            { lvl: 5, title: 'Lead Status', xp: '4,000 XP', icon: Shield, color: 'emerald' },
+            { lvl: 8, title: 'Mentor Network', xp: '7,000 XP', icon: UserCheck, color: 'indigo' },
+            { lvl: 10, title: 'Elite Legend', xp: '9,000 XP', icon: Trophy, color: 'yellow' }
           ].map((item) => (
             <div key={item.lvl} className="p-8 rounded-[40px] bg-white/5 border border-white/5 hover:bg-white/10 transition-all group overflow-hidden relative">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-blue-600/5 rounded-full -translate-y-12 translate-x-12 blur-2xl group-hover:bg-blue-600/20 transition-all" />
+              <div className={`absolute top-0 right-0 w-24 h-24 bg-${item.color}-600/5 rounded-full -translate-y-12 translate-x-12 blur-2xl group-hover:bg-${item.color}-600/20 transition-all`} />
               <div className="w-14 h-14 rounded-2xl bg-slate-800 flex items-center justify-center mb-6 text-slate-500 group-hover:bg-blue-600 group-hover:text-white transition-all">
                 <item.icon className="w-7 h-7" />
               </div>
-              <div className="text-[10px] font-black text-blue-400 uppercase tracking-[0.3em] mb-2">Milestone Tier {item.lvl}</div>
+              <div className={`text-[10px] font-black text-${item.color}-400 uppercase tracking-[0.3em] mb-2`}>Milestone Tier {item.lvl}</div>
               <h4 className="text-2xl font-bold text-white mb-1">{item.title}</h4>
               <p className="text-slate-500 text-xs font-bold font-mono">{item.xp}</p>
             </div>

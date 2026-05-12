@@ -102,6 +102,11 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
       setMentors(mentorData);
       setLoading(false);
     }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("OurMentors snapshot failed due to quota.");
+        setLoading(false);
+        return;
+      }
       console.warn("Ordered fetch failed, falling back to client-side sort:", err);
       // Fallback in case of missing index or data inconsistencies 
       onSnapshot(collection(db, 'mentors'), (snap) => {
@@ -112,6 +117,12 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
           return ra - rb;
         }));
         setLoading(false);
+      }, (err2) => {
+        if (err2.message.toLowerCase().includes('quota exceeded') || err2.message.toLowerCase().includes('resource-exhausted')) {
+          setLoading(false);
+        } else {
+          handleFirestoreError(err2, OperationType.GET, 'mentors');
+        }
       });
     });
     return () => unsub();

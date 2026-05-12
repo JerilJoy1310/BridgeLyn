@@ -408,6 +408,12 @@ service cloud.firestore {
       allow write: if isSuperAdmin();
     }
 
+    // Authorized Student Whitelist
+    match /authorized_students/{email} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin();
+    }
+
     // Public Mentors Collection
     match /mentors/{mentorId} {
       function isValidMentor(data) {

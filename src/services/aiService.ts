@@ -76,9 +76,23 @@ const FALLBACK_EVENTS: TechEvent[] = [
 const handleAIError = (error: any, type: string) => {
   if (error && error.message && error.message.includes("429")) {
     console.warn(`Quota exceeded for AI ${type}, serving fallback data. Error:`, error.message);
+    // Set a cool-down in localStorage to prevent spamming the API when quota is out
+    localStorage.setItem(`ai_cooldown_${type.toLowerCase()}`, (Date.now() + 3600000).toString()); // 1 hour cool-down
   } else {
     console.error(`AI ${type} Error:`, error);
   }
+};
+
+const isCoolingDown = (type: string) => {
+  try {
+    const coolDownUntil = localStorage.getItem(`ai_cooldown_${type.toLowerCase()}`);
+    if (coolDownUntil && Date.now() < parseInt(coolDownUntil)) {
+      return true;
+    }
+  } catch (e) {
+    console.warn("Storage check failed", e);
+  }
+  return false;
 };
 
 // Simple Service Cache
@@ -100,6 +114,11 @@ const setCachedData = (key: string, data: any) => {
 export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
   const cached = getCachedData("achievements");
   if (cached) return cached;
+
+  if (isCoolingDown("Achievements")) {
+    console.log("AI Achievements is cooling down, using fallback.");
+    return FALLBACK_ACHIEVEMENTS;
+  }
 
   if (!process.env.GEMINI_API_KEY) {
     console.warn("GEMINI_API_KEY missing");
@@ -146,6 +165,11 @@ export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
 export const fetchLiveEvents = async (): Promise<TechEvent[]> => {
   const cached = getCachedData("events");
   if (cached) return cached;
+
+  if (isCoolingDown("Events")) {
+    console.log("AI Events is cooling down, using fallback.");
+    return FALLBACK_EVENTS;
+  }
 
   if (!process.env.GEMINI_API_KEY) {
     console.warn("GEMINI_API_KEY missing");
@@ -212,6 +236,11 @@ export const fetchLiveJobs = async (customQuery: string = "Entry level software 
   const cacheKey = `jobs_${customQuery}`;
   const cached = getCachedData(cacheKey);
   if (cached) return cached;
+
+  if (isCoolingDown("Jobs")) {
+    console.log("AI Jobs is cooling down, using fallback.");
+    return FALLBACK_JOBS;
+  }
 
   if (!process.env.GEMINI_API_KEY) {
     console.warn("GEMINI_API_KEY missing");

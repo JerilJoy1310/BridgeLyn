@@ -62,7 +62,11 @@ export default function MyTasks() {
       }));
       setLoading(false);
     }, (err) => {
-      console.error("Task sync error:", err);
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("MyTasks: Quota exceeded, skipping real-time task sync.");
+      } else {
+        console.error("Task sync error:", err);
+      }
       setLoading(false);
     });
 

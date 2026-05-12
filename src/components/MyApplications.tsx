@@ -52,6 +52,12 @@ export default function MyApplications() {
           message: doc.data().message
         }));
         updateApps(conns, 'mentor_connection');
+      }, (err) => {
+        if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+          console.warn("MyApplications: Quota exceeded for connections.");
+        } else {
+          handleFirestoreError(err, OperationType.GET, 'connection_requests');
+        }
       }
     );
 
@@ -70,6 +76,12 @@ export default function MyApplications() {
           roleTitle: doc.data().roleTitle
         }));
         updateApps(projs, 'project_role');
+      }, (err) => {
+        if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+          console.warn("MyApplications: Quota exceeded for project apps.");
+        } else {
+          handleFirestoreError(err, OperationType.GET, 'project_applications');
+        }
       }
     );
 
@@ -86,6 +98,12 @@ export default function MyApplications() {
           appliedAt: doc.data().createdAt
         }));
         updateApps(inds, 'talent_induction');
+      }, (err) => {
+        if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+          console.warn("MyApplications: Quota exceeded for inductions.");
+        } else {
+          handleFirestoreError(err, OperationType.GET, 'applications');
+        }
       }
     );
 

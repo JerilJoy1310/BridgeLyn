@@ -187,7 +187,13 @@ export default function AdminPortal() {
         } else if (activeView === 'recruiter_apps') {
           setRecruiterApps(docs.filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
         }
-      }, (err) => handleFirestoreError(err, OperationType.LIST, targetCollection));
+      }, (err) => {
+        if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+          console.warn(`Snapshot for ${targetCollection} failed due to quota.`);
+        } else {
+          handleFirestoreError(err, OperationType.LIST, targetCollection);
+        }
+      });
     }
 
     return () => {

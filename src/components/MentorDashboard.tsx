@@ -79,12 +79,25 @@ export default function MentorDashboard({ user }: { user: any }) {
     const unsubConn = onSnapshot(qConn, (snap) => {
       setConnections(snap.docs.map(d => ({ id: d.id, ...d.data() } as ConnectionRequest)));
       setLoading(false);
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("MentorDashboard: Quota exceeded for connections.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'connection_requests');
+      }
+      setLoading(false);
     });
 
     // Listen to project applications (where current mentor is the creator)
     const qApp = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser.uid));
     const unsubApp = onSnapshot(qApp, (snap) => {
       setApplications(snap.docs.map(d => ({ id: d.id, ...d.data() } as ProjectApplication)));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("MentorDashboard: Quota exceeded for applications.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'project_applications');
+      }
     });
 
     return () => {

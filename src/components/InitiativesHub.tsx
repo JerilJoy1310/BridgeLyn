@@ -89,13 +89,23 @@ export default function InitiativesHub() {
       setInitiatives(projs);
       setLoading(false);
     }, (err) => {
-      handleFirestoreError(err, OperationType.GET, 'collaborative_projects');
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("InitiativesHub: Quota exceeded for projects.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'collaborative_projects');
+      }
       setLoading(false);
     });
 
     const qApps = query(collection(db, 'project_applications'), where('creatorId', '==', auth.currentUser.uid));
     const unsubApps = onSnapshot(qApps, (snap) => {
       setIncomingApplications(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("InitiativesHub: Quota exceeded for applications.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'project_applications');
+      }
     });
 
     return () => {

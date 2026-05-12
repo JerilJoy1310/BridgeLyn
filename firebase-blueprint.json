@@ -458,6 +458,18 @@
       "schema": "SystemNotification",
       "description": "General inbox for admin notifications."
     },
+    "/authorized_mentors/{email}": {
+      "schema": "UserProfile",
+      "description": "Whitelist for mentors."
+    },
+    "/authorized_recruiters/{email}": {
+      "schema": "UserProfile",
+      "description": "Whitelist for recruiters."
+    },
+    "/authorized_students/{email}": {
+      "schema": "UserProfile",
+      "description": "Whitelist for students."
+    },
     "/mentors/{mentorId}": {
       "schema": "Mentor",
       "description": "Public directory of industry mentors."

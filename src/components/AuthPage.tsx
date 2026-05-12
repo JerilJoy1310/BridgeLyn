@@ -115,7 +115,8 @@ export default function AuthPage({ onBack, onSuccess, isAdminMode = false, porta
           onSuccess();
         } catch (err: any) {
           console.error("Auth verification error:", err);
-          setError("Failed to verify account permissions.");
+          const isQuota = err.message?.toLowerCase().includes('quota exceeded') || err.message?.toLowerCase().includes('resource-exhausted');
+          setError(isQuota ? "SIGN-IN SUSPENDED: Database quota exceeded for today. Access will be restored automatically. Please contact the administrator if this persists." : "Failed to verify account permissions.");
           await auth.signOut();
         }
       }

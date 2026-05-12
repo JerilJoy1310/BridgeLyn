@@ -52,7 +52,12 @@ export default function MentorDirectory() {
           }));
           setLoading(false);
         }, (err) => {
-          console.warn("MentorDirectory: Insufficient permissions", err);
+          const errorMsg = err.message.toLowerCase();
+          if (errorMsg.includes('quota exceeded') || errorMsg.includes('resource-exhausted')) {
+            console.warn("MentorDirectory: Quota exceeded, directory updates paused.");
+          } else {
+            console.warn("MentorDirectory: Snapshot error", err);
+          }
           setLoading(false);
         });
         return () => unsub();

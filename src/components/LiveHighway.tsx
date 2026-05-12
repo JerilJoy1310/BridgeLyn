@@ -37,8 +37,13 @@ const LiveHighway: React.FC = () => {
         const q = query(collection(db, 'manual_achievements'), orderBy('createdAt', 'desc'), limit(20));
         const snap = await getDocs(q);
         setManualAchievements(snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as aiService.Achievement)));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.GET, 'manual_achievements');
+      } catch (err: any) {
+        if (err.message?.toLowerCase().includes('quota exceeded') || err.message?.toLowerCase().includes('resource-exhausted')) {
+          console.warn("Manual achievements fetch failed due to quota. Using empty list.");
+          setManualAchievements([]);
+        } else {
+          handleFirestoreError(err, OperationType.GET, 'manual_achievements');
+        }
       }
     };
     fetchManualAchievements();

@@ -46,12 +46,14 @@ export default function SuperAdminPortal() {
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors' | 'recruiters' | 'student-apps' | 'mentor-network' | 'authorized-mentors' | 'authorized-recruiters'>('mentors');
+  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors' | 'recruiters' | 'student-apps' | 'mentor-network' | 'authorizations'>('mentors');
+  const [authSubTab, setAuthSubTab] = useState<'mentor' | 'recruiter' | 'student'>('student');
   const [filterMode, setFilterMode] = useState<'pending' | 'all'>('all');
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [authorizedAdmins, setAuthorizedAdmins] = useState<any[]>([]);
   const [authorizedMentors, setAuthorizedMentors] = useState<any[]>([]);
   const [authorizedRecruiters, setAuthorizedRecruiters] = useState<any[]>([]);
+  const [authorizedStudents, setAuthorizedStudents] = useState<any[]>([]);
   const [mentors, setMentors] = useState<any[]>([]);
   const [allMentors, setAllMentors] = useState<any[]>([]);
   const [achievements, setAchievements] = useState<any[]>([]);
@@ -60,6 +62,7 @@ export default function SuperAdminPortal() {
   const [studentApps, setStudentApps] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
   const [recruiters, setRecruiters] = useState<any[]>([]);
+  const [gamificationData, setGamificationData] = useState<Record<string, any>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [isMentorModalOpen, setIsMentorModalOpen] = useState(false);
   const [isAchievementModalOpen, setIsAchievementModalOpen] = useState(false);
@@ -87,6 +90,7 @@ export default function SuperAdminPortal() {
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newMentorEmail, setNewMentorEmail] = useState('');
   const [newRecruiterEmail, setNewRecruiterEmail] = useState('');
+  const [newStudentEmail, setNewStudentEmail] = useState('');
   const [isAdminAdding, setIsAdminAdding] = useState(false);
   const [uiNotification, setUiNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
@@ -205,41 +209,100 @@ export default function SuperAdminPortal() {
       });
 
       setNotifications(newNotifications);
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Notifications snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'system_notifications');
+      }
     }));
 
     // 2. Admin Team
     unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
       setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.rank || 0) - (a.rank || 0)));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Admins whitelist snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'authorized_admins');
+      }
     }));
 
     // 2.1 Authorized Mentors
     unsubs.push(onSnapshot(collection(db, 'authorized_mentors'), (snap) => {
       setAuthorizedMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Authorized mentors snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'authorized_mentors');
+      }
     }));
 
     // 2.2 Authorized Recruiters
     unsubs.push(onSnapshot(collection(db, 'authorized_recruiters'), (snap) => {
       setAuthorizedRecruiters(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Authorized recruiters snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'authorized_recruiters');
+      }
+    }));
+
+    // 2.3 Authorized Students
+    unsubs.push(onSnapshot(collection(db, 'authorized_students'), (snap) => {
+      setAuthorizedStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Authorized students snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'authorized_students');
+      }
     }));
 
     // 3. Mentor Applications
     unsubs.push(onSnapshot(collection(db, 'mentor_applications'), (snap) => {
       setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Mentor applications snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'mentor_applications');
+      }
     }));
 
     // 4. Recruiter Applications
     unsubs.push(onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
       setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Recruiter applications snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'recruiter_applications');
+      }
     }));
 
     // 4.1 Student Applications (Talent Queue)
     unsubs.push(onSnapshot(collection(db, 'applications'), (snap) => {
       setStudentApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Student applications snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'applications');
+      }
     }));
 
     // 5. Success Stories
     unsubs.push(onSnapshot(collection(db, 'manual_achievements'), (snap) => {
       setAchievements(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Manual achievements snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'manual_achievements');
+      }
     }));
 
     // 6. All Users (Students/Mentors/Recruiters)
@@ -248,6 +311,12 @@ export default function SuperAdminPortal() {
       setStudents(allUsers.filter((u: any) => u.role === 'student'));
       setAllMentors(allUsers.filter((u: any) => u.role === 'mentor'));
       setRecruiters(allUsers.filter((u: any) => u.role === 'recruiter'));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Users snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'users');
+      }
     }));
 
     // 7. Public Mentors Directory
@@ -257,6 +326,27 @@ export default function SuperAdminPortal() {
         const rb = b.rank === 0 || b.rank === undefined ? 999999 : b.rank;
         return ra - rb;
       }));
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Public mentors snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'mentors');
+      }
+    }));
+
+    // 8. Gamification Engine Data
+    unsubs.push(onSnapshot(collection(db, 'gamification'), (snap) => {
+      const data: Record<string, any> = {};
+      snap.docs.forEach(doc => {
+        data[doc.id] = doc.data();
+      });
+      setGamificationData(data);
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Gamification Data snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, 'gamification');
+      }
     }));
 
     setLoading(false);
@@ -530,6 +620,21 @@ export default function SuperAdminPortal() {
     }
   };
 
+  const handleAddAuthorizedStudent = async (email: string) => {
+    const e = email.trim().toLowerCase();
+    if (!e) return;
+    try {
+      await setDoc(doc(db, 'authorized_students', e), {
+        email: e,
+        addedBy: auth.currentUser?.email || 'SuperAdmin',
+        createdAt: serverTimestamp()
+      });
+      setUiNotification({ message: `Student ${e} whitelisted.`, type: 'success' });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'authorized_students');
+    }
+  };
+
   const handleRevokeAdmin = async (email: string) => {
     if (window.confirm(`Revoke admin access for ${email}?`)) {
       await deleteDoc(doc(db, 'authorized_admins', email.toLowerCase()));
@@ -548,7 +653,13 @@ export default function SuperAdminPortal() {
     }
   };
 
-  const handleBulkUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'mentor' | 'recruiter') => {
+  const handleRevokeStudent = async (email: string) => {
+    if (window.confirm(`Revoke student access for ${email}?`)) {
+      await deleteDoc(doc(db, 'authorized_students', email.toLowerCase()));
+    }
+  };
+
+  const handleBulkUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'mentor' | 'recruiter' | 'student') => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -562,7 +673,11 @@ export default function SuperAdminPortal() {
         return;
       }
 
-      const collectionName = type === 'mentor' ? 'authorized_mentors' : 'authorized_recruiters';
+      let collectionName = '';
+      if (type === 'mentor') collectionName = 'authorized_mentors';
+      else if (type === 'recruiter') collectionName = 'authorized_recruiters';
+      else if (type === 'student') collectionName = 'authorized_students';
+
       setUiNotification({ message: `Processing ${emails.length} emails...`, type: 'info' });
 
       const chunkSize = 500;
@@ -789,18 +904,11 @@ export default function SuperAdminPortal() {
             <Trophy className="w-6 h-6" />
           </button>
           <button 
-            onClick={() => setActiveTab('authorized-mentors')}
-            className={`p-4 rounded-2xl transition-all ${activeTab === 'authorized-mentors' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
-            title="Mentor Whitelist"
+            onClick={() => setActiveTab('authorizations')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'authorizations' ? 'bg-emerald-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="Global Whitelists"
           >
-            <UserCheck className="w-6 h-6" />
-          </button>
-          <button 
-            onClick={() => setActiveTab('authorized-recruiters')}
-            className={`p-4 rounded-2xl transition-all ${activeTab === 'authorized-recruiters' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
-            title="Recruiter Whitelist"
-          >
-            <Briefcase className="w-6 h-6" />
+            <ShieldCheck className="w-6 h-6" />
           </button>
         </div>
 
@@ -888,18 +996,11 @@ export default function SuperAdminPortal() {
           <span className="text-[7px] font-black uppercase tracking-widest">Admins</span>
         </button>
         <button 
-          onClick={() => setActiveTab('authorized-mentors')}
-          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'authorized-mentors' ? 'text-indigo-400' : 'text-slate-500'}`}
+          onClick={() => setActiveTab('authorizations')}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'authorizations' ? 'text-emerald-400' : 'text-slate-500'}`}
         >
-          <UserCheck className="w-5 h-5" />
-          <span className="text-[7px] font-black uppercase tracking-widest">Mentor WL</span>
-        </button>
-        <button 
-          onClick={() => setActiveTab('authorized-recruiters')}
-          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'authorized-recruiters' ? 'text-emerald-400' : 'text-slate-500'}`}
-        >
-          <Briefcase className="w-5 h-5" />
-          <span className="text-[7px] font-black uppercase tracking-widest">Recruiter WL</span>
+          <ShieldCheck className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Whitelist</span>
         </button>
         <button 
           onClick={() => setIsAuthenticated(false)}
@@ -1340,11 +1441,9 @@ export default function SuperAdminPortal() {
                     <tr className="border-b border-white/10 bg-white/5">
                       <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Student Name</th>
                       <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Email ID</th>
-                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Designation/Role</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Bridgelyn Tier</th>
+                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">XP Points</th>
                       <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">College/Institution</th>
-                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Signup Date</th>
-                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Login Method</th>
-                      <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Account Status</th>
                       <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
                     </tr>
                   </thead>
@@ -1355,41 +1454,66 @@ export default function SuperAdminPortal() {
                         (s.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
                         (s.collegeName || '').toLowerCase().includes(searchQuery.toLowerCase())
                       )
-                      .map(student => (
-                      <tr key={student.id} className="group hover:bg-white/5 transition-all">
-                        <td className="px-8 py-6">
-                          <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 font-bold border border-blue-500/10">
-                              {student.displayName?.[0] || student.email?.[0]}
+                      .map(student => {
+                        const gData = gamificationData[student.id] || { xp: 0, level: 1 };
+                        const isMentorReady = gData.level >= 8;
+                        
+                        return (
+                        <tr key={student.id} className="group hover:bg-white/5 transition-all">
+                          <td className="px-8 py-6">
+                            <div className="flex items-center gap-4">
+                              <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 font-bold border border-blue-500/10">
+                                {student.displayName?.[0] || student.email?.[0]}
+                              </div>
+                              <div>
+                                  <p className="font-bold text-white text-base">{student.displayName || 'Anonymous'}</p>
+                              </div>
                             </div>
-                            <div>
-                                <p className="font-bold text-white text-base">{student.displayName || 'Anonymous'}</p>
+                          </td>
+                          <td className="px-8 py-6 text-slate-400 text-sm">{student.email}</td>
+                          <td className="px-8 py-6">
+                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/20">
+                               <Zap className="w-3 h-3 text-indigo-400" />
+                               <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Level {gData.level}</span>
                             </div>
-                          </div>
-                        </td>
-                        <td className="px-8 py-6 text-slate-400 text-sm">{student.email}</td>
-                        <td className="px-8 py-6 text-emerald-400 font-bold text-xs uppercase tracking-tight">{student.designation || 'Scholar'}</td>
-                        <td className="px-8 py-6 text-slate-300 font-medium text-sm">{student.collegeName || 'N/A'}</td>
-                        <td className="px-8 py-6 text-[10px] text-slate-500 font-mono">
-                          {student.createdAt?.toDate ? new Date(student.createdAt.toDate()).toLocaleDateString() : 'N/A'}
-                        </td>
-                        <td className="px-8 py-6">
-                           <span className="px-2 py-0.5 rounded-full bg-white/5 text-slate-500 text-[9px] font-black uppercase tracking-widest border border-white/10 italic">
-                             {student.loginMethod || 'GOOGLE_AUTH'}
-                           </span>
-                        </td>
-                        <td className="px-8 py-6">
-                          <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${student.isAuthorized ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/10' : 'bg-slate-500/10 text-slate-400 border border-white/5'}`}>
-                            {student.isAuthorized ? 'Vetted' : 'Awaiting'}
-                          </span>
-                        </td>
-                        <td className="px-8 py-6 text-right">
-                           <button className="p-3 rounded-xl bg-white/5 text-slate-500 hover:text-blue-400 transition-all hover:bg-blue-500/10 border border-white/10">
-                              <ExternalLink className="w-4 h-4" />
-                           </button>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="px-8 py-6">
+                            <div className="text-sm font-mono text-white font-bold">{gData.xp.toLocaleString()} XP</div>
+                          </td>
+                          <td className="px-8 py-6 text-slate-300 font-medium text-sm">{student.collegeName || student.college || 'N/A'}</td>
+                          <td className="px-8 py-6 text-right">
+                             <div className="flex justify-end gap-2">
+                               {isMentorReady && (
+                                 <button 
+                                   onClick={async () => {
+                                      if (confirm(`Do you want to promote ${student.displayName} to Mentor?`)) {
+                                          try {
+                                              await updateDoc(doc(db, 'users', student.id), {
+                                                  role: 'mentor',
+                                                  isAuthorized: true,
+                                                  approvalStatus: 'approved',
+                                                  updatedAt: serverTimestamp()
+                                              });
+                                              setUiNotification({ message: 'Student promoted to Mentor!', type: 'success' });
+                                          } catch (err) {
+                                              handleFirestoreError(err, OperationType.UPDATE, `users/${student.id}`);
+                                          }
+                                      }
+                                   }}
+                                   className="px-3 py-1.5 rounded-xl bg-indigo-600/10 text-indigo-400 hover:bg-indigo-600 hover:text-white transition-all text-[10px] font-black uppercase tracking-widest border border-indigo-500/20 flex items-center gap-2"
+                                   title="Promote to Mentor"
+                                 >
+                                    <ShieldCheck className="w-4 h-4" /> Promote
+                                 </button>
+                               )}
+                               <button className="p-2 rounded-xl bg-white/5 text-slate-500 hover:text-blue-400 transition-all hover:bg-blue-500/10 border border-white/10">
+                                  <ExternalLink className="w-4 h-4" />
+                               </button>
+                             </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -2150,226 +2274,223 @@ export default function SuperAdminPortal() {
                 )}
               </AnimatePresence>
             </motion.div>
-          ) : activeTab === 'authorized-mentors' ? (
+          ) : activeTab === 'authorizations' ? (
             <motion.div
-              key="authorized-mentors"
+              key="authorizations"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              className="space-y-6 md:space-y-12"
+              className="space-y-6 md:space-y-10"
             >
-              <div className="bg-white/5 rounded-[32px] md:rounded-[40px] border border-white/10 p-5 md:p-12">
-                <div className="w-full">
-                  <h2 className="text-2xl md:text-3xl font-bold mb-3 md:mb-4 flex items-center gap-3">
-                    <UserCheck className="w-6 h-6 md:w-8 h-8 text-blue-400" /> Authorized Mentor Email Whitelist
-                  </h2>
-                  <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Add mentor mail IDs here. Only these authorized emails will be permitted to access the Mentor Portal.</p>
-
-                  <div className="flex flex-col lg:flex-row gap-8 mb-12">
-                     <form 
-                       onSubmit={(e) => {
-                         e.preventDefault();
-                         handleAddAuthorizedMentor(newMentorEmail);
-                         setNewMentorEmail('');
-                       }} 
-                       className="flex flex-col sm:flex-row gap-3 flex-1"
-                     >
-                       <div className="relative flex-1 group">
-                         <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-blue-400 transition-colors" />
-                         <input 
-                           type="email"
-                           required
-                           value={newMentorEmail}
-                           onChange={(e) => setNewMentorEmail(e.target.value)}
-                           placeholder="mentor@industry.com"
-                           className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-medium"
-                         />
-                       </div>
-                       <button 
-                         type="submit"
-                         className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl transition-all flex items-center justify-center gap-2 whitespace-nowrap"
-                       >
-                         <UserCheck className="w-4 h-4" /> Authorize Mail ID
-                       </button>
-                     </form>
-
-                     <div className="flex flex-col sm:flex-row gap-3 items-center">
-                        <label className="cursor-pointer group">
-                           <input 
-                             type="file" 
-                             accept=".csv,.txt" 
-                             className="hidden" 
-                             onChange={(e) => handleBulkUpload(e, 'mentor')}
-                           />
-                           <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 transition-all flex items-center justify-center gap-2 whitespace-nowrap">
-                              <ShieldCheck className="w-4 h-4 text-blue-400" /> Bulk Authorize
-                           </div>
-                        </label>
-                        <p className="text-[9px] text-slate-500 max-w-[150px] leading-tight">Upload CSV/TXT with emails (max 10,000)</p>
-                     </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Active Mentor Whitelist</h3>
-                    
-                    {authorizedMentors.length === 0 ? (
-                      <div className="text-center py-24 bg-black/20 rounded-[32px] border border-dashed border-white/5">
-                        <UserIcon className="w-12 h-12 text-slate-800 mx-auto mb-6" />
-                        <p className="text-slate-600 text-sm font-medium">No whitelisted mentors on record.</p>
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto -mx-5 md:mx-0 rounded-[32px] md:rounded-[40px] border border-white/10 bg-[#020617]/50 backdrop-blur-xl">
-                        <table className="w-full text-left border-collapse min-w-[700px]">
-                          <thead>
-                            <tr className="border-b border-white/10 bg-white/5">
-                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Authorized Identity</th>
-                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Origin Agent</th>
-                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Timestamp</th>
-                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-white/5">
-                            {authorizedMentors.map((m) => (
-                              <tr key={m.id} className="group hover:bg-white/5 transition-all">
-                                <td className="px-10 py-8">
-                                  <div className="flex items-center gap-4">
-                                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
-                                      <Mail className="w-5 h-5" />
-                                    </div>
-                                    <span className="font-bold text-white text-lg">{m.email}</span>
-                                  </div>
-                                </td>
-                                <td className="px-10 py-8 text-sm text-slate-400 font-medium">{m.addedBy}</td>
-                                <td className="px-10 py-8 text-[10px] text-slate-500 font-mono tracking-widest uppercase">
-                                  {m.createdAt?.toDate ? new Date(m.createdAt.toDate()).toLocaleDateString() : 'Recent Sink'}
-                                </td>
-                                <td className="px-10 py-8 text-right">
-                                  <button 
-                                    onClick={() => handleRevokeMentor(m.id)}
-                                    className="px-6 py-3 rounded-2xl bg-red-500/10 border border-red-500/10 text-red-500 font-black uppercase text-[10px] tracking-widest hover:bg-red-500 hover:text-white transition-all shadow-xl"
-                                  >
-                                    Revoke
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                </div>
+              <div className="flex flex-wrap gap-4 p-2 bg-white/5 rounded-3xl border border-white/10">
+                <button
+                  onClick={() => setAuthSubTab('student')}
+                  className={`flex-1 min-w-[120px] py-4 rounded-2xl font-black uppercase text-[10px] tracking-widest transition-all flex items-center justify-center gap-2 ${authSubTab === 'student' ? 'bg-emerald-600 text-white shadow-xl' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+                >
+                  <GraduationCap className="w-4 h-4" /> Students
+                </button>
+                <button
+                  onClick={() => setAuthSubTab('mentor')}
+                  className={`flex-1 min-w-[120px] py-4 rounded-2xl font-black uppercase text-[10px] tracking-widest transition-all flex items-center justify-center gap-2 ${authSubTab === 'mentor' ? 'bg-indigo-600 text-white shadow-xl' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+                >
+                  <UserCheck className="w-4 h-4" /> Mentors
+                </button>
+                <button
+                  onClick={() => setAuthSubTab('recruiter')}
+                  className={`flex-1 min-w-[120px] py-4 rounded-2xl font-black uppercase text-[10px] tracking-widest transition-all flex items-center justify-center gap-2 ${authSubTab === 'recruiter' ? 'bg-blue-600 text-white shadow-xl' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+                >
+                  <Briefcase className="w-4 h-4" /> Recruiters
+                </button>
               </div>
-            </motion.div>
-          ) : activeTab === 'authorized-recruiters' ? (
-            <motion.div
-              key="authorized-recruiters"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="space-y-6 md:space-y-12"
-            >
+
               <div className="bg-white/5 rounded-[32px] md:rounded-[40px] border border-white/10 p-5 md:p-12">
-                <div className="w-full">
-                  <h2 className="text-2xl md:text-3xl font-bold mb-3 md:mb-4 flex items-center gap-3">
-                    <Briefcase className="w-6 h-6 md:w-8 h-8 text-blue-400" /> Authorized Recruiter Email Whitelist
-                  </h2>
-                  <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Add recruiter mail IDs here. Only these authorized emails will be permitted to access the Recruiter Portal.</p>
+                {authSubTab === 'mentor' ? (
+                  <div className="w-full">
+                    <h2 className="text-2xl md:text-3xl font-bold mb-3 md:mb-4 flex items-center gap-3">
+                      <UserCheck className="w-6 h-6 md:w-8 h-8 text-indigo-400" /> Mentor ID Governance
+                    </h2>
+                    <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Whitelist industry professionals by their email. Only authorized accounts can create mentor profiles.</p>
 
-                  <div className="flex flex-col lg:flex-row gap-8 mb-12">
-                     <form 
-                       onSubmit={(e) => {
-                         e.preventDefault();
-                         handleAddAuthorizedRecruiter(newRecruiterEmail);
-                         setNewRecruiterEmail('');
-                       }} 
-                       className="flex flex-col sm:flex-row gap-3 flex-1"
-                     >
-                       <div className="relative flex-1 group">
-                         <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-blue-400 transition-colors" />
-                         <input 
-                           type="email"
-                           required
-                           value={newRecruiterEmail}
-                           onChange={(e) => setNewRecruiterEmail(e.target.value)}
-                           placeholder="recruiter@company.com"
-                           className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-medium"
-                         />
+                    <div className="flex flex-col lg:flex-row gap-8 mb-12">
+                       <form onSubmit={(e) => { e.preventDefault(); handleAddAuthorizedMentor(newMentorEmail); setNewMentorEmail(''); }} className="flex flex-col sm:flex-row gap-3 flex-1">
+                         <div className="relative flex-1 group">
+                           <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-blue-400" />
+                           <input type="email" required value={newMentorEmail} onChange={(e) => setNewMentorEmail(e.target.value)} placeholder="mentor@industry.com" className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50" />
+                         </div>
+                         <button type="submit" className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl flex items-center justify-center gap-2">
+                           <UserCheck className="w-4 h-4" /> Authorize Mentor
+                         </button>
+                       </form>
+                       <div className="flex items-center gap-3">
+                          <label className="cursor-pointer group">
+                             <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => handleBulkUpload(e, 'mentor')} />
+                             <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 flex items-center justify-center gap-2">
+                                <ShieldCheck className="w-4 h-4 text-indigo-400" /> Bulk Add
+                             </div>
+                          </label>
                        </div>
-                       <button 
-                         type="submit"
-                         className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl transition-all flex items-center justify-center gap-2 whitespace-nowrap"
-                       >
-                         <Briefcase className="w-4 h-4" /> Authorize Mail ID
-                       </button>
-                     </form>
+                    </div>
 
-                     <div className="flex flex-col sm:flex-row gap-3 items-center">
-                        <label className="cursor-pointer group">
-                           <input 
-                             type="file" 
-                             accept=".csv,.txt" 
-                             className="hidden" 
-                             onChange={(e) => handleBulkUpload(e, 'recruiter')}
-                           />
-                           <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 transition-all flex items-center justify-center gap-2 whitespace-nowrap">
-                              <ShieldCheck className="w-4 h-4 text-blue-400" /> Excel Bulk Add
-                           </div>
-                        </label>
-                        <p className="text-[9px] text-slate-500 max-w-[150px] leading-tight">Scale up to 10k recruitment nodes instantly.</p>
-                     </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Verified Recruitment Nodes</h3>
-                    
-                    {authorizedRecruiters.length === 0 ? (
-                      <div className="text-center py-24 bg-black/20 rounded-[32px] border border-dashed border-white/5">
-                        <Briefcase className="w-12 h-12 text-slate-800 mx-auto mb-6" />
-                        <p className="text-slate-600 text-sm font-medium">No whitelisted recruiters found.</p>
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto -mx-5 md:mx-0 rounded-[32px] md:rounded-[40px] border border-white/10 bg-[#020617]/50 backdrop-blur-xl">
-                        <table className="w-full text-left border-collapse min-w-[700px]">
-                          <thead>
-                            <tr className="border-b border-white/10 bg-white/5">
-                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Authorized Email</th>
-                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Added By</th>
-                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Sync Date</th>
-                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-white/5">
-                            {authorizedRecruiters.map((r) => (
-                              <tr key={r.id} className="group hover:bg-white/5 transition-all">
-                                <td className="px-10 py-8">
-                                  <div className="flex items-center gap-4">
-                                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400">
-                                      <Briefcase className="w-5 h-5" />
-                                    </div>
-                                    <span className="font-bold text-white text-lg">{r.email}</span>
-                                  </div>
-                                </td>
-                                <td className="px-10 py-8 text-sm text-slate-400 font-medium">{r.addedBy}</td>
-                                <td className="px-10 py-8 text-[10px] text-slate-500 font-mono tracking-widest uppercase">
-                                  {r.createdAt?.toDate ? new Date(r.createdAt.toDate()).toLocaleDateString() : 'Active'}
-                                </td>
-                                <td className="px-10 py-8 text-right">
-                                  <button 
-                                    onClick={() => handleRevokeRecruiter(r.id)}
-                                    className="px-6 py-3 rounded-2xl bg-red-500/10 border border-red-500/10 text-red-500 font-black uppercase text-[10px] tracking-widest hover:bg-red-500 hover:text-white transition-all shadow-xl"
-                                  >
-                                    Revoke
-                                  </button>
-                                </td>
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Authenticated Mentor Node Network</h3>
+                      {authorizedMentors.length === 0 ? (
+                        <div className="text-center py-20 bg-black/20 rounded-[32px] border border-dashed border-white/5">
+                          <UserIcon className="w-12 h-12 text-slate-800 mx-auto mb-6" />
+                          <p className="text-slate-600 text-sm font-medium">No whitelisted mentors found.</p>
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto rounded-[32px] border border-white/10 bg-[#020617]/50 backdrop-blur-xl">
+                          <table className="w-full text-left">
+                            <thead className="bg-white/5 border-b border-white/10 whitespace-nowrap">
+                              <tr>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Authorized Identity</th>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Origin Agent</th>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Timestamp</th>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
+                            </thead>
+                            <tbody className="divide-y divide-white/5">
+                              {authorizedMentors.map((m) => (
+                                <tr key={m.id} className="hover:bg-white/5">
+                                  <td className="px-8 py-6 font-bold text-white">{m.email}</td>
+                                  <td className="px-8 py-6 text-sm text-slate-500">{m.addedBy}</td>
+                                  <td className="px-8 py-6 text-[10px] font-mono text-slate-600">{m.createdAt?.toDate ? new Date(m.createdAt.toDate()).toLocaleDateString() : 'Syncing'}</td>
+                                  <td className="px-8 py-6 text-right">
+                                    <button onClick={() => handleRevokeMentor(m.id)} className="px-4 py-2 rounded-xl bg-red-500/10 text-red-500 font-black uppercase text-[9px] tracking-widest hover:bg-red-500 hover:text-white">Revoke</button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
+                ) : authSubTab === 'recruiter' ? (
+                  <div className="w-full">
+                    <h2 className="text-2xl md:text-3xl font-bold mb-3 md:mb-4 flex items-center gap-3">
+                      <Briefcase className="w-6 h-6 md:w-8 h-8 text-blue-400" /> Recruiter ID Governance
+                    </h2>
+                    <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Manage recruitment access. Only emails listed here can deploy job postings and access the Talent Pool.</p>
+
+                    <div className="flex flex-col lg:flex-row gap-8 mb-12">
+                       <form onSubmit={(e) => { e.preventDefault(); handleAddAuthorizedRecruiter(newRecruiterEmail); setNewRecruiterEmail(''); }} className="flex flex-col sm:flex-row gap-3 flex-1">
+                         <div className="relative flex-1 group">
+                           <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-blue-400" />
+                           <input type="email" required value={newRecruiterEmail} onChange={(e) => setNewRecruiterEmail(e.target.value)} placeholder="recruiter@company.com" className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50" />
+                         </div>
+                         <button type="submit" className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl flex items-center justify-center gap-2">
+                           <Briefcase className="w-4 h-4" /> Authorize Recruiter
+                         </button>
+                       </form>
+                       <div className="flex items-center gap-3">
+                          <label className="cursor-pointer group">
+                             <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => handleBulkUpload(e, 'recruiter')} />
+                             <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 flex items-center justify-center gap-2">
+                                <ShieldCheck className="w-4 h-4 text-blue-400" /> Bulk Add
+                             </div>
+                          </label>
+                       </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Verified Talent Acquisitions</h3>
+                      {authorizedRecruiters.length === 0 ? (
+                        <div className="text-center py-20 bg-black/20 rounded-[32px] border border-dashed border-white/5">
+                          <Briefcase className="w-12 h-12 text-slate-800 mx-auto mb-6" />
+                          <p className="text-slate-600 text-sm font-medium">No whitelisted recruiters found.</p>
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto rounded-[32px] border border-white/10 bg-[#020617]/50 backdrop-blur-xl">
+                          <table className="w-full text-left">
+                            <thead className="bg-white/5 border-b border-white/10 whitespace-nowrap">
+                              <tr>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Authorized Email</th>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Added By</th>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Sync Date</th>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/5">
+                              {authorizedRecruiters.map((r) => (
+                                <tr key={r.id} className="hover:bg-white/5">
+                                  <td className="px-8 py-6 font-bold text-white">{r.email}</td>
+                                  <td className="px-8 py-6 text-sm text-slate-500">{r.addedBy}</td>
+                                  <td className="px-8 py-6 text-[10px] font-mono text-slate-600">{r.createdAt?.toDate ? new Date(r.createdAt.toDate()).toLocaleDateString() : 'Active'}</td>
+                                  <td className="px-8 py-6 text-right">
+                                    <button onClick={() => handleRevokeRecruiter(r.id)} className="px-4 py-2 rounded-xl bg-red-500/10 text-red-500 font-black uppercase text-[9px] tracking-widest hover:bg-red-500 hover:text-white">Revoke</button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="w-full">
+                    <h2 className="text-2xl md:text-3xl font-bold mb-3 md:mb-4 flex items-center gap-3">
+                      <GraduationCap className="w-6 h-6 md:w-8 h-8 text-emerald-400" /> Student Matrix Governance
+                    </h2>
+                    <p className="text-slate-400 text-sm md:text-base mb-8 md:mb-10">Authorize student IDs for pre-vetted access. Useful for university-sponsored participants or early cohorts.</p>
+
+                    <div className="flex flex-col lg:flex-row gap-8 mb-12">
+                       <form onSubmit={(e) => { e.preventDefault(); handleAddAuthorizedStudent(newStudentEmail); setNewStudentEmail(''); }} className="flex flex-col sm:flex-row gap-3 flex-1">
+                         <div className="relative flex-1 group">
+                           <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-blue-400" />
+                           <input type="email" required value={newStudentEmail} onChange={(e) => setNewStudentEmail(e.target.value)} placeholder="student@university.edu" className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50" />
+                         </div>
+                         <button type="submit" className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black uppercase text-[10px] tracking-widest shadow-xl flex items-center justify-center gap-2">
+                           <ShieldCheck className="w-4 h-4" /> Authorize Student
+                         </button>
+                       </form>
+                       <div className="flex items-center gap-3">
+                          <label className="cursor-pointer group">
+                             <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => handleBulkUpload(e, 'student')} />
+                             <div className="px-6 py-3.5 rounded-xl md:rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest group-hover:bg-white/10 flex items-center justify-center gap-2">
+                                <ShieldCheck className="w-4 h-4 text-emerald-400" /> Bulk Add
+                             </div>
+                          </label>
+                       </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Authenticated Talent Base</h3>
+                      {authorizedStudents.length === 0 ? (
+                        <div className="text-center py-20 bg-black/20 rounded-[32px] border border-dashed border-white/5">
+                          <GraduationCap className="w-12 h-12 text-slate-800 mx-auto mb-6" />
+                          <p className="text-slate-600 text-sm font-medium">No whitelisted students on record.</p>
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto rounded-[32px] border border-white/10 bg-[#020617]/50 backdrop-blur-xl">
+                          <table className="w-full text-left">
+                            <thead className="bg-white/5 border-b border-white/10 whitespace-nowrap">
+                              <tr>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Student Email</th>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Origin</th>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Added Date</th>
+                                <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/5">
+                              {authorizedStudents.map((s) => (
+                                <tr key={s.id} className="hover:bg-white/5">
+                                  <td className="px-8 py-6 font-bold text-white">{s.email}</td>
+                                  <td className="px-8 py-6 text-sm text-slate-500">{s.addedBy}</td>
+                                  <td className="px-8 py-6 text-[10px] font-mono text-slate-600">{s.createdAt?.toDate ? new Date(s.createdAt.toDate()).toLocaleDateString() : 'Active'}</td>
+                                  <td className="px-8 py-6 text-right">
+                                    <button onClick={() => handleRevokeStudent(s.id)} className="px-4 py-2 rounded-xl bg-red-500/10 text-red-500 font-black uppercase text-[9px] tracking-widest hover:bg-red-500 hover:text-white">Revoke</button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </motion.div>
           ) : activeTab === 'admin-team' ? (

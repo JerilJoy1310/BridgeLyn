@@ -74,10 +74,13 @@ export const awardXP = async (userId: string, amount: number, reason: string) =>
     // Level 1: 0-999
     // Level 2: 1000-1999
     // ...
-    // Level 10: 9000+ (capped)
+    // Level 10: 9000-10000 (capped at 10)
     const calculatedLevel = Math.floor(newXP / 1000) + 1;
     const newLevel = Math.min(10, calculatedLevel);
     const oldLevel = data.level || 1;
+    
+    // Mentor Assignment Eligibility Constant
+    const MENTOR_LEVEL_THRESHOLD = 8;
     
     let badgeAwarded: Badge | null = null;
     
@@ -89,6 +92,7 @@ export const awardXP = async (userId: string, amount: number, reason: string) =>
     await updateDoc(userRef, {
       xp: increment(amount),
       level: newLevel,
+      isMentorEligible: newLevel >= MENTOR_LEVEL_THRESHOLD,
       ...userInfo, // Sync user info on every XP award to keep leaderboard fresh
       badges: badgeAwarded ? arrayUnion(badgeAwarded.id) : currentBadges,
       history: arrayUnion({

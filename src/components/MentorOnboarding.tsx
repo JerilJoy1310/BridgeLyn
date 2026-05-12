@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   UserPlus, 
@@ -18,15 +18,18 @@ import {
   X,
   Image as ImageIcon,
   ArrowLeft,
-  ChevronRight
+  ChevronRight,
+  Lock
 } from 'lucide-react';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, updateDoc, onSnapshot } from 'firebase/firestore';
 
 export default function MentorOnboarding() {
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [userLevel, setUserLevel] = useState<number | null>(null);
+  const [loadingLevel, setLoadingLevel] = useState(true);
   const [formData, setFormData] = useState({
     category: 'Industry Professional',
     industry: '',
@@ -45,6 +48,29 @@ export default function MentorOnboarding() {
 
   const nextStep = () => setStep(s => s + 1);
   const prevStep = () => setStep(s => s - 1);
+
+  useEffect(() => {
+    if (!auth.currentUser) return;
+
+    const unsub = onSnapshot(doc(db, 'gamification', auth.currentUser.uid), (snap) => {
+      if (snap.exists()) {
+        setUserLevel(snap.data().level || 1);
+      } else {
+        setUserLevel(1);
+      }
+      setLoadingLevel(false);
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("MentorOnboarding: Quota exceeded for gamification data.");
+        setUserLevel(1); // Default to 1 to avoid blocking UI or let user know
+      } else {
+        handleFirestoreError(err, OperationType.GET, `gamification/${auth.currentUser?.uid}`);
+      }
+      setLoadingLevel(false);
+    });
+
+    return () => unsub();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +146,50 @@ export default function MentorOnboarding() {
       setIsSubmitting(false);
     }
   };
+
+  if (loadingLevel) {
+    return (
+      <div className="flex flex-col items-center justify-center p-20 space-y-4">
+        <Loader2 className="w-12 h-12 animate-spin text-blue-500" />
+        <p className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">Verifying Level Grade...</p>
+      </div>
+    );
+  }
+
+  if (userLevel !== null && userLevel < 8) {
+    return (
+      <div className="p-12 md:p-20 text-center space-y-10 bg-zinc-900 border border-amber-500/30 rounded-[60px] text-white shadow-2xl relative overflow-hidden">
+        <div className="absolute inset-0 bg-amber-500/5 blur-[120px] -z-10" />
+        <motion.div 
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          className="w-24 h-24 rounded-[32px] bg-amber-500/20 flex items-center justify-center mx-auto border border-amber-500/30"
+        >
+          <Lock className="w-12 h-12 text-amber-500" />
+        </motion.div>
+        
+        <div className="space-y-6">
+          <h2 className="text-4xl md:text-5xl font-black italic tracking-tighter uppercase leading-none">Ineligible Level <span className="text-amber-500">Node</span></h2>
+          <p className="text-lg text-slate-400 font-medium max-w-xl mx-auto leading-relaxed">
+            Access to the Mentor Onboarding Wizard requires <span className="text-white font-bold">Level 8 (8,000 XP)</span>. 
+            You are currently at <span className="text-amber-500 font-bold">Level {userLevel}</span>.
+          </p>
+          <div className="p-6 rounded-3xl bg-white/5 border border-white/10 text-xs text-slate-500 italic max-w-sm mx-auto">
+            Engage with the platform, complete projects, and Receive feedback to increase your level rank.
+          </div>
+        </div>
+
+        <div className="pt-6">
+          <button 
+            onClick={() => window.location.reload()}
+            className="px-10 py-4 rounded-2xl bg-white text-zinc-950 font-black uppercase tracking-widest text-xs hover:scale-105 transition-all"
+          >
+            Return to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (success) {
     return (

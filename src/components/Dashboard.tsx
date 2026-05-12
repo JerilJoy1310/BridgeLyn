@@ -155,11 +155,23 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
         const data = snap.data();
         setUserData(data);
       }
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("User data snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+      }
     });
 
     const unsubXP = onSnapshot(doc(db, 'gamification', user.uid), (snap) => {
       if (snap.exists()) {
         setUserXP(snap.data());
+      }
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Gamification data snapshot failed due to quota.");
+      } else {
+        handleFirestoreError(err, OperationType.GET, `gamification/${user.uid}`);
       }
     });
 
@@ -591,10 +603,10 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                   <span>Current Level</span>
                   <span>
                     {userXP.level < 8 
-                      ? `${8000 - userXP.xp} XP to Level 8 Mentor Grade`
+                      ? `${8000 - userXP.xp} XP to Level 8 Mentor Grade Unlock`
                       : userXP.level < 10 
-                        ? `${(userXP.level) * 1000 - userXP.xp} XP to Next Milestone`
-                        : 'Maximum Level Achieved'}
+                        ? `${10000 - userXP.xp} XP to Maximum Global Tier`
+                        : 'Maximum Elite Status Achieved'}
                   </span>
                 </div>
               </div>

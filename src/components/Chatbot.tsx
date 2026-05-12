@@ -36,7 +36,11 @@ export default function Chatbot() {
       const msgs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message));
       setMessages(msgs);
     }, (error) => {
-      handleFirestoreError(error, OperationType.GET, `chats/${auth.currentUser?.uid}/messages`);
+      if (error.message.toLowerCase().includes('quota exceeded') || error.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Chatbot: Quota exceeded, real-time message sync paused.");
+      } else {
+        handleFirestoreError(error, OperationType.GET, `chats/${auth.currentUser?.uid}/messages`);
+      }
     });
 
     return () => unsubscribe();

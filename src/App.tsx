@@ -38,7 +38,8 @@ import {
   Info,
   FileSearch,
   Zap,
-  LifeBuoy
+  LifeBuoy,
+  AlertCircle
 } from 'lucide-react';
 import { NAV_STRUCTURE, FEATURES, AUDIENCE } from './constants';
 import Dashboard from './components/Dashboard';
@@ -53,6 +54,7 @@ import EmotionalSupport from './components/EmotionalSupport';
 import MentorNetwork from './components/MentorNetwork';
 import CommunityLinks from './components/CommunityLinks';
 import NavigationMap from './components/NavigationMap';
+import TopScholars from './components/TopScholars';
 import HallOfFame from './components/HallOfFame';
 import StudentShowcase from './components/StudentShowcase';
 import SessionMonitor from './components/SessionMonitor';
@@ -96,7 +98,14 @@ export default function App() {
   const [isProfileComplete, setIsProfileComplete] = useState<boolean>(true);
   const [isAdminWhitelisted, setIsAdminWhitelisted] = useState<boolean>(false);
   const [isWhitelistLoading, setIsWhitelistLoading] = useState<boolean>(true);
+  const [isQuotaExceeded, setIsQuotaExceeded] = useState<boolean>(false);
   const [authBlockingError, setAuthBlockingError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleQuotaExceeded = () => setIsQuotaExceeded(true);
+    window.addEventListener('firestore-quota-exceeded', handleQuotaExceeded);
+    return () => window.removeEventListener('firestore-quota-exceeded', handleQuotaExceeded);
+  }, []);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [showVerificationPopup, setShowVerificationPopup] = useState(false);
   const [quotaExceededError, setQuotaExceededError] = useState<string | null>(null);
@@ -118,8 +127,12 @@ export default function App() {
 
   useEffect(() => {
     // Secret Governance Route Detection
-    const path = window.location.pathname;
-    if (path === '/governance') {
+    const path = window.location.pathname.toLowerCase();
+    const adminPaths = ['/governance', '/gov', '/admin'];
+    const mentorPaths = ['/mentors', '/mentor'];
+    const recruiterPaths = ['/recruiter', '/recruiters'];
+
+    if (adminPaths.includes(path)) {
       if (user) {
         // If already logged in and is a special admin, go straight to portal
         const isSpecial = 
@@ -142,11 +155,11 @@ export default function App() {
         setView('auth');
       }
       window.history.replaceState({}, document.title, '/');
-    } else if (path === '/mentors') {
+    } else if (mentorPaths.includes(path)) {
       setAuthPortalMode('mentor');
       setView('auth');
       window.history.replaceState({}, document.title, '/');
-    } else if (path === '/recruiter') {
+    } else if (recruiterPaths.includes(path)) {
       setAuthPortalMode('recruiter');
       setView('auth');
       window.history.replaceState({}, document.title, '/');
@@ -165,7 +178,12 @@ export default function App() {
         setIsAdminWhitelisted(whitelisted);
         setIsWhitelistLoading(false);
       }, (err) => {
-        console.error("Whitelist check failed:", err);
+        if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+          console.warn("Whitelist check hit quota limit.");
+          setIsQuotaExceeded(true);
+        } else {
+          console.error("Whitelist check failed:", err);
+        }
         setIsWhitelistLoading(false);
       });
       return () => unsub();
@@ -338,6 +356,28 @@ export default function App() {
 
   return (
     <div className="min-h-screen font-sans bg-[#020617] text-slate-100 overflow-x-hidden w-full relative">
+      {isQuotaExceeded && (
+        <div className="fixed inset-0 z-[1000] bg-[#020617]/95 backdrop-blur-2xl flex items-center justify-center p-6 text-center">
+          <div className="max-w-md space-y-6">
+            <div className="w-20 h-20 bg-red-500/20 rounded-full flex items-center justify-center mx-auto border border-red-500/30">
+              <AlertCircle className="w-10 h-10 text-red-500 animate-pulse" />
+            </div>
+            <div className="space-y-3">
+              <h1 className="text-2xl font-black uppercase tracking-tighter text-white">System Overload</h1>
+              <p className="text-slate-400 text-sm leading-relaxed">
+                We've reached our daily database quota. This usually resets every 24 hours.
+                <span className="block mt-2 font-bold text-blue-400">Services will resume automatically. Please check back shortly.</span>
+              </p>
+            </div>
+            <button 
+              onClick={() => window.location.reload()}
+              className="px-8 py-4 bg-white text-black font-black uppercase text-[10px] tracking-widest rounded-2xl hover:bg-slate-200 transition-all"
+            >
+              Check Availability
+            </button>
+          </div>
+        </div>
+      )}
       <SessionMonitor />
       <SecurityLayer />
 
@@ -924,56 +964,9 @@ export default function App() {
       <LiveHighway />
 
       {/* Talent Recognition Hall of Fame */}
+      <TopScholars />
       <HallOfFame onAction={() => handleFeatureAccess('apply')} />
 
-      {/* Professional Ecosystem Entry */}
-      <section className="py-24 px-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-8">
-            <motion.div 
-               whileHover={{ y: -10 }}
-               className="p-10 rounded-[48px] bg-indigo-600/10 border border-indigo-500/20 backdrop-blur-xl group relative overflow-hidden"
-            >
-              <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/2" />
-              <div className="w-16 h-16 rounded-2xl bg-indigo-500/20 flex items-center justify-center mb-8 text-indigo-400">
-                <UserCheck className="w-8 h-8" />
-              </div>
-              <h3 className="text-3xl font-bold text-white mb-4">Mentor Network</h3>
-              <p className="text-slate-400 mb-8 leading-relaxed">Join our elite faculty of industry veterans. Share your expertise and shape the leaders of tomorrow.</p>
-              <button 
-                onClick={() => {
-                  setAuthPortalMode('mentor');
-                  setView('auth');
-                }}
-                className="px-8 py-4 rounded-2xl bg-indigo-600 text-white font-bold hover:bg-indigo-500 transition-all flex items-center gap-2 group/btn"
-              >
-                Sign In as Mentor <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
-              </button>
-            </motion.div>
-
-            <motion.div 
-               whileHover={{ y: -10 }}
-               className="p-10 rounded-[48px] bg-emerald-600/10 border border-emerald-500/20 backdrop-blur-xl group relative overflow-hidden"
-            >
-              <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-[80px] -translate-y-1/2 translate-x-1/2" />
-              <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 flex items-center justify-center mb-8 text-emerald-400">
-                <Briefcase className="w-8 h-8" />
-              </div>
-              <h3 className="text-3xl font-bold text-white mb-4">Recruiter Portal</h3>
-              <p className="text-slate-400 mb-8 leading-relaxed">Access verified, top-tier talent. Bridgelyn provides the most reliable pre-vetted talent pipeline in the industry.</p>
-              <button 
-                onClick={() => {
-                  setAuthPortalMode('recruiter');
-                  setView('auth');
-                }}
-                className="px-8 py-4 rounded-2xl bg-emerald-600 text-white font-bold hover:bg-emerald-500 transition-all flex items-center gap-2 group/btn"
-              >
-                Talent Access <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
-              </button>
-            </motion.div>
-          </div>
-        </div>
-      </section>
 
       {/* Conferences Section */}
       <Conferences />

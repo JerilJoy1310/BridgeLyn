@@ -30,7 +30,12 @@ export default function MentorCarousel() {
         setMentors(mentorList);
       },
       (err) => {
-        console.warn("Ordered fetch failed for carousel:", err);
+        const errorMsg = err.message.toLowerCase();
+        if (errorMsg.includes('quota exceeded') || errorMsg.includes('resource-exhausted')) {
+          console.warn("MentorCarousel: Quota exceeded, skipping real-time updates.");
+          return;
+        }
+        console.warn("Ordered fetch failed for carousel, trying fallback:", err);
         // Fallback for indexing issues
         onSnapshot(collection(db, 'mentors'), (snap) => {
           const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
@@ -39,6 +44,8 @@ export default function MentorCarousel() {
             const rb = b.rank === 0 || b.rank === undefined ? 999999 : b.rank;
             return ra - rb;
           }).slice(0, 20));
+        }, (err2) => {
+          console.warn("Fallback onSnapshot failed in MentorCarousel:", err2);
         });
       }
     );

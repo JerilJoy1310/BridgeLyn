@@ -18,6 +18,11 @@ const NewsRoom: React.FC = () => {
     const unsub = onSnapshot(q, (snap) => {
       const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setManualStories(data);
+    }, (err) => {
+      if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
+        console.warn("Manual achievements snapshot failed due to quota. NewsRoom will use fallback data.");
+        setManualStories([]);
+      }
     });
 
     // 2. Fetch AI News
