@@ -141,6 +141,26 @@ export default function SuperAdminPortal() {
 
       if (isSuperAdminEmail) {
         setIsAuthenticated(true);
+        // Ensure they have the correct role in Firestore
+        const promoteIfNedded = async () => {
+          try {
+            const userDoc = await getDoc(doc(db, 'users', auth.currentUser!.uid));
+            if (!userDoc.exists() || userDoc.data().role !== 'super_admin') {
+              await setDoc(doc(db, 'users', auth.currentUser!.uid), {
+                uid: auth.currentUser!.uid,
+                email: email,
+                role: 'super_admin',
+                isAdmin: true,
+                isAuthorized: true,
+                updatedAt: serverTimestamp(),
+                createdAt: userDoc.exists() ? userDoc.data().createdAt : serverTimestamp()
+              }, { merge: true });
+            }
+          } catch (err) {
+            console.error("Auto-promotion failed:", err);
+          }
+        };
+        promoteIfNedded();
       }
     }
   }, [auth.currentUser]);
@@ -205,22 +225,30 @@ export default function SuperAdminPortal() {
         }
       }));
 
+      // Always listen to these if authenticated as Super Admin
+      unsubs.push(onSnapshot(collection(db, 'authorized_mentors'), (snap) => {
+        setAuthorizedMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }, (err) => {
+        console.error("Mentors auth listener error:", err);
+      }));
+      unsubs.push(onSnapshot(collection(db, 'authorized_recruiters'), (snap) => {
+        setAuthorizedRecruiters(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }, (err) => {
+        console.error("Recruiters auth listener error:", err);
+      }));
+      unsubs.push(onSnapshot(collection(db, 'authorized_students'), (snap) => {
+        setAuthorizedStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }, (err) => {
+        console.error("Students auth listener error:", err);
+      }));
+
       // Tab-specific data loading
       if (activeTab === 'admin-team') {
         unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
-          setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.rank || 0) - (a.rank || 0)));
-        }));
-      }
-
-      if (activeTab === 'authorizations') {
-        unsubs.push(onSnapshot(collection(db, 'authorized_mentors'), (snap) => {
-          setAuthorizedMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-        }));
-        unsubs.push(onSnapshot(collection(db, 'authorized_recruiters'), (snap) => {
-          setAuthorizedRecruiters(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-        }));
-        unsubs.push(onSnapshot(collection(db, 'authorized_students'), (snap) => {
-          setAuthorizedStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+          setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }, (err) => {
+          console.error("Admin team listener error:", err);
+          handleFirestoreError(err, OperationType.GET, 'authorized_admins');
         }));
       }
 
