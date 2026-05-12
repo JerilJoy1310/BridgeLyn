@@ -343,6 +343,13 @@ export default function SuperAdminPortal() {
           company: appData.company || '',
           experience: appData.experience || ''
         });
+
+        // Sync with whitelist for real-time auth check in App.tsx
+        await setDoc(doc(db, 'authorized_mentors', email.toLowerCase()), {
+          email: email.toLowerCase(),
+          addedBy: auth.currentUser?.email || 'System (Approval)',
+          createdAt: serverTimestamp()
+        });
       }
       
       await sendEmail(
@@ -386,6 +393,13 @@ export default function SuperAdminPortal() {
           designation: appData.designation || '',
           industry: appData.industry || '',
           linkedin: appData.linkedin || ''
+        });
+
+        // Sync with whitelist for real-time auth check in App.tsx
+        await setDoc(doc(db, 'authorized_recruiters', email.toLowerCase()), {
+          email: email.toLowerCase(),
+          addedBy: auth.currentUser?.email || 'System (Approval)',
+          createdAt: serverTimestamp()
         });
       }
       

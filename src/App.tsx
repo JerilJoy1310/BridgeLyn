@@ -161,37 +161,34 @@ export default function App() {
 
   // Reactive Access Enforcement
   useEffect(() => {
-    if (!user || loading || !isAuthLoaded) return;
+    if (!user || loading || !isAuthLoaded) {
+      if (!user && authBlockingError) setAuthBlockingError(null);
+      return;
+    }
 
     const pendingRole = localStorage.getItem('pending_role');
     const actualRole = userData?.role;
+    let newError: string | null = null;
 
     // Admin Check
-    if ((pendingRole === 'admin' || actualRole === 'admin' || actualRole === 'super_admin') && isAuthLoaded && !isSpecialAdmin) {
+    if ((pendingRole === 'admin' || actualRole === 'admin' || actualRole === 'super_admin') && !isSpecialAdmin) {
        const isBootstrap = user.email?.toLowerCase() === 'jeriljoyjoseph2000@gmail.com';
        if (!isBootstrap) {
-          setAuthBlockingError("ACCESS DENIED: Your email is not authorized for administrative access.");
-          localStorage.removeItem('pending_role');
-          auth.signOut();
-          return;
+          newError = "ACCESS DENIED: Your email is not authorized for administrative access.";
        }
     }
 
-    // Mentor Check (Only for pending role or if not already fully verified/assigned role)
-    if (pendingRole === 'mentor' && isAuthLoaded && !isMentorAuthorized) {
-      setAuthBlockingError("ACCESS DENIED: Your email is not recognized in our authorized Mentor directory.");
-      localStorage.removeItem('pending_role');
-      auth.signOut();
-      return;
+    // Mentor Check
+    if ((pendingRole === 'mentor' || actualRole === 'mentor') && !isMentorAuthorized) {
+      newError = "ACCESS DENIED: Your email is not recognized in our authorized Mentor directory.";
     }
 
-    // Recruiter Check (Only for pending role or if not already fully verified/assigned role)
-    if (pendingRole === 'recruiter' && isAuthLoaded && !isRecruiterAuthorized) {
-      setAuthBlockingError("ACCESS DENIED: Partner verification failed. Your email is not whitelisted for Recruiter access.");
-      localStorage.removeItem('pending_role');
-      auth.signOut();
-      return;
+    // Recruiter Check
+    if ((pendingRole === 'recruiter' || actualRole === 'recruiter') && !isRecruiterAuthorized) {
+      newError = "ACCESS DENIED: Partner verification failed. Your email is not whitelisted for Recruiter access.";
     }
+
+    setAuthBlockingError(newError);
   }, [user, isSpecialAdmin, isMentorAuthorized, isRecruiterAuthorized, isAuthLoaded, loading, userData?.role]);
 
   useEffect(() => {
