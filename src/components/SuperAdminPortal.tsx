@@ -205,7 +205,7 @@ export default function SuperAdminPortal() {
       
       const unsubs: (() => void)[] = [];
 
-      // Always listen to system notifications for alerts
+      // Essential listeners for real-time status in admin dashboard
       unsubs.push(onSnapshot(collection(db, 'system_notifications'), (snap) => {
         const newNotifications = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         
@@ -228,22 +228,18 @@ export default function SuperAdminPortal() {
         }
       }));
 
-      // Always listen to these if authenticated as Super Admin
-      unsubs.push(onSnapshot(collection(db, 'authorized_mentors'), (snap) => {
-        setAuthorizedMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }, (err) => {
-        console.error("Mentors auth listener error:", err);
-      }));
-      unsubs.push(onSnapshot(collection(db, 'authorized_recruiters'), (snap) => {
-        setAuthorizedRecruiters(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }, (err) => {
-        console.error("Recruiters auth listener error:", err);
-      }));
-      unsubs.push(onSnapshot(collection(db, 'authorized_students'), (snap) => {
-        setAuthorizedStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      }, (err) => {
-        console.error("Students auth listener error:", err);
-      }));
+      // Authorization tab listeners - only listen when relevant or for count info
+      if (activeTab === 'authorizations' || activeTab === 'mentor-approval' || activeTab === 'recruiter-approval') {
+        unsubs.push(onSnapshot(collection(db, 'authorized_mentors'), (snap) => {
+          setAuthorizedMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }));
+        unsubs.push(onSnapshot(collection(db, 'authorized_recruiters'), (snap) => {
+          setAuthorizedRecruiters(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }));
+        unsubs.push(onSnapshot(collection(db, 'authorized_students'), (snap) => {
+          setAuthorizedStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }));
+      }
 
       // Tab-specific data loading
       if (activeTab === 'admin-team') {
@@ -317,11 +313,14 @@ export default function SuperAdminPortal() {
 
   const handleMentorAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
     try {
-      await updateDoc(doc(db, 'mentor_applications', appId), { status, updatedAt: serverTimestamp() });
-      await updateDoc(doc(db, 'users', userId), { approvalStatus: status, updatedAt: serverTimestamp() });
+      const { writeBatch } = await import('firebase/firestore');
+      const batch = writeBatch(db);
       
-      // Audit Log
-      await addDoc(collection(db, 'audit_logs'), {
+      batch.update(doc(db, 'mentor_applications', appId), { status, updatedAt: serverTimestamp() });
+      batch.update(doc(db, 'users', userId), { approvalStatus: status, updatedAt: serverTimestamp() });
+      
+      const auditLogRef = doc(collection(db, 'audit_logs'));
+      batch.set(auditLogRef, {
         action: `MENTOR_${status.toUpperCase()}`,
         targetEmail: email,
         targetUserId: userId,
@@ -334,7 +333,7 @@ export default function SuperAdminPortal() {
         const appSnap = await getDoc(doc(db, 'mentor_applications', appId));
         const appData = appSnap.exists() ? appSnap.data() : {};
         
-        await updateDoc(doc(db, 'users', userId), { 
+        batch.update(doc(db, 'users', userId), { 
           role: 'mentor',
           isAuthorized: true,
           expertise: appData.expertise || [],
@@ -344,19 +343,22 @@ export default function SuperAdminPortal() {
           experience: appData.experience || ''
         });
 
-        // Sync with whitelist for real-time auth check in App.tsx
-        await setDoc(doc(db, 'authorized_mentors', email.toLowerCase()), {
+        batch.set(doc(db, 'authorized_mentors', email.toLowerCase()), {
           email: email.toLowerCase(),
           addedBy: auth.currentUser?.email || 'System (Approval)',
           createdAt: serverTimestamp()
         });
       }
       
-      await sendEmail(
+      await batch.commit();
+      
+      // Secondary actions (non-blocking)
+      sendEmail(
         email,
         `MENTOR APPLICATION STATUS: ${status.toUpperCase()}`,
         `<p>Your mentor application screening is complete. Result: <strong>${status}</strong></p>`
-      );
+      ).catch(console.error);
+      
       setUiNotification({ message: `Mentor application ${status}`, type: 'success' });
     } catch (err) {
       console.error(err);
@@ -366,14 +368,17 @@ export default function SuperAdminPortal() {
 
   const handleRecruiterAction = async (appId: string, status: 'approved' | 'rejected', email: string, userId: string) => {
     try {
-      await updateDoc(doc(db, 'recruiter_applications', appId), { 
+      const { writeBatch } = await import('firebase/firestore');
+      const batch = writeBatch(db);
+
+      batch.update(doc(db, 'recruiter_applications', appId), { 
         status, 
         updatedAt: serverTimestamp() 
       });
-      await updateDoc(doc(db, 'users', userId), { approvalStatus: status, updatedAt: serverTimestamp() });
+      batch.update(doc(db, 'users', userId), { approvalStatus: status, updatedAt: serverTimestamp() });
 
-      // Audit Log
-      await addDoc(collection(db, 'audit_logs'), {
+      const auditLogRef = doc(collection(db, 'audit_logs'));
+      batch.set(auditLogRef, {
         action: `RECRUITER_${status.toUpperCase()}`,
         targetEmail: email,
         targetUserId: userId,
@@ -386,7 +391,7 @@ export default function SuperAdminPortal() {
         const appSnap = await getDoc(doc(db, 'recruiter_applications', appId));
         const appData = appSnap.exists() ? appSnap.data() : {};
 
-        await updateDoc(doc(db, 'users', userId), { 
+        batch.update(doc(db, 'users', userId), { 
           role: 'recruiter',
           isAuthorized: true,
           company: appData.companyName || '',
@@ -395,15 +400,17 @@ export default function SuperAdminPortal() {
           linkedin: appData.linkedin || ''
         });
 
-        // Sync with whitelist for real-time auth check in App.tsx
-        await setDoc(doc(db, 'authorized_recruiters', email.toLowerCase()), {
+        batch.set(doc(db, 'authorized_recruiters', email.toLowerCase()), {
           email: email.toLowerCase(),
           addedBy: auth.currentUser?.email || 'System (Approval)',
           createdAt: serverTimestamp()
         });
       }
       
-      await sendEmail(
+      await batch.commit();
+      
+      // Secondary actions (non-blocking)
+      sendEmail(
         email,
         `RECRUITER APPLICATION STATUS: ${status.toUpperCase()}`,
         `<div style="font-family: sans-serif; padding: 20px;">
@@ -412,7 +419,8 @@ export default function SuperAdminPortal() {
            <p>Outcome: <strong>${status.toUpperCase()}</strong></p>
            ${status === 'approved' ? '<p>You can now log in to access recruiter tools and talent dashboards.</p>' : '<p>Thank you for your interest. Unfortunately, we cannot approve your application at this time.</p>'}
          </div>`
-      );
+      ).catch(console.error);
+
       setUiNotification({ message: `Recruiter application ${status}`, type: 'success' });
     } catch (err) {
       console.error(err);
@@ -631,19 +639,28 @@ export default function SuperAdminPortal() {
       const collectionName = type === 'mentor' ? 'authorized_mentors' : 
                           type === 'recruiter' ? 'authorized_recruiters' : 'authorized_students';
 
-      // Use a loop to satisfy rules (Firestore limit is 500 per batch usually, but individual setDocs are fine here since it's an admin tool)
+      // Optimized Bulk Processing using WriteBatch
+      const { writeBatch } = await import('firebase/firestore');
+      
+      // Process in chunks of 450 (Firestore limit is 500)
+      const chunkSize = 450;
       let count = 0;
-      for (const email of uniqueEmails) {
-        try {
-          await setDoc(doc(db, collectionName, email), {
+      
+      for (let i = 0; i < uniqueEmails.length; i += chunkSize) {
+        const batch = writeBatch(db);
+        const chunk = uniqueEmails.slice(i, i + chunkSize);
+        
+        chunk.forEach(email => {
+          const docRef = doc(db, collectionName, email);
+          batch.set(docRef, {
             email,
-            addedBy: auth.currentUser?.email || 'SuperAdmin',
+            addedBy: auth.currentUser?.email || 'SuperAdmin (Bulk)',
             createdAt: serverTimestamp()
           });
-          count++;
-        } catch (e) {
-          console.error(`Failed to authorize ${email}:`, e);
-        }
+        });
+        
+        await batch.commit();
+        count += chunk.length;
       }
 
       setUiNotification({ 

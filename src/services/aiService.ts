@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type } from "@google/genai";
+import { getLiveJobFeeds } from '../lib/gemini';
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
 
@@ -74,12 +75,14 @@ const FALLBACK_EVENTS: TechEvent[] = [
 ];
 
 const handleAIError = (error: any, type: string) => {
-  if (error && error.message && error.message.includes("429")) {
-    console.warn(`Quota exceeded for AI ${type}, serving fallback data. Error:`, error.message);
-    // Set a cool-down in localStorage to prevent spamming the API when quota is out
-    localStorage.setItem(`ai_cooldown_${type.toLowerCase()}`, (Date.now() + 3600000).toString()); // 1 hour cool-down
+  if (error && error.message && (error.message.includes("429") || error.message.includes("limit"))) {
+    console.warn(`Quota exceeded for AI ${type}, serving fallback data.`);
+    // 5 minutes for quota
+    localStorage.setItem(`ai_cooldown_${type.toLowerCase()}`, (Date.now() + 300000).toString());
   } else {
     console.error(`AI ${type} Error:`, error);
+    // 30 seconds for generic errors to keep it snappy
+    localStorage.setItem(`ai_cooldown_${type.toLowerCase()}`, (Date.now() + 30000).toString());
   }
 };
 
@@ -96,7 +99,8 @@ const isCoolingDown = (type: string) => {
 };
 
 // Simple Service Cache
-const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+const CACHE_DURATION = 30 * 60 * 1000; // 30 minutes for better speed
+const SHORT_CACHE_DURATION = 5 * 60 * 1000; // 5 minutes for news
 const cache: Record<string, { data: any, timestamp: number }> = {};
 
 const getCachedData = (key: string) => {
@@ -232,52 +236,20 @@ const FALLBACK_JOBS: Job[] = [
   }
 ];
 
+// ... (existing code helper functions)
+
 export const fetchLiveJobs = async (customQuery: string = "Entry level software engineer india"): Promise<Job[]> => {
-  const cacheKey = `jobs_${customQuery}`;
-  const cached = getCachedData(cacheKey);
-  if (cached) return cached;
-
   if (isCoolingDown("Jobs")) {
-    console.log("AI Jobs is cooling down, using fallback.");
-    return FALLBACK_JOBS;
-  }
-
-  if (!process.env.GEMINI_API_KEY) {
-    console.warn("GEMINI_API_KEY missing");
+    const cacheKey = `jobs_cache_Entry Level (Auto)_${customQuery}`.replace(/\s+/g, '_');
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) return JSON.parse(cached).data;
     return FALLBACK_JOBS;
   }
 
   try {
-    const currentDate = new Date().toISOString().split('T')[0];
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: `Find 5-7 distinct, current, LIVE job openings in India for "${customQuery}". Use your Google Search tool to find REAL, ACTIVE listings on professional job boards. Current Date: ${currentDate}.`,
-      config: {
-        tools: [{ googleSearch: {} }],
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              company: { type: Type.STRING },
-              location: { type: Type.STRING },
-              experience: { type: Type.STRING },
-              description: { type: Type.STRING },
-              link: { type: Type.STRING }
-            },
-            required: ["title", "company", "location", "experience", "description", "link"]
-          }
-        }
-      }
-    });
-
-    const result = JSON.parse(response.text || "[]");
-    if (result && result.length > 0) {
-      setCachedData(cacheKey, result);
-    }
-    return result;
+    // Calling the centralized and cache-optimized function in gemini.ts
+    const result = await getLiveJobFeeds("Entry Level (Auto)", 'posted within the last 30 days', customQuery);
+    return result || FALLBACK_JOBS;
   } catch (err) {
     handleAIError(err, "Jobs");
     return FALLBACK_JOBS;

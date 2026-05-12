@@ -14,7 +14,7 @@ const getAI = () => {
 // 1. Gemini Chatbot with Thinking Mode and Tools
 export const getChatResponse = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3.1-pro-preview";
+  const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
   const config: any = {
     systemInstruction,
   };
@@ -35,7 +35,7 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
 // 1b. Streaming Chat Response
 export const getChatResponseStream = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = "gemini-3.1-pro-preview";
+  const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
   const config: any = {
     systemInstruction,
   };
@@ -56,7 +56,7 @@ export const analyzeMedia = async (file: File, prompt: string, mimeType: string)
   const ai = getAI();
   const base64Data = await fileToBase64(file);
   const response = await ai.models.generateContent({
-    model: "gemini-3.1-pro-preview",
+    model: "gemini-3-flash-preview",
     contents: {
       parts: [
         { inlineData: { data: base64Data, mimeType } },
@@ -264,15 +264,10 @@ export const scoreApplication = async (applicationData: any) => {
   };
 
   try {
-    return await runScore("gemini-3.1-pro-preview");
+    return await runScore("gemini-3-flash-preview");
   } catch (e) {
-    console.warn("Pro model failed for scoring, falling back to Flash:", e);
-    try {
-      return await runScore("gemini-3-flash-preview");
-    } catch (fallbackError) {
-      console.error("Both models failed for scoring:", fallbackError);
-      return { score: 50, reasoning: "Evaluation failed." };
-    }
+    console.warn("Flash model failed for scoring:", e);
+    return { score: 50, reasoning: "Evaluation failed." };
   }
 };
 
@@ -306,7 +301,7 @@ export const getProjectFeedback = async (project: { title: string; description: 
   `;
  
   const response = await ai.models.generateContent({
-    model: "gemini-3.1-pro-preview",
+    model: "gemini-3-flash-preview",
     contents: prompt,
   });
 
@@ -342,7 +337,7 @@ export const getMentorSkillMatch = async (studentProfile: any, studentShowcase: 
   `;
  
   const response = await ai.models.generateContent({
-    model: "gemini-3.1-pro-preview",
+    model: "gemini-3-flash-preview",
     contents: prompt,
     config: {
       responseMimeType: "application/json",
@@ -363,8 +358,25 @@ export const getMentorSkillMatch = async (studentProfile: any, studentShowcase: 
   return JSON.parse(text);
 };
 
-// 8. Live Job Feeds using Google Search Grounding with Retry Logic
+// 8. Live Job Feeds using Google Search Grounding with Retry Logic & Cache
 export const getLiveJobFeeds = async (experienceLevel: string, timeFilter: string = 'posted within the last 30 days', customQuery: string = '', retries = 2) => {
+  const cacheKey = `jobs_cache_${experienceLevel}_${customQuery}`.replace(/\s+/g, '_');
+  const cached = localStorage.getItem(cacheKey);
+  if (cached) {
+    const { data, timestamp } = JSON.parse(cached);
+    if (Date.now() - timestamp < 30 * 60 * 1000) { // 30 minute cache
+      // Async revalidate
+      setTimeout(() => {
+        fetchWithRetry(0).then(fresh => {
+          if (fresh && fresh.length > 0) {
+            localStorage.setItem(cacheKey, JSON.stringify({ data: fresh, timestamp: Date.now() }));
+          }
+        }).catch(() => {});
+      }, 0);
+      return data;
+    }
+  }
+
   const ai = getAI();
   const currentDate = new Date().toISOString().split('T')[0];
   
@@ -515,15 +527,10 @@ export const checkResume = async (file: File, jobTitle: string, companyName: str
   };
 
   try {
-    return await analyze("gemini-3.1-pro-preview");
+    return await analyze("gemini-3-flash-preview");
   } catch (e: any) {
-    console.warn("Pro model failed for resume check, falling back to Flash:", e);
-    try {
-      return await analyze("gemini-3-flash-preview");
-    } catch (fallbackError: any) {
-      console.error("Both Pro and Flash models failed for resume check:", fallbackError);
-      throw fallbackError;
-    }
+    console.error("Analysis model failed:", e);
+    throw e;
   }
 };
 

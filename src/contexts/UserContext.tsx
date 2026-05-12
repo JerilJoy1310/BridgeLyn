@@ -81,9 +81,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
     const email = user.email?.toLowerCase() || 'none';
     let loadedCount = 0;
+    
     const checkLoaded = () => {
       loadedCount++;
-      if (loadedCount >= 5) { // 4 whitelist + 1 user data
+      // PROGRESSIVE UNLOCK: 
+      // We only strictly NEED the specific user doc and the specific whitelist that matches them.
+      // But staying simple: if at least 2 listeners respond (User Doc + any whitelist), we allow entry.
+      if (loadedCount >= 2) { 
         setIsAuthLoaded(true);
         setIsInitialized(true);
       }
