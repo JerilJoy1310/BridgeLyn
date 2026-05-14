@@ -205,9 +205,15 @@ export default function SuperAdminPortal() {
       
       const unsubs: (() => void)[] = [];
 
-      // Essential listeners for real-time status in admin dashboard
-      unsubs.push(onSnapshot(collection(db, 'system_notifications'), (snap) => {
-        const newNotifications = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      // Essential listeners for real-time status in admin dashboard - Limited to 50 most recent
+      const notificationsQuery = query(
+        collection(db, 'system_notifications'), 
+        orderBy('createdAt', 'desc'), 
+        limit(50)
+      );
+      
+      unsubs.push(onSnapshot(notificationsQuery, (snap) => {
+        const newNotifications = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         
         snap.docChanges().forEach(change => {
           if (change.type === 'added') {
@@ -215,7 +221,7 @@ export default function SuperAdminPortal() {
             const isRecent = data.createdAt && (Date.now() / 1000 - data.createdAt.seconds < 30);
             if (isRecent && !data.read) {
               setUiNotification({ 
-                message: `NEW REQUEST: ${data.title} - ${data.message}`, 
+                message: `NEW REQUEST: ${data.title || 'Inquiry'} - ${data.message}`, 
                 type: 'info' 
               });
             }
@@ -228,20 +234,20 @@ export default function SuperAdminPortal() {
         }
       }));
 
-      // Authorization tab listeners - only listen when relevant or for count info
+      // Authorization tab listeners - limited to prevent massive payload
       if (activeTab === 'authorizations' || activeTab === 'mentor-approval' || activeTab === 'recruiter-approval') {
-        unsubs.push(onSnapshot(collection(db, 'authorized_mentors'), (snap) => {
+        unsubs.push(onSnapshot(query(collection(db, 'authorized_mentors'), limit(200)), (snap) => {
           setAuthorizedMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }));
-        unsubs.push(onSnapshot(collection(db, 'authorized_recruiters'), (snap) => {
+        unsubs.push(onSnapshot(query(collection(db, 'authorized_recruiters'), limit(200)), (snap) => {
           setAuthorizedRecruiters(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }));
-        unsubs.push(onSnapshot(collection(db, 'authorized_students'), (snap) => {
+        unsubs.push(onSnapshot(query(collection(db, 'authorized_students'), limit(500)), (snap) => {
           setAuthorizedStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }));
       }
 
-      // Tab-specific data loading
+      // Tab-specific data loading with limits
       if (activeTab === 'admin-team') {
         unsubs.push(onSnapshot(collection(db, 'authorized_admins'), (snap) => {
           setAuthorizedAdmins(snap.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -252,32 +258,35 @@ export default function SuperAdminPortal() {
       }
 
       if (activeTab === 'mentor-approval') {
-        unsubs.push(onSnapshot(collection(db, 'mentor_applications'), (snap) => {
-          setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
+        const q = query(collection(db, 'mentor_applications'), orderBy('submittedAt', 'desc'), limit(100));
+        unsubs.push(onSnapshot(q, (snap) => {
+          setMentorApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }));
       }
 
       if (activeTab === 'recruiter-approval') {
-        unsubs.push(onSnapshot(collection(db, 'recruiter_applications'), (snap) => {
-          setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0)));
+        const q = query(collection(db, 'recruiter_applications'), orderBy('submittedAt', 'desc'), limit(100));
+        unsubs.push(onSnapshot(q, (snap) => {
+          setRecruiterApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }));
       }
 
       if (activeTab === 'student-apps') {
-        unsubs.push(onSnapshot(collection(db, 'applications'), (snap) => {
-          setStudentApps(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+        const q = query(collection(db, 'applications'), orderBy('createdAt', 'desc'), limit(200));
+        unsubs.push(onSnapshot(q, (snap) => {
+          setStudentApps(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }));
       }
 
       if (activeTab === 'achievements') {
-        unsubs.push(onSnapshot(collection(db, 'manual_achievements'), (snap) => {
+        unsubs.push(onSnapshot(query(collection(db, 'manual_achievements'), limit(100)), (snap) => {
           setAchievements(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }));
       }
 
       if (['students', 'mentors', 'recruiters'].includes(activeTab)) {
-        // Limit total users fetch to save quota, or filter by role in query
-        const q = query(collection(db, 'users'), limit(500));
+        // Limit total users fetch to save quota, filter by role
+        const q = query(collection(db, 'users'), limit(300));
         unsubs.push(onSnapshot(q, (snap) => {
           const allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
           setStudents(allUsers.filter((u: any) => u.role === 'student'));
@@ -287,8 +296,9 @@ export default function SuperAdminPortal() {
       }
 
       if (activeTab === 'mentor-network') {
-        unsubs.push(onSnapshot(collection(db, 'mentors'), (snap) => {
-          setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => (a.rank || 999) - (b.rank || 999)));
+        const q = query(collection(db, 'mentors'), orderBy('rank', 'asc'), limit(100));
+        unsubs.push(onSnapshot(q, (snap) => {
+          setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }));
       }
 

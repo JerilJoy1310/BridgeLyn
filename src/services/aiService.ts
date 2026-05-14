@@ -275,7 +275,7 @@ export const analyzeCandidate = async (candidateData: any): Promise<AnalysisResu
 
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-3.1-pro-preview",
       contents: `Conduct a professional evaluation of the following candidate application for Bridgelyn.
       
       Candidate Data:

@@ -50,7 +50,8 @@ import {
   deleteDoc,
   doc,
   updateDoc,
-  limit
+  limit,
+  orderBy
 } from 'firebase/firestore';
 import { sendEmail } from '../services/emailService';
 import { Notification, NotificationType } from './Notification';
@@ -142,13 +143,27 @@ export default function AdminPortal() {
 
     const targetCollection = collectionMap[activeView];
     if (targetCollection) {
-      unsub = onSnapshot(collection(db, targetCollection), (snap) => {
+      // Optimized query with limits and ordering
+      let q;
+      if (activeView === 'notifications') {
+        q = query(collection(db, targetCollection), orderBy('createdAt', 'desc'), limit(50));
+      } else if (activeView === 'student_apps') {
+        q = query(collection(db, targetCollection), orderBy('createdAt', 'desc'), limit(100));
+      } else if (activeView === 'tasks') {
+        q = query(collection(db, targetCollection), orderBy('createdAt', 'desc'), limit(100));
+      } else if (activeView === 'students') {
+        q = query(collection(db, targetCollection), limit(200));
+      } else {
+        q = query(collection(db, targetCollection), limit(100));
+      }
+
+      unsub = onSnapshot(q, (snap) => {
         const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         if (activeView === 'students') {
           setUsers(docs as unknown as User[]);
           setPendingApprovals((docs as any).filter((u: any) => (u.role === 'recruiter' || u.role === 'mentor') && !u.isAuthorized));
         } else if (activeView === 'student_apps') {
-          setStudentApps(docs.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+          setStudentApps(docs);
         } else if (activeView === 'tasks') {
           setTasks(docs as Task[]);
         } else if (activeView === 'access') {
@@ -158,7 +173,7 @@ export default function AdminPortal() {
         } else if (activeView === 'escalations') {
           setEscalations(docs.filter((e: any) => e.status === 'open' || e.status === 'pending' || e.status === 'active'));
         } else if (activeView === 'notifications') {
-          setSystemNotifications(docs.sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)));
+          setSystemNotifications(docs);
         } else if (activeView === 'data_requests') {
           setDataRequests(docs.filter((r: any) => r.status === 'pending'));
         } else if (activeView === 'recruiter_apps') {
