@@ -546,6 +546,33 @@ export default function App() {
         </div>
       )}
 
+      {/* Admin Access Available Notice */}
+      {user && isSpecialAdmin && view === 'landing' && (
+        <div className="fixed top-24 right-10 z-[100] w-full max-w-sm px-6">
+          <motion.div 
+            initial={{ x: 100, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            className="p-4 rounded-[24px] bg-indigo-600 text-white shadow-2xl shadow-indigo-600/30 flex items-center justify-between gap-4 border border-white/20"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                <Lock className="w-4 h-4 text-white" />
+              </div>
+              <div className="text-left">
+                <p className="text-xs font-bold uppercase tracking-tight">Admin Terminal Ready</p>
+                <p className="text-[10px] text-white/70 font-medium">Whitelisted Access Detected</p>
+              </div>
+            </div>
+            <button 
+              onClick={() => setView('admin_portal')}
+              className="px-4 py-2 rounded-xl bg-white text-indigo-600 text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all"
+            >
+              Enter
+            </button>
+          </motion.div>
+        </div>
+      )}
+
       {/* Profile Incomplete Notice */}
       {user && !isProfileComplete && view === 'landing' && (
         <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md px-6">

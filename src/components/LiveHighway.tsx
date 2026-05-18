@@ -23,11 +23,19 @@ type FeedType = 'achievements' | 'jobs' | 'events';
 
 const LiveHighway: React.FC = () => {
   const [activeTab, setActiveTab] = useState<FeedType>('achievements');
-  const [data, setData] = useState<any[]>([]);
   const [manualAchievements, setManualAchievements] = useState<aiService.Achievement[]>([]);
+  const [feeds, setFeeds] = useState<Record<FeedType, any[]>>({
+    achievements: [],
+    jobs: [],
+    events: []
+  });
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Record<FeedType, Date | null>>({
+    achievements: null,
+    jobs: null,
+    events: null
+  });
   const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
   // Sync manual achievements
@@ -50,6 +58,9 @@ const LiveHighway: React.FC = () => {
   }, []);
 
   const fetchFeed = async (type: FeedType, force = false) => {
+    // If not forced and we already have data, don't refetch
+    if (!force && feeds[type].length > 0) return;
+
     if (force) {
       setIsRefreshing(true);
     } else {
@@ -75,25 +86,27 @@ const LiveHighway: React.FC = () => {
         else if (type === 'events') finalData = MOCK_EVENTS;
       }
       
-      if (type === 'achievements') {
-        finalData = [...manualAchievements, ...(finalData || [])];
+      if (type === 'achievements' && finalData) {
+        finalData = [...manualAchievements, ...finalData];
       }
       
-      setData(finalData || []);
-      setLastUpdated(new Date());
+      setFeeds(prev => ({ ...prev, [type]: finalData || [] }));
+      setLastUpdated(prev => ({ ...prev, [type]: new Date() }));
     } catch (err) {
       console.error('Failed to fetch feed:', err);
       
       // Final fallback if data is still empty
-      if (data.length === 0) {
-        if (type === 'achievements') setData([...manualAchievements, ...SUCCESS_STORIES]);
-        else if (type === 'jobs') setData(MOCK_JOBS);
-        else if (type === 'events') setData(MOCK_EVENTS);
+      if (feeds[type].length === 0) {
+        let fallbackData: any[] = [];
+        if (type === 'achievements') fallbackData = [...manualAchievements, ...SUCCESS_STORIES];
+        else if (type === 'jobs') fallbackData = MOCK_JOBS;
+        else if (type === 'events') fallbackData = MOCK_EVENTS;
+        setFeeds(prev => ({ ...prev, [type]: fallbackData }));
       }
     } finally {
       if (force) {
         setIsRefreshing(false);
-        setNotification({ message: 'Live feed synchronized with latest data', type: 'success' });
+        setNotification({ message: `Feed synchronized with latest data`, type: 'success' });
       } else {
         setLoading(false);
       }
@@ -107,6 +120,9 @@ const LiveHighway: React.FC = () => {
   const handleRefresh = () => {
     fetchFeed(activeTab, true);
   };
+
+  const data = feeds[activeTab];
+  const tabLastUpdated = lastUpdated[activeTab];
 
   const tabs = [
     { id: 'achievements', label: 'News Room', icon: Trophy, color: 'text-amber-400', bg: 'bg-amber-400/10' },
@@ -137,9 +153,9 @@ const LiveHighway: React.FC = () => {
             </h2>
             <p className="text-slate-500 max-w-xl font-medium">
               Real-time updates fetched directly from the global tech landscape, optimized curiosity, and verified student achievements.
-              {lastUpdated && (
+              {tabLastUpdated && (
                 <span className="block mt-2 text-[10px] text-blue-500/50 uppercase tracking-widest">
-                  Last Updated: {lastUpdated.toLocaleTimeString()}
+                  Last Updated: {tabLastUpdated.toLocaleTimeString()}
                 </span>
               )}
             </p>

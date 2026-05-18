@@ -132,20 +132,22 @@ export default function SuperAdminPortal() {
   // but fulfilling the "username password kind" request for the demo
   const ADMIN_PASSWORD = "BridgelynSuperAdmin2024"; 
 
-  // Auto-login for hardcoded super admins
+  // Auto-login for hardcoded and whitelisted admins
   React.useEffect(() => {
-    if (auth.currentUser?.email) {
-      const email = auth.currentUser.email.toLowerCase();
-      const isSuperAdminEmail = [
-        'jeriljoyjoseph2000@gmail.com',
-        'adminbridgelyn@gmail.com',
-        'vuegenixtech@gmail.com'
-      ].includes(email);
+    const checkAuthStatus = async () => {
+      if (auth.currentUser?.email) {
+        const email = auth.currentUser.email.toLowerCase();
+        
+        // 1. Check Hardcoded
+        const isHardcoded = [
+          'jeriljoyjoseph2000@gmail.com',
+          'adminbridgelyn@gmail.com',
+          'vuegenixtech@gmail.com'
+        ].includes(email);
 
-      if (isSuperAdminEmail) {
-        setIsAuthenticated(true);
-        // Ensure they have the correct role in Firestore
-        const promoteIfNedded = async () => {
+        if (isHardcoded) {
+          setIsAuthenticated(true);
+          // Ensure they have the correct role in Firestore
           try {
             const userDoc = await getDoc(doc(db, 'users', auth.currentUser!.uid));
             if (!userDoc.exists() || userDoc.data().role !== 'super_admin') {
@@ -162,10 +164,21 @@ export default function SuperAdminPortal() {
           } catch (err) {
             console.error("Auto-promotion failed:", err);
           }
-        };
-        promoteIfNedded();
+          return;
+        }
+
+        // 2. Check Whitelist
+        try {
+          const authDoc = await getDoc(doc(db, 'authorized_admins', email));
+          if (authDoc.exists()) {
+            setIsAuthenticated(true);
+          }
+        } catch (err) {
+          console.error("Auth whitelist check failed:", err);
+        }
       }
-    }
+    };
+    checkAuthStatus();
   }, [auth.currentUser]);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -567,8 +580,7 @@ export default function SuperAdminPortal() {
       setNewAdminEmail('');
       setUiNotification({ message: `Admin ${email} authorized successfully.`, type: 'success' });
     } catch (err) {
-      console.error("Failed to add admin:", err);
-      setUiNotification({ message: 'Authorization failed. Permission denied or network error.', type: 'error' });
+      handleFirestoreError(err, OperationType.WRITE, 'authorized_admins');
     } finally {
       setIsAdminAdding(false);
     }
@@ -661,9 +673,10 @@ export default function SuperAdminPortal() {
         const chunk = uniqueEmails.slice(i, i + chunkSize);
         
         chunk.forEach(email => {
-          const docRef = doc(db, collectionName, email);
+          const e = email.trim().toLowerCase();
+          const docRef = doc(db, collectionName, e);
           batch.set(docRef, {
-            email,
+            email: e,
             addedBy: auth.currentUser?.email || 'SuperAdmin (Bulk)',
             createdAt: serverTimestamp()
           });
@@ -680,6 +693,7 @@ export default function SuperAdminPortal() {
 
     } catch (err) {
       console.error("Bulk upload error:", err);
+      handleFirestoreError(err, OperationType.WRITE, 'bulk_authorization');
       setUiNotification({ message: err instanceof Error ? err.message : 'Bulk upload failed.', type: 'error' });
     }
   };
@@ -705,25 +719,45 @@ export default function SuperAdminPortal() {
 
   const handleRevokeAdmin = async (email: string) => {
     if (window.confirm(`Revoke admin access for ${email}?`)) {
-      await deleteDoc(doc(db, 'authorized_admins', email.toLowerCase()));
+      try {
+        await deleteDoc(doc(db, 'authorized_admins', email.toLowerCase()));
+        setUiNotification({ message: 'Admin access revoked.', type: 'success' });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `authorized_admins/${email.toLowerCase()}`);
+      }
     }
   };
 
   const handleRevokeMentor = async (email: string) => {
     if (window.confirm(`Revoke mentor access for ${email}?`)) {
-      await deleteDoc(doc(db, 'authorized_mentors', email.toLowerCase()));
+      try {
+        await deleteDoc(doc(db, 'authorized_mentors', email.toLowerCase()));
+        setUiNotification({ message: 'Mentor access revoked.', type: 'success' });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `authorized_mentors/${email.toLowerCase()}`);
+      }
     }
   };
 
   const handleRevokeRecruiter = async (email: string) => {
     if (window.confirm(`Revoke recruiter access for ${email}?`)) {
-      await deleteDoc(doc(db, 'authorized_recruiters', email.toLowerCase()));
+      try {
+        await deleteDoc(doc(db, 'authorized_recruiters', email.toLowerCase()));
+        setUiNotification({ message: 'Recruiter access revoked.', type: 'success' });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `authorized_recruiters/${email.toLowerCase()}`);
+      }
     }
   };
 
   const handleRevokeStudent = async (email: string) => {
     if (window.confirm(`Revoke student access for ${email}?`)) {
-      await deleteDoc(doc(db, 'authorized_students', email.toLowerCase()));
+      try {
+        await deleteDoc(doc(db, 'authorized_students', email.toLowerCase()));
+        setUiNotification({ message: 'Student access revoked.', type: 'success' });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `authorized_students/${email.toLowerCase()}`);
+      }
     }
   };
 

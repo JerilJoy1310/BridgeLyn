@@ -81,13 +81,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
     const email = user.email?.toLowerCase() || 'none';
     let loadedCount = 0;
+    const TOTAL_LISTENERS = 6; // admins, mentors, recruiters, students, user doc, profile doc
     
     const checkLoaded = () => {
       loadedCount++;
-      // PROGRESSIVE UNLOCK: 
-      // We only strictly NEED the specific user doc and the specific whitelist that matches them.
-      // But staying simple: if at least 2 listeners respond (User Doc + any whitelist), we allow entry.
-      if (loadedCount >= 2) { 
+      // We must wait for ALL relevant listeners to avoid race conditions 
+      // where isAuthLoaded is true but authorization status hasn't arrived.
+      if (loadedCount >= TOTAL_LISTENERS) { 
         setIsAuthLoaded(true);
         setIsInitialized(true);
       }
@@ -172,7 +172,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
         setProfileData(data);
         localStorage.setItem('last_profile_data', JSON.stringify(data));
       }
+      checkLoaded();
     }, (err) => {
+      checkLoaded();
       if (err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('resource-exhausted')) {
         setIsQuotaExceeded(true);
       }

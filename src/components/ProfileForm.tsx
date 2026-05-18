@@ -756,7 +756,9 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
       {/* Secret Admin Portal Access */}
       {(user?.email === 'vuegenixtech@gmail.com' || 
         user?.email === 'jeriljoyjoseph2000@gmail.com' || 
-        user?.email === 'adminbridgelyn@gmail.com') && (
+        user?.email === 'adminbridgelyn@gmail.com' ||
+        userRole === 'super_admin' ||
+        userRole === 'admin') && (
         <motion.div 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

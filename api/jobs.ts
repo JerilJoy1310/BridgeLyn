@@ -1,21 +1,82 @@
 import { GoogleGenAI } from "@google/genai";
 
+// Simple in-memory cache
+const cache: Record<string, { data: any; expiry: number }> = {};
+const CACHE_TTL = 12 * 60 * 60 * 1000; // 12 hours in milliseconds
+
+const JOBS_FALLBACKS = [
+  {
+    title: "Software Development Engineer (SDE-1)",
+    company: "Amazon India",
+    location: "Bangalore, India",
+    experience: "Entry Level",
+    description: "Work on large scale distributed systems and customer-facing features.",
+    link: "https://amazon.jobs"
+  },
+  {
+    title: "Associate Product Manager",
+    company: "Zomato",
+    location: "Gurgaon, India",
+    experience: "0-2 years",
+    description: "Own product features from ideation to launch in a high-growth environment.",
+    link: "https://zomato.com/careers"
+  }
+];
+
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
   const { experienceLevel, timeFilter, customQuery } = req.body;
-  const apiKey = process.env.VITE_GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API;
+  
+  // Check cache first
+  const cacheKey = `jobs_${experienceLevel}_${timeFilter}_${customQuery || 'none'}`;
+  if (cache[cacheKey] && Date.now() < cache[cacheKey].expiry) {
+    console.log(`Serving cached jobs for ${cacheKey}`);
+    return res.status(200).json(cache[cacheKey].data);
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || process.env.VITE_GEMINI_API;
 
   if (!apiKey) {
     console.error("Gemini API Key is missing");
     return res.status(500).json({ error: "Gemini API Key is not configured." });
   }
 
+  const ai = new GoogleGenAI({ 
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      }
+    }
+  });
+
+  const callWithRetry = async (fn: (modelName: string) => Promise<any>, retries = 4, delay = 1000) => {
+    let currentModel = "gemini-3-flash-preview";
+    for (let i = 0; i < retries; i++) {
+      try {
+        return await fn(currentModel);
+      } catch (err: any) {
+        const errStr = err.message || JSON.stringify(err);
+        const isTransient = errStr.includes("503") || errStr.includes("overloaded") || errStr.includes("high demand") || errStr.includes("UNAVAILABLE");
+        const isQuota = errStr.includes("429") || errStr.includes("RESOURCE_EXHAUSTED") || errStr.includes("quota");
+        
+        if ((isTransient || isQuota) && i < retries - 1) {
+          if (i >= 1) currentModel = "gemini-3.1-flash-lite";
+          const waitTime = isQuota ? delay * 3 : delay;
+          console.warn(`Gemini API ${isQuota ? 'Quota' : 'Busy'} (Jobs), retrying with ${currentModel} in ${waitTime}ms... (Attempt ${i + 1}/${retries})`);
+          await new Promise(resolve => setTimeout(resolve, waitTime));
+          delay *= 2; 
+          continue;
+        }
+        throw err;
+      }
+    }
+  };
+
   try {
-    const ai = new GoogleGenAI({ apiKey });
-    
     const currentDate = new Date().toISOString().split('T')[0];
     const randomSeed = Math.random().toString(36).substring(7);
     const randomToken = Math.random().toString(36).substring(7);
@@ -51,29 +112,35 @@ export default async function handler(req: any, res: any) {
     
     DO NOT provide placeholders or dead links. Every link must be a valid job destination.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      config: {
-        tools: [{ googleSearch: {} }],
-        toolConfig: {
-          includeServerSideToolInvocations: true,
-        },
-      } as any,
-    });
-
-    const text = response.text || "[]";
-    const cleanedText = text.replace(/```json\n?|```/g, "").trim();
-    
     try {
+      const response = await callWithRetry((model) => ai.models.generateContent({
+        model,
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          tools: [{ googleSearch: {} }],
+          toolConfig: {
+            includeServerSideToolInvocations: true,
+          },
+        } as any,
+      }));
+
+      const text = response.text || "[]";
+      const cleanedText = text.replace(/```json\n?|```/g, "").trim();
       const jobs = JSON.parse(cleanedText);
-      res.status(200).json(jobs);
-    } catch (parseErr) {
-      console.error("JSON Parse Error:", parseErr, text);
-      res.status(200).json([]);
+      
+      // Update cache
+      cache[cacheKey] = {
+        data: Array.isArray(jobs) && jobs.length > 0 ? jobs : JOBS_FALLBACKS,
+        expiry: Date.now() + CACHE_TTL
+      };
+
+      res.status(200).json(cache[cacheKey].data);
+    } catch (aiErr: any) {
+      console.warn("AI Generation exhausted for jobs, using fallback:", aiErr.message);
+      res.status(200).json(JOBS_FALLBACKS); 
     }
   } catch (err: any) {
-    console.error("Gemini API Error:", err);
-    res.status(500).json({ error: err.message });
+    console.error("Gemini Jobs API Handler Error:", err);
+    res.status(200).json([]);
   }
 }

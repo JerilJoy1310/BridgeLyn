@@ -1,7 +1,6 @@
-import { GoogleGenAI, Type } from "@google/genai";
 import { getLiveJobFeeds } from '../lib/gemini';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
+// ai instance removed because service now calls server-side endpoints
 
 export interface Achievement {
   id: string;
@@ -98,21 +97,42 @@ const isCoolingDown = (type: string) => {
   return false;
 };
 
-// Simple Service Cache
-const CACHE_DURATION = 30 * 60 * 1000; // 30 minutes for better speed
-const SHORT_CACHE_DURATION = 5 * 60 * 1000; // 5 minutes for news
+// Persistent Service Cache
+const CACHE_DURATION = 60 * 60 * 1000; // 60 minutes for persistence
 const cache: Record<string, { data: any, timestamp: number }> = {};
 
 const getCachedData = (key: string) => {
-  const cached = cache[key];
-  if (cached && (Date.now() - cached.timestamp < CACHE_DURATION)) {
-    return cached.data;
+  // Try in-memory memory first
+  const memoryCached = cache[key];
+  if (memoryCached && (Date.now() - memoryCached.timestamp < CACHE_DURATION)) {
+    return memoryCached.data;
+  }
+
+  // Try localStorage
+  try {
+    const localStr = localStorage.getItem(`ai_cache_${key}`);
+    if (localStr) {
+      const { data, timestamp } = JSON.parse(localStr);
+      if (Date.now() - timestamp < CACHE_DURATION) {
+        // Sync to memory
+        cache[key] = { data, timestamp };
+        return data;
+      }
+    }
+  } catch (e) {
+    console.warn("Storage read failed", e);
   }
   return null;
 };
 
 const setCachedData = (key: string, data: any) => {
-  cache[key] = { data, timestamp: Date.now() };
+  const timestamp = Date.now();
+  cache[key] = { data, timestamp };
+  try {
+    localStorage.setItem(`ai_cache_${key}`, JSON.stringify({ data, timestamp }));
+  } catch (e) {
+    console.warn("Storage write failed", e);
+  }
 };
 
 export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
@@ -124,38 +144,16 @@ export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
     return FALLBACK_ACHIEVEMENTS;
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    console.warn("GEMINI_API_KEY missing");
-    return FALLBACK_ACHIEVEMENTS;
-  }
-
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: "Search for the latest positive news articles from April and May 2026 about Indian students achieving great things in tech, research, or social impact. Focus on real student names, specific competitions (like Google GSOC 2026, university awards), or breakthrough researchers. Current Date: 2026-05-11.",
-      config: {
-        tools: [{ googleSearch: {} }],
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              id: { type: Type.STRING },
-              title: { type: Type.STRING },
-              author: { type: Type.STRING },
-              field: { type: Type.STRING },
-              content: { type: Type.STRING },
-              image: { type: Type.STRING },
-              link: { type: Type.STRING }
-            },
-            required: ["id", "title", "author", "field", "content", "link"]
-          }
-        }
-      }
+    const response = await fetch("/api/ai-news", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "Achievements" }),
     });
 
-    const result = JSON.parse(response.text || "[]");
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
+    const result = await response.json();
+
     if (result && result.length > 0) {
       setCachedData("achievements", result);
     }
@@ -175,38 +173,16 @@ export const fetchLiveEvents = async (): Promise<TechEvent[]> => {
     return FALLBACK_EVENTS;
   }
 
-  if (!process.env.GEMINI_API_KEY) {
-    console.warn("GEMINI_API_KEY missing");
-    return FALLBACK_EVENTS;
-  }
-
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: "Search for upcoming global and Indian tech conferences and events scheduled for late 2026 and 2027. Focus on major tech hubs (Bangalore, Hyderabad, Pune, SF, London) and virtual gatherings. Current Date: 2026-05-11.",
-      config: {
-        tools: [{ googleSearch: {} }],
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              id: { type: Type.STRING },
-              name: { type: Type.STRING },
-              date: { type: Type.STRING },
-              location: { type: Type.STRING },
-              organizer: { type: Type.STRING },
-              description: { type: Type.STRING },
-              link: { type: Type.STRING }
-            },
-            required: ["id", "name", "date", "location", "organizer", "link"]
-          }
-        }
-      }
+    const response = await fetch("/api/ai-news", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "Events" }),
     });
 
-    const result = JSON.parse(response.text || "[]");
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
+    const result = await response.json();
+
     if (result && result.length > 0) {
       setCachedData("events", result);
     }
@@ -239,16 +215,32 @@ const FALLBACK_JOBS: Job[] = [
 // ... (existing code helper functions)
 
 export const fetchLiveJobs = async (customQuery: string = "Entry level software engineer india"): Promise<Job[]> => {
+  const cacheKey = `jobs_${customQuery.replace(/\s+/g, '_')}`;
+  const cached = getCachedData(cacheKey);
+  if (cached) return cached;
+
   if (isCoolingDown("Jobs")) {
-    const cacheKey = `jobs_cache_Entry Level (Auto)_${customQuery}`.replace(/\s+/g, '_');
-    const cached = localStorage.getItem(cacheKey);
-    if (cached) return JSON.parse(cached).data;
+    console.log("AI Jobs is cooling down, using fallback.");
     return FALLBACK_JOBS;
   }
 
   try {
-    // Calling the centralized and cache-optimized function in gemini.ts
-    const result = await getLiveJobFeeds("Entry Level (Auto)", 'posted within the last 30 days', customQuery);
+    const response = await fetch("/api/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ 
+        experienceLevel: "Entry Level (Auto)", 
+        timeFilter: 'posted within the last 30 days', 
+        customQuery 
+      }),
+    });
+
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
+    const result = await response.json();
+    
+    if (result && result.length > 0) {
+      setCachedData(cacheKey, result);
+    }
     return result || FALLBACK_JOBS;
   } catch (err) {
     handleAIError(err, "Jobs");
@@ -268,41 +260,15 @@ export interface AnalysisResult {
  * AI Powered Candidate Evaluation
  */
 export const analyzeCandidate = async (candidateData: any): Promise<AnalysisResult> => {
-  if (!process.env.GEMINI_API_KEY) {
-    console.warn("GEMINI_API_KEY missing");
-    return { score: 50, reasoning: "AI Service Unavailable" };
-  }
-
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-pro-preview",
-      contents: `Conduct a professional evaluation of the following candidate application for Bridgelyn.
-      
-      Candidate Data:
-      - Name: ${candidateData.name}
-      - Institution: ${candidateData.college || 'Not provided'}
-      - Role Interested: ${candidateData.role || 'Not provided'}
-      - Organization: ${candidateData.organization || 'Not provided'}
-      - Message/Bio: ${candidateData.message || candidateData.reason || 'Not provided'}
-      - Skills: ${Array.isArray(candidateData.skills) ? candidateData.skills.join(', ') : (candidateData.skills || 'Not provided')}
-      
-      Task:
-      1. Score the candidate from 0 to 100 based on their apparent potential, clarity of intent, and background relevance.
-      2. Provide a concise, professional reasoning (max 20 words) for the score.`,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            score: { type: Type.NUMBER, description: "A score from 0 to 100" },
-            reasoning: { type: Type.STRING, description: "Concise professional reasoning" }
-          },
-          required: ["score", "reasoning"]
-        }
-      }
+    const response = await fetch("/api/analyze-candidate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ candidateData }),
     });
 
-    return JSON.parse(response.text || "{}") as AnalysisResult;
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
+    return await response.json();
   } catch (err) {
     console.error("AI Analysis Error:", err);
     return { score: 50, reasoning: "Analysis currently unavailable." };

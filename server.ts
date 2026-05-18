@@ -5,6 +5,12 @@ import { fileURLToPath } from "url";
 import { Resend } from "resend";
 import cors from "cors";
 
+// Import API Handlers
+import aiNewsHandler from "./api/ai-news.js";
+import analyzeCandidateHandler from "./api/analyze-candidate.js";
+import analyzeResumeHandler from "./api/analyze-resume.js";
+import jobsHandler from "./api/jobs.js";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -146,6 +152,12 @@ async function startServer() {
       res.status(500).json({ error: String(err) });
     }
   });
+
+  // AI API Handlers
+  app.post("/api/ai-news", aiNewsHandler);
+  app.post("/api/analyze-candidate", analyzeCandidateHandler);
+  app.post("/api/analyze-resume", analyzeResumeHandler);
+  app.post("/api/jobs", jobsHandler);
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
