@@ -100,6 +100,7 @@ const isCoolingDown = (type: string) => {
 // Persistent Service Cache
 const CACHE_DURATION = 60 * 60 * 1000; // 60 minutes for persistence
 const cache: Record<string, { data: any, timestamp: number }> = {};
+const activePromises: Record<string, Promise<any>> = {};
 
 const getCachedData = (key: string) => {
   // Try in-memory memory first
@@ -144,24 +145,37 @@ export const fetchLiveAchievements = async (): Promise<Achievement[]> => {
     return FALLBACK_ACHIEVEMENTS;
   }
 
-  try {
-    const response = await fetch("/api/ai-news", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "Achievements" }),
-    });
-
-    if (!response.ok) throw new Error(`API error: ${response.status}`);
-    const result = await response.json();
-
-    if (result && result.length > 0) {
-      setCachedData("achievements", result);
-    }
-    return result;
-  } catch (err) {
-    handleAIError(err, "Achievements");
-    return FALLBACK_ACHIEVEMENTS;
+  const promiseKey = "achievements";
+  if (activePromises[promiseKey]) {
+    console.log("Reusing active achievements request...");
+    return activePromises[promiseKey];
   }
+
+  const fetchPromise = (async () => {
+    try {
+      const response = await fetch("/api/ai-news", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "Achievements" }),
+      });
+
+      if (!response.ok) throw new Error(`API error: ${response.status}`);
+      const result = await response.json();
+
+      if (result && result.length > 0) {
+        setCachedData("achievements", result);
+      }
+      return result;
+    } catch (err) {
+      handleAIError(err, "Achievements");
+      return FALLBACK_ACHIEVEMENTS;
+    } finally {
+      delete activePromises[promiseKey];
+    }
+  })();
+
+  activePromises[promiseKey] = fetchPromise;
+  return fetchPromise;
 };
 
 export const fetchLiveEvents = async (): Promise<TechEvent[]> => {
@@ -173,24 +187,37 @@ export const fetchLiveEvents = async (): Promise<TechEvent[]> => {
     return FALLBACK_EVENTS;
   }
 
-  try {
-    const response = await fetch("/api/ai-news", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "Events" }),
-    });
-
-    if (!response.ok) throw new Error(`API error: ${response.status}`);
-    const result = await response.json();
-
-    if (result && result.length > 0) {
-      setCachedData("events", result);
-    }
-    return result;
-  } catch (err) {
-    handleAIError(err, "Events");
-    return FALLBACK_EVENTS;
+  const promiseKey = "events";
+  if (activePromises[promiseKey]) {
+    console.log("Reusing active events request...");
+    return activePromises[promiseKey];
   }
+
+  const fetchPromise = (async () => {
+    try {
+      const response = await fetch("/api/ai-news", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "Events" }),
+      });
+
+      if (!response.ok) throw new Error(`API error: ${response.status}`);
+      const result = await response.json();
+
+      if (result && result.length > 0) {
+        setCachedData("events", result);
+      }
+      return result;
+    } catch (err) {
+      handleAIError(err, "Events");
+      return FALLBACK_EVENTS;
+    } finally {
+      delete activePromises[promiseKey];
+    }
+  })();
+
+  activePromises[promiseKey] = fetchPromise;
+  return fetchPromise;
 };
 
 const FALLBACK_JOBS: Job[] = [
@@ -224,28 +251,41 @@ export const fetchLiveJobs = async (customQuery: string = "Entry level software 
     return FALLBACK_JOBS;
   }
 
-  try {
-    const response = await fetch("/api/jobs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
-        experienceLevel: "Entry Level (Auto)", 
-        timeFilter: 'posted within the last 30 days', 
-        customQuery 
-      }),
-    });
-
-    if (!response.ok) throw new Error(`API error: ${response.status}`);
-    const result = await response.json();
-    
-    if (result && result.length > 0) {
-      setCachedData(cacheKey, result);
-    }
-    return result || FALLBACK_JOBS;
-  } catch (err) {
-    handleAIError(err, "Jobs");
-    return FALLBACK_JOBS;
+  const promiseKey = `jobs_${customQuery.replace(/\s+/g, '_')}`;
+  if (activePromises[promiseKey]) {
+    console.log("Reusing active jobs request...");
+    return activePromises[promiseKey];
   }
+
+  const fetchPromise = (async () => {
+    try {
+      const response = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          experienceLevel: "Entry Level (Auto)", 
+          timeFilter: 'posted within the last 30 days', 
+          customQuery 
+        }),
+      });
+
+      if (!response.ok) throw new Error(`API error: ${response.status}`);
+      const result = await response.json();
+      
+      if (result && result.length > 0) {
+        setCachedData(cacheKey, result);
+      }
+      return result || FALLBACK_JOBS;
+    } catch (err) {
+      handleAIError(err, "Jobs");
+      return FALLBACK_JOBS;
+    } finally {
+      delete activePromises[promiseKey];
+    }
+  })();
+
+  activePromises[promiseKey] = fetchPromise;
+  return fetchPromise;
 };
 
 /**

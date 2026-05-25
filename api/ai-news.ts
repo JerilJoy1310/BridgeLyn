@@ -4,6 +4,13 @@ import { GoogleGenAI, Type } from "@google/genai";
 const cache: Record<string, { data: any; expiry: number }> = {};
 const CACHE_TTL = 12 * 60 * 60 * 1000; // 12 hours in milliseconds
 
+// Cooldown state to prevent overloading rate-limited APIs
+const cooldowns: Record<string, number> = {};
+const COOLDOWN_DURATION = 15 * 60 * 1000; // 15 mins block on hit of 429
+
+// In-flight request de-duplicator on server
+const activeRequests: Record<string, Promise<any>> = {};
+
 // Fallback data for when everything fails
 const STATIC_FALLBACKS: Record<string, any[]> = {
   Achievements: [
@@ -52,12 +59,31 @@ export default async function handler(req: any, res: any) {
   }
 
   const { type } = req.body;
-  
-  // Check cache first
   const cacheKey = `news_${type}`;
+
+  // 1. Check server-side cooldown
+  if (cooldowns[cacheKey] && Date.now() < cooldowns[cacheKey]) {
+    console.warn(`[Server Cooldown active] Serving cached/fallback news for ${type} due to quota protection.`);
+    const fallbackVal = cache[cacheKey]?.data || STATIC_FALLBACKS[type] || [];
+    return res.status(200).json(fallbackVal);
+  }
+
+  // 2. Check cache
   if (cache[cacheKey] && Date.now() < cache[cacheKey].expiry) {
     console.log(`Serving cached data for ${type}`);
     return res.status(200).json(cache[cacheKey].data);
+  }
+
+  // 3. Request Consolidation (pooling)
+  if (activeRequests[cacheKey]) {
+    console.log(`[Consolidation] Parallel news lookup detected for ${cacheKey}, reusing in-flight promise.`);
+    try {
+      const waitResult = await activeRequests[cacheKey];
+      return res.status(200).json(waitResult);
+    } catch (conErr) {
+      console.warn("Consolidated server request failed, returning fallback:", conErr);
+      return res.status(200).json(cache[cacheKey]?.data || STATIC_FALLBACKS[type] || []);
+    }
   }
 
   const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || process.env.VITE_GEMINI_API;
@@ -87,7 +113,6 @@ export default async function handler(req: any, res: any) {
         const isQuota = errStr.includes("429") || errStr.includes("RESOURCE_EXHAUSTED") || errStr.includes("quota");
         
         if ((isTransient || isQuota) && i < retries - 1) {
-          // Fallback to flash-lite on repeated failures
           if (i >= 1) currentModel = "gemini-3.1-flash-lite";
           
           const waitTime = isQuota ? delay * 3 : delay;
@@ -101,7 +126,7 @@ export default async function handler(req: any, res: any) {
     }
   };
 
-  try {
+  const fetchPromise = (async () => {
     let prompt = "";
     let schema: any = {};
 
@@ -142,7 +167,7 @@ export default async function handler(req: any, res: any) {
         }
       };
     } else {
-      return res.status(400).json({ error: "Invalid type requested" });
+      return STATIC_FALLBACKS.Achievements;
     }
 
     try {
@@ -162,20 +187,34 @@ export default async function handler(req: any, res: any) {
       const text = response.text || "[]";
       const cleanedText = text.replace(/```json\n?|```/g, "").trim();
       const data = JSON.parse(cleanedText);
+      const outputData = Array.isArray(data) && data.length > 0 ? data : (STATIC_FALLBACKS[type] || []);
       
-      // Update cache
       cache[cacheKey] = {
-        data: Array.isArray(data) && data.length > 0 ? data : (STATIC_FALLBACKS[type] || []),
+        data: outputData,
         expiry: Date.now() + CACHE_TTL
       };
 
-      res.status(200).json(cache[cacheKey].data);
+      return outputData;
     } catch (aiErr: any) {
-      console.warn(`AI Generation exhausted for ${type}, using static fallback:`, aiErr.message);
-      res.status(200).json(STATIC_FALLBACKS[type] || []); 
+      const errStr = (aiErr.message || JSON.stringify(aiErr)).toLowerCase();
+      if (errStr.includes("429") || errStr.includes("quota") || errStr.includes("exhausted") || errStr.includes("rate_limit")) {
+        console.warn(`[Quota Triggered Cooldown] Setting 15-minute server cooldown for ${type} news API to safe-keep quota.`);
+        cooldowns[cacheKey] = Date.now() + COOLDOWN_DURATION;
+      }
+      console.warn(`AI Generation exhausted/failed for ${type}, serving fallback:`, aiErr.message);
+      return cache[cacheKey]?.data || STATIC_FALLBACKS[type] || [];
     }
+  })();
+
+  activeRequests[cacheKey] = fetchPromise;
+
+  try {
+    const finalData = await fetchPromise;
+    return res.status(200).json(finalData);
   } catch (err: any) {
     console.error("Gemini News API Handler Error:", err);
-    res.status(200).json([]); // Always return successful empty array on errors
+    return res.status(200).json(cache[cacheKey]?.data || STATIC_FALLBACKS[type] || []);
+  } finally {
+    delete activeRequests[cacheKey];
   }
 }
