@@ -74,6 +74,8 @@ import OurMentors from './components/OurMentors';
 import MentorCarousel from './components/MentorCarousel';
 import LiveHighway from './components/LiveHighway';
 import ProfessionalVerification from './components/ProfessionalVerification';
+import { FloatingLiveBanner } from './components/FloatingLiveBanner';
+import { EventRegistrationMascot } from './components/EventRegistrationMascot';
 import { auth, signInWithGoogle, logout, db } from './firebase';
 import { ADMIN_EMAIL } from './services/emailService';
 import { useUser } from './contexts/UserContext';
@@ -905,7 +907,9 @@ export default function App() {
 
 
       {/* Conferences Section */}
-      <Conferences />
+      <div id="conferences-section">
+        <Conferences />
+      </div>
 
       {/* AI Features Section */}
       <AIGenerator />
@@ -1189,6 +1193,9 @@ export default function App() {
       <Chatbot />
       
       <ContactModal isOpen={isContactModalOpen} onClose={() => setIsContactModalOpen(false)} />
+      
+      <FloatingLiveBanner />
+      <EventRegistrationMascot />
     </div>
   );
 }

@@ -91,8 +91,7 @@ export default function ProjectsHub() {
             layout
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            whileHover={{ y: -10 }}
-            className="p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl group hover:bg-white/10 transition-all border-b-4 flex flex-col h-full"
+            className="project-card p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl group hover:bg-white/10 transition-all border-b-4 flex flex-col h-full"
             style={{ borderBottomColor: `var(--${project.color}-500)` }}
           >
             <div className="space-y-6 flex-grow">
