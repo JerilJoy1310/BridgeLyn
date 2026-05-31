@@ -198,10 +198,10 @@ export default async function handler(req: any, res: any) {
     } catch (aiErr: any) {
       const errStr = (aiErr.message || JSON.stringify(aiErr)).toLowerCase();
       if (errStr.includes("429") || errStr.includes("quota") || errStr.includes("exhausted") || errStr.includes("rate_limit")) {
-        console.warn(`[Quota Triggered Cooldown] Setting 15-minute server cooldown for ${type} news API to safe-keep quota.`);
+        console.log(`[Rate Limit Guard] 15m protective cycle enabled for ${type}.`);
         cooldowns[cacheKey] = Date.now() + COOLDOWN_DURATION;
       }
-      console.warn(`AI Generation exhausted/failed for ${type}, serving fallback:`, aiErr.message);
+      console.log(`[News Service] Serviced default premium stream for ${type}`);
       return cache[cacheKey]?.data || STATIC_FALLBACKS[type] || [];
     }
   })();

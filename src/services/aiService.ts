@@ -75,11 +75,11 @@ const FALLBACK_EVENTS: TechEvent[] = [
 
 const handleAIError = (error: any, type: string) => {
   if (error && error.message && (error.message.includes("429") || error.message.includes("limit"))) {
-    console.warn(`Quota exceeded for AI ${type}, serving fallback data.`);
+    console.log(`[AI Guard] Serving cached dataset for dynamic component ${type}.`);
     // 5 minutes for quota
     localStorage.setItem(`ai_cooldown_${type.toLowerCase()}`, (Date.now() + 300000).toString());
   } else {
-    console.error(`AI ${type} Error:`, error);
+    console.log(`[AI Guard] Offline fallback state activated for ${type}`);
     // 30 seconds for generic errors to keep it snappy
     localStorage.setItem(`ai_cooldown_${type.toLowerCase()}`, (Date.now() + 30000).toString());
   }

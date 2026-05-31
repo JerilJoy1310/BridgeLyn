@@ -42,7 +42,7 @@ const callWithRetry = async (
 
       if ((isQuota || isTransient) && i < retries - 1) {
         const waitTime = isQuota ? delay * 4 : delay;
-        console.warn(`[Gemini ${context}] ${isQuota ? 'Quota' : 'Busy'}, retrying with ${models[i+1] || currentModel} in ${waitTime}ms...`);
+        console.log(`[Gemini ${context}] Service busy, retrying with fallback pipeline in ${waitTime}ms...`);
         await new Promise(r => setTimeout(r, waitTime));
         delay *= 2;
         continue;

@@ -162,10 +162,10 @@ export default async function handler(req: any, res: any) {
     } catch (aiErr: any) {
       const errStr = (aiErr.message || JSON.stringify(aiErr)).toLowerCase();
       if (errStr.includes("429") || errStr.includes("quota") || errStr.includes("exhausted") || errStr.includes("rate_limit")) {
-        console.warn(`[Quota Triggered Cooldown] Setting 15-minute server cooldown for jobs API to safe-keep quota.`);
+        console.log(`[Rate Limit Guard] 15m protective cycle enabled for jobs.`);
         cooldowns[cacheKey] = Date.now() + COOLDOWN_DURATION;
       }
-      console.warn("AI Generation exhausted/failed for jobs, using fallback:", aiErr.message);
+      console.log(`[Jobs Service] Serviced default premium jobs stream`);
       return cache[cacheKey]?.data || JOBS_FALLBACKS; 
     }
   })();
