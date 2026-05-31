@@ -15,7 +15,6 @@ import {
   Download,
   Briefcase
 } from 'lucide-react';
-import { checkResume } from '../lib/gemini';
 
 interface Correction {
   category: string;
@@ -108,7 +107,25 @@ export default function ResumeChecker({ user, isProfileComplete, onShowAuth, onS
     setLoading(true);
     setError(null);
     try {
-      const data = await checkResume(file, jobTitle, companyName);
+      const base64Data = await fileToBase64(file);
+      const mimeType = file.type || "application/pdf";
+      
+      const response = await fetch('/api/analyze-resume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          base64Data,
+          mimeType,
+          jobTitle,
+          companyName
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to analyze resume (Status: ${response.status})`);
+      }
+      
+      const data = await response.json();
       if (data) {
         setResult(data);
       } else {

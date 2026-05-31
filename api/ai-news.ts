@@ -103,7 +103,7 @@ export default async function handler(req: any, res: any) {
   });
 
   const callWithRetry = async (fn: (modelName: string) => Promise<any>, retries = 4, delay = 1000) => {
-    let currentModel = "gemini-3-flash-preview";
+    let currentModel = "gemini-3.5-flash";
     for (let i = 0; i < retries; i++) {
       try {
         return await fn(currentModel);

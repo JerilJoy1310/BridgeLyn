@@ -76,6 +76,7 @@ import LiveHighway from './components/LiveHighway';
 import ProfessionalVerification from './components/ProfessionalVerification';
 import { FloatingLiveBanner } from './components/FloatingLiveBanner';
 import { EventRegistrationMascot } from './components/EventRegistrationMascot';
+import { DynamicBackgroundParticles } from './components/DynamicBackgroundParticles';
 import { auth, signInWithGoogle, logout, db } from './firebase';
 import { ADMIN_EMAIL } from './services/emailService';
 import { useUser } from './contexts/UserContext';
@@ -254,6 +255,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen font-sans bg-[#020617] text-slate-100 overflow-x-hidden w-full relative">
+      <DynamicBackgroundParticles />
       {isQuotaExceeded && (
         <div className="fixed inset-0 z-[1000] bg-[#020617]/95 backdrop-blur-2xl flex items-center justify-center p-6 text-center">
           <div className="max-w-md space-y-6">

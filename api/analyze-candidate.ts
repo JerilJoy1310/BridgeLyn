@@ -34,7 +34,7 @@ export default async function handler(req: any, res: any) {
         
         if ((isTransient || isQuota) && i < retries - 1) {
           // Pro busy or quota? Try flash for scoring if we're desperate
-          if (i >= 1) currentModel = "gemini-3-flash-preview";
+          if (i >= 1) currentModel = "gemini-3.5-flash";
           const waitTime = isQuota ? delay * 3 : delay;
           console.warn(`Gemini API ${isQuota ? 'Quota' : 'Busy'} (Candidate), retrying with ${currentModel} in ${waitTime}ms... (Attempt ${i + 1}/${retries})`);
           await new Promise(resolve => setTimeout(resolve, waitTime));

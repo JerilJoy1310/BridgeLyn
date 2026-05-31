@@ -28,7 +28,7 @@ const callWithRetry = async (
   context = "General"
 ) => {
   let lastError: any = null;
-  const models = ["gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-2.0-flash-exp"];
+  const models = ["gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3.1-pro-preview"];
   
   for (let i = 0; i < retries; i++) {
     const currentModel = models[Math.min(i, models.length - 1)];
@@ -74,7 +74,7 @@ export const getChatResponse = async (messages: { role: string; text: string }[]
 // 1b. Streaming Chat Response
 export const getChatResponseStream = async (messages: { role: string; text: string }[], systemInstruction: string, useThinking: boolean = false) => {
   const ai = getAI();
-  const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
+  const model = useThinking ? "gemini-3.1-pro-preview" : "gemini-3.5-flash";
   const config: any = {
     systemInstruction,
   };
@@ -184,7 +184,7 @@ export const generateImage = async (prompt: string, aspectRatio: string = "1:1")
 // 6. Music Generation (Lyria)
 export const generateMusic = async (prompt: string, isFullLength: boolean = false) => {
   const ai = getAI();
-  const model = isFullLength ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
+  const model = isFullLength ? "lyria-3-pro-preview" : "lyria-3-clip-preview";
   const response = await ai.models.generateContentStream({
     model,
     contents: prompt,
@@ -310,7 +310,7 @@ export const scoreApplication = async (applicationData: any) => {
   };
 
   try {
-    return await runScore("gemini-3-flash-preview");
+    return await runScore("gemini-3.5-flash");
   } catch (e) {
     console.warn("Flash model failed for scoring:", e);
     return { score: 50, reasoning: "Evaluation failed." };
@@ -383,7 +383,7 @@ export const getMentorSkillMatch = async (studentProfile: any, studentShowcase: 
   `;
  
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-3.5-flash",
     contents: prompt,
     config: {
       responseMimeType: "application/json",
@@ -523,7 +523,7 @@ export const checkResume = async (file: File, jobTitle: string, companyName: str
   };
 
   try {
-    return await analyze("gemini-3-flash-preview");
+    return await analyze("gemini-3.5-flash");
   } catch (e: any) {
     console.error("Analysis model failed:", e);
     throw e;

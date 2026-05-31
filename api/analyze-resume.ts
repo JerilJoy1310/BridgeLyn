@@ -27,7 +27,7 @@ export default async function handler(req: any, res: any) {
   });
 
   const callWithRetry = async (fn: (modelName: string) => Promise<any>, retries = 4, delay = 1000) => {
-    let currentModel = jobTitle ? "gemini-3.1-pro-preview" : "gemini-3-flash-preview";
+    let currentModel = "gemini-3.1-pro-preview";
     for (let i = 0; i < retries; i++) {
       try {
         return await fn(currentModel);
@@ -37,7 +37,7 @@ export default async function handler(req: any, res: any) {
         const isQuota = errStr.includes("429") || errStr.includes("RESOURCE_EXHAUSTED") || errStr.includes("quota");
         
         if ((isTransient || isQuota) && i < retries - 1) {
-          if (i >= 1) currentModel = "gemini-3-flash-preview"; // Fallback to flash
+          if (i >= 1) currentModel = "gemini-3.5-flash"; // Fallback to flash
           const waitTime = isQuota ? delay * 3 : delay;
           console.warn(`Gemini API ${isQuota ? 'Quota' : 'Busy'} (Resume), retrying with ${currentModel} in ${waitTime}ms... (Attempt ${i + 1}/${retries})`);
           await new Promise(resolve => setTimeout(resolve, waitTime));
