@@ -11,8 +11,8 @@ Ensure you have the following installed:
 ## 2. Getting Started
 
 1.  **Download the Project:**
-    *   Export as a ZIP from AI Studio Build and extract it.
-    *   Open the folder in VS Code.
+    *   Extract the project ZIP file.
+    *   Open the folder in **VS Code**.
 
 2.  **Install Dependencies:**
     Open your terminal in VS Code and run:
@@ -24,7 +24,7 @@ Ensure you have the following installed:
     *   Create a new file named `.env` in the root directory.
     *   Copy the content from `.env.example` into your new `.env` file.
     *   **Fill in your API keys:**
-        *   `GEMINI_API_KEY`: Get one for free at [aistudio.google.com](https://aistudio.google.com/).
+        *   `GEMINI_API_KEY`: Get one for free at the developer site.
         *   `VITE_GEMINI_API_KEY`: Use the same key as above.
         *   `RESEND_API_KEY`: (Optional) Required for email notifications. Get one at [resend.com](https://resend.com/).
 
@@ -43,14 +43,14 @@ Ensure you have the following installed:
 
 ## 4. Key Features
 
-*   **AI Resume Checker:** Uses Gemini 3.1 Pro to analyze resumes.
+*   **AI Resume Checker:** Uses advanced Gemini intelligence to analyze resumes and give precise alignment recommendations.
 *   **AI Chatbot (Jo):** Career companion with Google Search grounding.
-*   **Media Intelligence:** Multimodal analysis for images, video, and audio.
+*   **Media Intelligence:** Multimodal analysis for images, video, and audio assets.
 *   **Student Showcase:** Portfolio and project display for students.
 
 ## 5. Deployment
 
-This project is configured to run on **Cloud Run** via AI Studio Build. To deploy your changes, simply push them back to your AI Studio project or use the "Deploy" button in the interface.
+This project is configured to run on all leading Node.js and containerized application hosts, containing native configurations for Google Cloud Run, Vercel, and modern container build environments.
 
 ---
 *Created by Jeril Joy Joseph*
