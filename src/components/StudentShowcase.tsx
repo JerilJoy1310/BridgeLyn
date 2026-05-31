@@ -99,6 +99,21 @@ export default function StudentShowcase({ userId, onBack, userRole }: StudentSho
           };
           setShowcase(initialShowcase);
         }
+
+        // Tracking Profile View (Who viewed your profile)
+        if (auth.currentUser && auth.currentUser.uid !== userId) {
+          const viewerSnap = await getDoc(doc(db, 'users', auth.currentUser.uid));
+          const viewerData = viewerSnap.exists() ? viewerSnap.data() : null;
+          
+          await addDoc(collection(db, 'profile_views'), {
+            viewedUid: userId,
+            viewerUid: auth.currentUser.uid,
+            viewerName: viewerData?.firstName ? `${viewerData.firstName} ${viewerData.lastName || ''}`.trim() : (auth.currentUser.displayName || 'Authorized Member'),
+            viewerRole: viewerData?.role || 'student',
+            viewerEmail: auth.currentUser.email || 'anonymous@bridgelyn.com',
+            timestamp: serverTimestamp()
+          });
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.GET, `showcases/${userId}`);
       } finally {

@@ -441,6 +441,19 @@ service cloud.firestore {
       allow write: if isSuperAdmin();
     }
 
+    // Community / Professional Posts for Bridgelyn Feed
+    match /posts/{postId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Profile View Tracking Logs
+    match /profile_views/{viewId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (resource.data.viewedUid == request.auth.uid || isAdmin());
+    }
+
     // Default deny
     match /{path=**} {
       allow read, write: if false;

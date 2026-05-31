@@ -25,7 +25,8 @@ import {
   ArrowRightLeft,
   Calendar,
   UserCheck,
-  ArrowRight
+  ArrowRight,
+  Sparkles
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -50,6 +51,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { Notification, NotificationType } from './Notification';
 
 import RecruiterOnboarding from './RecruiterOnboarding';
+import CommunityFeed from './CommunityFeed';
 
 import { useUser } from '../contexts/UserContext';
 
@@ -382,6 +384,12 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                   </button>
                 )}
                 <button 
+                  onClick={() => setActiveTab('community_feed')}
+                  className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-1 ${activeTab === 'community_feed' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  <Sparkles className="w-3 h-3 text-amber-400 group-hover:scale-110" /> Community Feed
+                </button>
+                <button 
                   onClick={() => setActiveTab('profile')}
                   className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === 'profile' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
@@ -649,7 +657,11 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
           >
-            {activeTab === 'profile' ? (
+            {activeTab === 'community_feed' ? (
+              <ErrorBoundary>
+                <CommunityFeed userRole={userRole} />
+              </ErrorBoundary>
+            ) : activeTab === 'profile' ? (
               <ErrorBoundary>
                 <ProfileForm 
                   user={user} 
