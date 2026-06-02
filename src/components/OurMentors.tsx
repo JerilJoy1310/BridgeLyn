@@ -16,7 +16,14 @@ import {
   UserCheck,
   ExternalLink,
   MessageSquare,
-  Loader2
+  Loader2,
+  Phone,
+  Video,
+  MapPin,
+  Calendar,
+  Clock,
+  X,
+  Zap
 } from 'lucide-react';
 import { collection, query, where, getDocs, onSnapshot, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
@@ -41,33 +48,49 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ message: string; type: NotificationType } | null>(null);
 
-  const handleRequestInteraction = async (mentor: Mentor) => {
-    if (!auth.currentUser) {
+  // New connection choice states
+  const [selectedRequestMentor, setSelectedRequestMentor] = useState<Mentor | null>(null);
+  const [connectType, setConnectType] = useState<'virtual' | 'phone' | 'inperson'>('virtual');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [bookingDate, setBookingDate] = useState('');
+  const [bookingTime, setBookingTime] = useState('10:00 AM - 12:00 PM');
+  const [requestMessage, setRequestMessage] = useState('');
+
+  const handleRequestInteraction = async () => {
+    if (!auth.currentUser || !selectedRequestMentor) {
       onShowAuth();
       return;
     }
 
-    setConnectingId(mentor.id);
+    setConnectingId(selectedRequestMentor.id);
     try {
+      const displayType = connectType === 'virtual' ? 'Google Meet Virtual' : connectType === 'phone' ? 'Phone Connect' : 'In-Person Meet';
+      
       // 1. Create System Notification for Super Admin
       await addDoc(collection(db, 'system_notifications'), {
         title: 'New Mentor Connection Request',
-        message: `${auth.currentUser.displayName || auth.currentUser.email} is requesting to connect with ${mentor.name}.`,
+        message: `${auth.currentUser.displayName || auth.currentUser.email} requested a ${displayType} with ${selectedRequestMentor.name}.`,
         type: 'mentor_request',
         studentId: auth.currentUser.uid,
-        mentorId: mentor.id,
+        mentorId: selectedRequestMentor.id,
         createdAt: serverTimestamp(),
         read: false
       });
 
-      // 2. Create connection_request doc
+      // 2. Create connection_request doc (goes to Admin team first, then assigned to mentor)
       await addDoc(collection(db, 'connection_requests'), {
         studentId: auth.currentUser.uid,
         studentEmail: auth.currentUser.email,
-        studentName: auth.currentUser.displayName,
-        mentorId: mentor.id,
-        mentorName: mentor.name,
-        status: 'pending',
+        studentName: auth.currentUser.displayName || auth.currentUser.email,
+        mentorId: selectedRequestMentor.id,
+        mentorName: selectedRequestMentor.name,
+        type: connectType,
+        phoneNumber: connectType === 'phone' ? phoneNumber : '',
+        bookingDate: connectType === 'inperson' ? bookingDate : '',
+        bookingTime: connectType === 'inperson' ? bookingTime : '',
+        message: requestMessage,
+        adminStatus: 'pending', // Under Admin team review first
+        status: 'pending_admin', // Hidden from mentor until approved & assigned by admin
         requestedAt: serverTimestamp()
       });
 
@@ -75,18 +98,23 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
       const { sendEmail } = await import('../services/emailService');
       await sendEmail(
         'vuegenixtech@gmail.com',
-        `MENTOR INTERACTION REQUEST: ${auth.currentUser.displayName || auth.currentUser.email} wants to connect with ${mentor.name}`,
+        `[ADMIN ROUTING] MENTOR SYNC REQUEST: ${selectedRequestMentor.name}`,
         `
           <div style="font-family: 'Inter', sans-serif; padding: 40px; background-color: #020617; color: #f8fafc; border-radius: 32px; max-width: 600px; margin: 0 auto;">
-            <h2 style="color: #3b82f6;">Mentor Interaction Request</h2>
-            <p><strong>Student:</strong> ${auth.currentUser.displayName} (${auth.currentUser.email})</p>
-            <p><strong>Target Mentor:</strong> ${mentor.name} (${mentor.company || 'N/A'})</p>
-            <p style="margin-top: 20px; color: #94a3b8; font-size: 13px;">Please review and authorize this connection in the Super Admin Portal.</p>
+            <h2 style="color: #3b82f6; margin-top: 0;">New Interaction Request</h2>
+            <p><strong>Student:</strong> ${auth.currentUser.displayName || auth.currentUser.email}</p>
+            <p><strong>Target Mentor:</strong> ${selectedRequestMentor.name} (${selectedRequestMentor.company || 'N/A'})</p>
+            <p><strong>Connection Stage:</strong> ${displayType}</p>
+            ${connectType === 'phone' ? `<p><strong>Phone:</strong> ${phoneNumber}</p>` : ''}
+            ${connectType === 'inperson' ? `<p><strong>Requested Schedule:</strong> ${bookingDate} | ${bookingTime}</p>` : ''}
+            <p><strong>Message / Notes:</strong> "${requestMessage || 'No notes provided'}"</p>
+            <p style="margin-top: 20px; color: #94a3b8; font-size: 13px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 15px;">Please review, authorize, and route / assign this connection inside the Super Admin Portal under Mentor Network.</p>
           </div>
         `
       );
 
-      setNotification({ message: 'Request sent to Super Admin for approval.', type: 'success' });
+      setNotification({ message: 'Request submitted! Sent to Admin Team for routing & mentor assignment.', type: 'success' });
+      setSelectedRequestMentor(null);
     } catch (err) {
       console.error("Connection request failed:", err);
       setNotification({ message: 'Failed to send request. Please try again.', type: 'error' });
@@ -372,11 +400,21 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                       </td>
                       <td className="px-10 py-8 text-right">
                         <button 
-                          onClick={() => handleRequestInteraction(mentor)}
-                          disabled={connectingId === mentor.id}
+                          onClick={() => {
+                            if (!auth.currentUser) {
+                              onShowAuth();
+                              return;
+                            }
+                            setSelectedRequestMentor(mentor);
+                            setConnectType('virtual');
+                            setPhoneNumber('');
+                            setBookingDate('');
+                            setBookingTime('10:00 AM - 12:00 PM');
+                            setRequestMessage('');
+                          }}
                           className="px-6 py-3 rounded-2xl bg-white/5 border border-white/10 text-white font-black uppercase text-[10px] tracking-widest hover:bg-white hover:text-slate-900 transition-all group-hover:scale-105 active:scale-95 disabled:opacity-50 disabled:scale-100"
                         >
-                          {connectingId === mentor.id ? 'Sending...' : 'Request Interaction'}
+                          Request Interaction
                         </button>
                       </td>
                     </tr>
@@ -409,6 +447,164 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
           </div>
         </div>
       </div>
+
+      {/* Upgraded 3-Stage Mentor Connection Modal */}
+      <AnimatePresence>
+        {selectedRequestMentor && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-zinc-950 border border-white/10 rounded-3xl w-full max-w-xl overflow-hidden shadow-2xl flex flex-col"
+            >
+              {/* Header */}
+              <div className="p-6 border-b border-white/5 flex justify-between items-center bg-white/5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-blue-400">
+                    <Zap className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-white font-bold text-base leading-tight">Mentor Connection Protocol</h3>
+                    <p className="text-[10px] text-slate-400">Requesting interaction with {selectedRequestMentor.name}</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedRequestMentor(null)}
+                  className="p-2 rounded-lg bg-white/5 text-slate-400 hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-6 space-y-6 overflow-y-auto max-h-[70vh]">
+                {/* 3-Stage Selectors */}
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Select Integration Stage</label>
+                  <div className="grid grid-cols-3 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setConnectType('virtual')}
+                      className={`p-4 rounded-2xl border flex flex-col items-center gap-2 text-center transition-all ${connectType === 'virtual' ? 'bg-blue-600/20 border-blue-500 text-blue-400 shadow-lg' : 'bg-black/25 border-white/5 text-slate-400 hover:bg-white/5'}`}
+                    >
+                      <Video className="w-5 h-5" />
+                      <span className="text-[10px] font-black uppercase tracking-wider">1. Google Meet</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConnectType('phone')}
+                      className={`p-4 rounded-2xl border flex flex-col items-center gap-2 text-center transition-all ${connectType === 'phone' ? 'bg-blue-600/20 border-blue-500 text-blue-400 shadow-lg' : 'bg-black/25 border-white/5 text-slate-400 hover:bg-white/5'}`}
+                    >
+                      <Phone className="w-5 h-5" />
+                      <span className="text-[10px] font-black uppercase tracking-wider">2. Phone Call</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConnectType('inperson')}
+                      className={`p-4 rounded-2xl border flex flex-col items-center gap-2 text-center transition-all ${connectType === 'inperson' ? 'bg-blue-600/20 border-blue-500 text-blue-400 shadow-lg' : 'bg-black/25 border-white/5 text-slate-400 hover:bg-white/5'}`}
+                    >
+                      <MapPin className="w-5 h-5" />
+                      <span className="text-[10px] font-black uppercase tracking-wider">3. In-Person</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Conditional fields based on type */}
+                {connectType === 'phone' && (
+                  <div className="space-y-2 animate-fadeIn">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Your Mobile Number (Phone Call)</label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="+91 XXXXX XXXXX"
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl py-3.5 px-5 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                    />
+                  </div>
+                )}
+
+                {connectType === 'inperson' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fadeIn">
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Proposed Calendar Date</label>
+                      <div className="relative">
+                        <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                        <input
+                          type="date"
+                          required
+                          value={bookingDate}
+                          onChange={(e) => setBookingDate(e.target.value)}
+                          className="w-full bg-black/40 border border-white/10 rounded-2xl py-3.5 pl-12 pr-5 text-xs text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Select Time Slot</label>
+                      <div className="relative">
+                        <Clock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                        <select
+                          value={bookingTime}
+                          onChange={(e) => setBookingTime(e.target.value)}
+                          className="w-full bg-black/40 border border-white/10 rounded-2xl py-3.5 pl-12 pr-5 text-xs text-white outline-none focus:ring-2 focus:ring-blue-500/50 appearance-none"
+                        >
+                          <option value="10:00 AM - 12:00 PM">10:00 AM - 12:00 PM</option>
+                          <option value="12:00 PM - 02:00 PM">12:00 PM - 02:00 PM</option>
+                          <option value="02:00 PM - 04:00 PM">02:00 PM - 04:00 PM</option>
+                          <option value="04:00 PM - 06:00 PM">04:00 PM - 06:00 PM</option>
+                          <option value="06:00 PM - 08:00 PM">06:00 PM - 08:00 PM</option>
+                        </select>
+                      </div>
+                    </div>
+                    <p className="md:col-span-2 text-[9px] text-amber-400 font-medium italic">
+                      * In-person meetings are subject to calendar blocking validation, location match, and mentor availability approval.
+                    </p>
+                  </div>
+                )}
+
+                {/* Agenda */}
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block">Subject / Agenda Notes</label>
+                  <textarea
+                    required
+                    value={requestMessage}
+                    onChange={(e) => setRequestMessage(e.target.value)}
+                    rows={4}
+                    placeholder="Briefly describe what you'd like guidance on (e.g. Resume structures, system design, portfolio feedback...)"
+                    className="w-full bg-black/40 border border-white/10 rounded-2xl py-3.5 px-5 text-xs text-white outline-none focus:ring-2 focus:ring-blue-500/50 resize-none"
+                  />
+                </div>
+              </div>
+
+              {/* Action */}
+              <div className="p-6 border-t border-white/5 bg-white/5 flex gap-4">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRequestMentor(null)}
+                  className="flex-1 py-3.5 rounded-2xl bg-zinc-900 border border-white/10 hover:bg-zinc-800 text-slate-300 hover:text-white transition-colors uppercase text-[10px] font-black tracking-widest"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRequestInteraction}
+                  disabled={connectingId === selectedRequestMentor.id || (connectType === 'phone' && !phoneNumber) || (connectType === 'inperson' && !bookingDate)}
+                  className="flex-1 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white transition-all uppercase text-[10px] font-black tracking-widest flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {connectingId === selectedRequestMentor.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <Zap className="w-4 h-4" /> Register Request
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

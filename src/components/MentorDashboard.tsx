@@ -280,66 +280,86 @@ export default function MentorDashboard({ user }: { user: any }) {
             </div>
           ) : activeView === 'requests' ? (
             <div className="divide-y divide-white/5">
-              {connections.map(conn => (
-                <div key={conn.id} className="p-8 group hover:bg-white/5 transition-all flex items-center justify-between">
-                    <div className="flex flex-col gap-4">
-                      <div className="flex items-center gap-6">
-                        <div className="w-16 h-16 rounded-2xl bg-blue-600/10 border border-blue-600/20 flex items-center justify-center text-blue-400 font-bold text-2xl font-display">
-                          {conn.studentEmail?.charAt(0).toUpperCase()}
+              {(() => {
+                const activeRequests = connections.filter(c => c.adminStatus === 'approved' || c.adminStatus === 'assigned' || !c.adminStatus);
+                if (activeRequests.length === 0) {
+                  return (
+                    <div className="py-24 text-center space-y-4">
+                      <Users className="w-12 h-12 text-slate-700 mx-auto" />
+                      <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">No approved connection requests detected.</p>
+                    </div>
+                  );
+                }
+                return activeRequests.map(conn => (
+                  <div key={conn.id} className="p-8 group hover:bg-white/5 transition-all flex items-center justify-between">
+                      <div className="flex flex-col gap-4">
+                        <div className="flex items-center gap-6">
+                          <div className="w-16 h-16 rounded-2xl bg-blue-600/10 border border-blue-600/20 flex items-center justify-center text-blue-400 font-bold text-2xl font-display">
+                            {conn.studentEmail?.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <h4 className="text-lg font-bold text-white mb-1">{conn.studentName || conn.studentEmail}</h4>
+                            <div className="flex flex-wrap items-center gap-3">
+                              <span className="text-[9px] font-black tracking-widest text-slate-300 uppercase bg-white/5 border border-white/5 px-2.5 py-1 rounded-xl">
+                                {conn.type === 'virtual' ? '🎥 Virtual' : conn.type === 'phone' ? '📞 Phone' : '📍 In-Person'}
+                              </span>
+                              <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                                <Clock className="w-3 h-3" /> Requested {conn.requestedAt?.toDate().toLocaleDateString()}
+                              </p>
+                            </div>
+                          </div>
                         </div>
-                        <div>
-                          <h4 className="text-lg font-bold text-white mb-1">{conn.studentEmail}</h4>
-                          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
-                            <Clock className="w-3 h-3" /> Requested {conn.requestedAt?.toDate().toLocaleDateString()}
-                          </p>
-                        </div>
+                        {conn.type === 'phone' && conn.phoneNumber && (
+                          <div className="ml-22 p-3 bg-white/5 border border-white/5 rounded-xl text-xs text-blue-400 font-mono">
+                            ☎️ Connection Number: {conn.phoneNumber}
+                          </div>
+                        )}
+                        {conn.type === 'inperson' && conn.bookingDate && (
+                          <div className="ml-22 p-3 bg-white/5 border border-white/5 rounded-xl text-xs text-amber-500 font-mono">
+                            📅 Requested Schedule: {conn.bookingDate} at {conn.bookingTime} <span className="text-[10px] text-zinc-500">(Calendar Blocked)</span>
+                          </div>
+                        )}
+                        {conn.message && (
+                          <div className="ml-22 p-4 rounded-2xl bg-black/40 border border-white/5 max-w-xl">
+                            <p className="text-xs text-slate-400 italic">"{conn.message}"</p>
+                          </div>
+                        )}
                       </div>
-                      {conn.message && (
-                        <div className="ml-22 p-4 rounded-2xl bg-black/40 border border-white/5 max-w-xl">
-                          <p className="text-xs text-slate-400 italic">"{conn.message}"</p>
+                    <div className="flex items-center gap-4 border-l border-white/5 pl-6">
+                      {conn.status === 'pending' ? (
+                        <>
+                          <button 
+                            onClick={() => handleUpdateStatus('connection_requests', conn.id, 'rejected')}
+                            className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white transition-all"
+                          >
+                            <Ban className="w-5 h-5" />
+                          </button>
+                          <button 
+                            onClick={() => handleUpdateStatus('connection_requests', conn.id, 'approved')}
+                            className="px-8 py-4 rounded-2xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 flex items-center gap-2"
+                          >
+                            <CheckCircle2 className="w-4 h-4" /> Approve Contact
+                          </button>
+                        </>
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest border ${conn.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'}`}>
+                            {conn.status}
+                          </span>
+                          {conn.status === 'approved' && (
+                            <button 
+                              onClick={() => setSelectedMentee(conn)}
+                              className="px-6 py-2 rounded-full bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-600 transition-all shadow-lg shadow-indigo-600/20 flex items-center gap-2"
+                            >
+                              <MessageSquare className="w-3 h-3" /> Give Feedback
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
-                  <div className="flex items-center gap-4">
-                    {conn.status === 'pending' ? (
-                      <>
-                        <button 
-                          onClick={() => handleUpdateStatus('connection_requests', conn.id, 'rejected')}
-                          className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white transition-all"
-                        >
-                          <Ban className="w-5 h-5" />
-                        </button>
-                        <button 
-                          onClick={() => handleUpdateStatus('connection_requests', conn.id, 'approved')}
-                          className="px-8 py-4 rounded-2xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-xl shadow-blue-600/20 flex items-center gap-2"
-                        >
-                          <CheckCircle2 className="w-4 h-4" /> Approve Contact
-                        </button>
-                      </>
-                    ) : (
-                      <div className="flex items-center gap-3">
-                        <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest border ${conn.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'}`}>
-                          {conn.status}
-                        </span>
-                        {conn.status === 'approved' && (
-                          <button 
-                            onClick={() => setSelectedMentee(conn)}
-                            className="px-6 py-2 rounded-full bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest hover:bg-indigo-600 transition-all shadow-lg shadow-indigo-600/20 flex items-center gap-2"
-                          >
-                            <MessageSquare className="w-3 h-3" /> Give Feedback
-                          </button>
-                        )}
-                      </div>
-                    )}
                   </div>
-                </div>
-              ))}
-              {connections.length === 0 && (
-                <div className="py-24 text-center space-y-4">
-                  <Users className="w-12 h-12 text-slate-700 mx-auto" />
-                  <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">No connection requests detected.</p>
-                </div>
-              )}
+                ));
+              })()}
             </div>
           ) : (
             <div className="divide-y divide-white/5">

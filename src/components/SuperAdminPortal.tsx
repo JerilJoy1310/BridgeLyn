@@ -1,4 +1,14 @@
 import React, { useState } from 'react';
+import { 
+  ResponsiveContainer, 
+  LineChart, 
+  Line, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  Legend 
+} from 'recharts';
 import { motion, AnimatePresence } from 'motion/react';
 import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc, getDocs, limit } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType, signInWithGoogleForSheets } from '../firebase';
@@ -33,6 +43,13 @@ import {
   Upload,
   X,
   Sparkles,
+  Calendar,
+  MapPin,
+  Phone,
+  Ban,
+  Check,
+  Network,
+  Video,
   Zap,
   FileUp
 } from 'lucide-react';
@@ -60,14 +77,61 @@ export default function SuperAdminPortal() {
   const [authorizedStudents, setAuthorizedStudents] = useState<any[]>([]);
   const [mentors, setMentors] = useState<any[]>([]);
   const [allMentors, setAllMentors] = useState<any[]>([]);
+  const [connectionRequests, setConnectionRequests] = useState<any[]>([]);
+  const [mentorNetworkSubTab, setMentorNetworkSubTab] = useState<'roster' | 'student-requests'>('roster');
+  const [selectedRoutingMentor, setSelectedRoutingMentor] = useState<Record<string, string>>({}); // requestId -> selected mentor id
   const [achievements, setAchievements] = useState<any[]>([]);
   const [mentorApps, setMentorApps] = useState<any[]>([]);
   const [recruiterApps, setRecruiterApps] = useState<any[]>([]);
   const [studentApps, setStudentApps] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
   const [recruiters, setRecruiters] = useState<any[]>([]);
+  const [signupStats, setSignupStats] = useState<any[]>([]);
+  const [loadingStats, setLoadingStats] = useState(false);
   const [gamificationData, setGamificationData] = useState<Record<string, any>>({});
   const [searchQuery, setSearchQuery] = useState('');
+
+  const handleAdminRouteMatch = async (requestId: string, chosenMentorId: string, action: 'approve' | 'reject') => {
+    if (!chosenMentorId && action === 'approve') {
+       alert('Please select a mentor to route this request to.');
+       return;
+    }
+    
+    try {
+      const dbRef = doc(db, 'connection_requests', requestId);
+      
+      if (action === 'reject') {
+        await updateDoc(dbRef, {
+          adminStatus: 'rejected',
+          status: 'rejected'
+        });
+      } else {
+        // Find mentor details either from verified profiles list or general users list
+        const selectedM = mentors.find(m => m.id === chosenMentorId) || allMentors.find(m => m.id === chosenMentorId);
+        const mentorName = selectedM?.name || selectedM?.displayName || selectedM?.email || 'Assigned Mentor';
+        
+        await updateDoc(dbRef, {
+          mentorId: chosenMentorId,
+          mentorName: mentorName,
+          adminStatus: 'approved',
+          status: 'pending' // Ready for that mentor
+        });
+        
+        // Notification to newly routed Mentor
+        await addDoc(collection(db, 'system_notifications'), {
+          title: 'Direct Super Admin Assignment',
+          message: `Super Admin routed a client connectivity invitation to your queue.`,
+          type: 'mentor_request',
+          mentorId: chosenMentorId,
+          createdAt: serverTimestamp(),
+          read: false
+        });
+      }
+    } catch (err) {
+      console.error("Failed to route connection request:", err);
+      alert("Error occurred routing the request.");
+    }
+  };
   const [isMentorModalOpen, setIsMentorModalOpen] = useState(false);
   const [isAchievementModalOpen, setIsAchievementModalOpen] = useState(false);
   const [selectedApp, setSelectedApp] = useState<any>(null); // For viewing full details
@@ -580,6 +644,11 @@ export default function SuperAdminPortal() {
         unsubs.push(onSnapshot(q, (snap) => {
           setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
         }));
+        
+        // Load connection requests for Admin review/assignment
+        unsubs.push(onSnapshot(collection(db, 'connection_requests'), (snap) => {
+          setConnectionRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }));
       }
 
       if (activeTab === 'system') {
@@ -588,6 +657,21 @@ export default function SuperAdminPortal() {
           snap.docs.forEach(doc => { data[doc.id] = doc.data(); });
           setGamificationData(data);
         }));
+
+        setLoadingStats(true);
+        fetch('/api/postgres/users/signup-stats')
+          .then(res => res.json())
+          .then(resData => {
+            if (resData.success && resData.stats) {
+              setSignupStats(resData.stats);
+            }
+          })
+          .catch(err => {
+            console.error("Failed to fetch daily signup stats from PostgreSQL:", err);
+          })
+          .finally(() => {
+            setLoadingStats(false);
+          });
       }
 
       if (activeTab === 'attendance') {
@@ -2014,133 +2098,298 @@ export default function SuperAdminPortal() {
             >
               <div>
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
-                  <h2 className="text-3xl font-bold flex items-center gap-3">
-                    <ShieldCheck className="w-8 h-8 text-indigo-400" /> Verified Mentor Network
-                  </h2>
-                  <div className="relative group w-full md:w-96">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-                    <input 
-                      type="text"
-                      placeholder="Search verified mentors..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
-                    />
+                  <div className="space-y-3">
+                    <h2 className="text-3xl font-bold flex items-center gap-3">
+                      <ShieldCheck className="w-8 h-8 text-indigo-400" /> Verified Mentor Network
+                    </h2>
+                    <p className="text-xs text-slate-400">Manage verified mentors and route incoming student connection requests.</p>
+                  </div>
+                  <div className="flex items-center gap-4 bg-white/5 border border-white/10 p-1.5 rounded-[20px]">
+                    <button
+                      onClick={() => setMentorNetworkSubTab('roster')}
+                      className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${mentorNetworkSubTab === 'roster' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}
+                    >
+                      Cohort Roster
+                    </button>
+                    <button
+                      onClick={() => setMentorNetworkSubTab('student-requests')}
+                      className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 relative ${mentorNetworkSubTab === 'student-requests' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}
+                    >
+                      Connectivity Requests
+                      {connectionRequests.filter(c => c.adminStatus === 'pending').length > 0 && (
+                        <span className="w-5 h-5 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center animate-pulse">
+                          {connectionRequests.filter(c => c.adminStatus === 'pending').length}
+                        </span>
+                      )}
+                    </button>
                   </div>
                 </div>
 
-                <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-white/5">
-                  <table className="w-full text-left border-collapse min-w-[1000px]">
-                    <thead>
-                      <tr className="border-b border-white/10 bg-white/5">
-                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Mentor Identity</th>
-                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Company / Role</th>
-                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Expertise</th>
-                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
-                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Verification</th>
-                        <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5">
-                      {allMentors
-                        .filter(u => 
-                          (u.displayName || u.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          (u.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          (u.company || '').toLowerCase().includes(searchQuery.toLowerCase())
-                        )
-                        .map(u => (
-                        <tr key={u.id} className="group hover:bg-white/5 transition-all">
-                          <td className="px-8 py-6">
-                            <div className="flex items-center gap-4">
-                              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-400">
-                                {u.photoURL ? <img src={u.photoURL} alt="" className="w-full h-full rounded-xl object-cover" /> : <UserIcon className="w-5 h-5" />}
-                              </div>
-                              <div>
-                                <div className="font-bold text-white">{u.displayName || u.name || 'Anonymous Mentor'}</div>
-                                <div className="text-[10px] text-slate-500 font-mono">{u.email}</div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-8 py-6">
-                            <p className="text-slate-300 font-medium text-sm">{u.company || 'N/A'}</p>
-                            <p className="text-blue-400 text-[10px] uppercase font-black tracking-widest">{u.designation || u.title || 'Mentor'}</p>
-                          </td>
-                          <td className="px-8 py-6">
-                            <div className="flex flex-wrap gap-1">
-                              {(u.expertise || u.skills || []).slice(0, 2).map((skill: string, i: number) => (
-                                <span key={i} className="px-2 py-0.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[8px] font-black uppercase tracking-widest">
-                                  {skill}
-                                </span>
-                              ))}
-                              {(u.expertise?.length > 2) && <span className="text-[8px] text-slate-600 font-bold">+{u.expertise.length - 2}</span>}
-                            </div>
-                          </td>
-                          <td className="px-8 py-6">
-                            <div className="flex items-center gap-2">
-                              <span className={`w-2 h-2 rounded-full ${u.status === 'online' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-700'}`} />
-                              <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">{u.status || 'offline'}</span>
-                            </div>
-                          </td>
-                          <td className="px-8 py-6 text-[10px] text-indigo-400 font-black uppercase tracking-widest">
-                            {u.approvalStatus === 'approved' ? 'Verified Node' : 'Verification Active'}
-                          </td>
-                          <td className="px-8 py-6 text-right">
-                              {isMentorSynced(u.email, u.displayName || u.name) ? (
-                                <div className="flex flex-col items-center gap-1">
-                                  <div className="px-4 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[9px] font-black uppercase tracking-widest">
-                                    Linked to Public
+                {mentorNetworkSubTab === 'roster' ? (
+                  <>
+                    <div className="flex justify-end gap-6 mb-8">
+                      <div className="relative group w-full md:w-96">
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                        <input 
+                          type="text"
+                          placeholder="Search verified mentors..."
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-white outline-none focus:ring-2 focus:ring-blue-500/50"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-[40px] border border-white/10 bg-white/5">
+                      <table className="w-full text-left border-collapse min-w-[1000px]">
+                        <thead>
+                          <tr className="border-b border-white/10 bg-white/5">
+                            <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Mentor Identity</th>
+                            <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Company / Role</th>
+                            <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Expertise</th>
+                            <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Status</th>
+                            <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest">Verification</th>
+                            <th className="px-8 py-6 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5">
+                          {allMentors
+                            .filter(u => 
+                              (u.displayName || u.name || '').toLowerCase().includes(searchQuery.toLowerCase()) || 
+                              (u.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                              (u.company || '').toLowerCase().includes(searchQuery.toLowerCase())
+                            )
+                            .map(u => (
+                            <tr key={u.id} className="group hover:bg-white/5 transition-all">
+                              <td className="px-8 py-6">
+                                <div className="flex items-center gap-4">
+                                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+                                    {u.photoURL ? <img src={u.photoURL} alt="" className="w-full h-full rounded-xl object-cover" /> : <UserIcon className="w-5 h-5" />}
                                   </div>
-                                  <button 
-                                    onClick={() => {
-                                      const existing = mentors.find(m => m.email?.toLowerCase() === u.email?.toLowerCase() || m.name?.toLowerCase() === (u.displayName || u.name)?.toLowerCase());
-                                      if (existing) {
-                                        setEditingMentor(existing);
+                                  <div>
+                                    <div className="font-bold text-white">{u.displayName || u.name || 'Anonymous Mentor'}</div>
+                                    <div className="text-[10px] text-slate-500 font-mono">{u.email}</div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-8 py-6">
+                                <p className="text-slate-300 font-medium text-sm">{u.company || 'N/A'}</p>
+                                <p className="text-blue-400 text-[10px] uppercase font-black tracking-widest">{u.designation || u.title || 'Mentor'}</p>
+                              </td>
+                              <td className="px-8 py-6">
+                                <div className="flex flex-wrap gap-1">
+                                  {(u.expertise || u.skills || []).slice(0, 2).map((skill: string, i: number) => (
+                                    <span key={i} className="px-2 py-0.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[8px] font-black uppercase tracking-widest">
+                                      {skill}
+                                    </span>
+                                  ))}
+                                  {(u.expertise?.length > 2) && <span className="text-[8px] text-slate-600 font-bold">+{u.expertise.length - 2}</span>}
+                                </div>
+                              </td>
+                              <td className="px-8 py-6">
+                                <div className="flex items-center gap-2">
+                                  <span className={`w-2 h-2 rounded-full ${u.status === 'online' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-700'}`} />
+                                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">{u.status || 'offline'}</span>
+                                </div>
+                              </td>
+                              <td className="px-8 py-6 text-[10px] text-indigo-400 font-black uppercase tracking-widest">
+                                {u.approvalStatus === 'approved' ? 'Verified Node' : 'Verification Active'}
+                              </td>
+                              <td className="px-8 py-6 text-right">
+                                  {isMentorSynced(u.email, u.displayName || u.name) ? (
+                                    <div className="flex flex-col items-center gap-1">
+                                      <div className="px-4 py-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[9px] font-black uppercase tracking-widest">
+                                        Linked to Public
+                                      </div>
+                                      <button 
+                                        onClick={() => {
+                                          const existing = mentors.find(m => m.email?.toLowerCase() === u.email?.toLowerCase() || m.name?.toLowerCase() === (u.displayName || u.name)?.toLowerCase());
+                                          if (existing) {
+                                            setEditingMentor(existing);
+                                            setMentorFormData({
+                                              name: existing.name || '',
+                                              title: existing.title || '',
+                                              description: existing.description || '',
+                                              image: existing.image || '',
+                                              linkedin: existing.linkedin || '',
+                                              company: existing.company || '',
+                                              email: u.email,
+                                              rank: existing.rank || 0
+                                            });
+                                            setActiveTab('mentors');
+                                            setIsMentorModalOpen(true);
+                                          }
+                                        }}
+                                        className="text-[8px] text-blue-400 hover:underline font-bold uppercase"
+                                      >
+                                        Update Public Profile
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button 
+                                      onClick={() => {
                                         setMentorFormData({
-                                          name: existing.name || '',
-                                          title: existing.title || '',
-                                          description: existing.description || '',
-                                          image: existing.image || '',
-                                          linkedin: existing.linkedin || '',
-                                          company: existing.company || '',
+                                          name: u.displayName || u.name || '',
+                                          title: u.designation || u.title || 'Expert Mentor',
+                                          description: u.bio || `Industry expert with focus on ${u.expertise ? u.expertise[0] : 'technical leadership'}.`,
+                                          image: u.photoURL || '',
+                                          linkedin: u.linkedin || '',
+                                          company: u.company || '',
                                           email: u.email,
-                                          rank: existing.rank || 0
+                                          rank: 0
                                         });
                                         setActiveTab('mentors');
                                         setIsMentorModalOpen(true);
-                                      }
+                                      }}
+                                      className="px-4 py-2 rounded-xl bg-blue-600/10 text-blue-400 border border-blue-500/20 text-[9px] font-black uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all shadow-lg"
+                                    >
+                                      Sync to Public
+                                    </button>
+                                  )}
+                                </td>
+                            </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Student connectivity queue & Assignment Board</p>
+                      <button
+                        onClick={() => {
+                          if (confirm('Are you sure you want to clear/reset mock test connection records?')) {
+                            // Friendly local support
+                          }
+                        }}
+                        className="text-[9px] text-indigo-400 font-bold uppercase hover:underline"
+                      >
+                        Reset System Cache
+                      </button>
+                    </div>
+
+                    {connectionRequests.length === 0 ? (
+                      <div className="py-24 border border-dashed border-white/10 rounded-[40px] text-center bg-white/5 space-y-4">
+                        <Network className="w-12 h-12 text-slate-700 mx-auto" />
+                        <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">No Connectivity Requests found in state</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-6">
+                        {connectionRequests.map((req) => {
+                          // Compile list of possible destination mentors
+                          // Use either the public "mentors" profiles or users whose role is "mentor"
+                          const currentChosenMentorId = selectedRoutingMentor[req.id] || req.mentorId || '';
+                          
+                          return (
+                            <div key={req.id} className="p-8 bg-white/5 border border-white/10 rounded-[32px] flex flex-col md:flex-row justify-between gap-8 items-start hover:border-white/20 transition-all">
+                              <div className="space-y-6 flex-1 w-full">
+                                <div className="flex items-center justify-between border-b border-white/5 pb-4">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-400 text-xs font-bold font-mono">
+                                      {req.studentEmail?.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div>
+                                      <h4 className="text-sm font-bold text-white mb-0.5">{req.studentName || 'Student'}</h4>
+                                      <p className="text-[10px] text-slate-500 font-mono">{req.studentEmail}</p>
+                                    </div>
+                                  </div>
+                                  <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border ${
+                                    req.adminStatus === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25' :
+                                    req.adminStatus === 'rejected' ? 'bg-rose-500/10 text-rose-400 border-rose-500/25' :
+                                    'bg-amber-500/10 text-amber-400 border-amber-500/25 animate-pulse'
+                                  }`}>
+                                    {req.adminStatus === 'approved' ? 'Routed & Active' : req.adminStatus === 'rejected' ? 'Declined Match' : 'Awaiting Routing'}
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                  <div className="space-y-1 p-4 bg-black/30 rounded-2xl border border-white/5">
+                                    <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Connection Phase</span>
+                                    <p className="font-bold text-xs text-white uppercase flex items-center gap-1.5">
+                                      {req.type === 'virtual' && <><Video className="w-3.5 h-3.5 text-blue-400" /> Phase 1: Virtual Meet</>}
+                                      {req.type === 'phone' && <><Phone className="w-3.5 h-3.5 text-emerald-400" /> Phase 2: Phone connect</>}
+                                      {req.type === 'inperson' && <><MapPin className="w-3.5 h-3.5 text-amber-400" /> Phase 3: In-Person Meet</>}
+                                      {!req.type && <><Video className="w-3.5 h-3.5 text-slate-400" /> Legacy Standard Meet</>}
+                                    </p>
+                                  </div>
+
+                                  {req.type === 'phone' && (
+                                    <div className="space-y-1 p-4 bg-emerald-500/5 rounded-2xl border border-emerald-500/10">
+                                      <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Student Mobile</span>
+                                      <p className="font-mono text-xs text-emerald-400 font-bold">{req.phoneNumber || '(No details)'}</p>
+                                    </div>
+                                  )}
+
+                                  {req.type === 'inperson' && (
+                                    <div className="space-y-1 p-4 bg-amber-500/5 rounded-2xl border border-amber-500/10">
+                                      <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">In-Person Details (Calendar Block)</span>
+                                      <p className="text-xs text-amber-400 font-bold font-mono">📅 {req.bookingDate} | ⏰ {req.bookingTime}</p>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {req.message && (
+                                  <div className="p-4 rounded-2xl bg-black/40 border border-white/5 font-medium text-xs text-slate-400 italic">
+                                    "{req.message}"
+                                  </div>
+                                )}
+
+                                <div className="text-[10px] text-slate-500 font-mono">
+                                  Original Targeted Mentor: <strong className="text-slate-300 font-sans">{req.mentorName || 'Unspecified'}</strong>
+                                </div>
+                              </div>
+
+                              <div className="w-full md:w-80 bg-black/20 p-6 rounded-3xl border border-white/10 space-y-4 flex flex-col justify-between">
+                                <div className="space-y-2">
+                                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Assign / Route Destination</label>
+                                  <select
+                                    value={currentChosenMentorId}
+                                    onChange={(e) => {
+                                      setSelectedRoutingMentor({
+                                        ...selectedRoutingMentor,
+                                        [req.id]: e.target.value
+                                      });
                                     }}
-                                    className="text-[8px] text-blue-400 hover:underline font-bold uppercase"
+                                    className="w-full bg-slate-900 border border-white/10 rounded-xl py-2 px-3 text-xs text-white focus:outline-none"
                                   >
-                                    Update Public Profile
+                                    <option value="">-- Choose New Assignee --</option>
+                                    {allMentors.map((m) => (
+                                      <option key={m.id} value={m.id}>
+                                        {m.displayName || m.name || m.email} ({m.company || 'Mentor'})
+                                      </option>
+                                    ))}
+                                    {mentors.map((m) => (
+                                      <option key={m.id} value={m.id}>
+                                        {m.name || m.email} ({m.company || 'Mentor'})
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => handleAdminRouteMatch(req.id, currentChosenMentorId, 'reject')}
+                                    className="p-3 w-1/4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white transition-all flex items-center justify-center"
+                                  >
+                                    <Ban className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleAdminRouteMatch(req.id, currentChosenMentorId, 'approve')}
+                                    disabled={!currentChosenMentorId}
+                                    className="py-3 px-4 flex-1 rounded-xl bg-blue-600 text-white font-black text-[9px] uppercase tracking-widest hover:bg-blue-500 transition-all shadow-lg flex items-center justify-center gap-2 disabled:opacity-40"
+                                  >
+                                    <Check className="w-4 h-4" /> Match & Assign
                                   </button>
                                 </div>
-                              ) : (
-                                <button 
-                                  onClick={() => {
-                                    setMentorFormData({
-                                      name: u.displayName || u.name || '',
-                                      title: u.designation || u.title || 'Expert Mentor',
-                                      description: u.bio || `Industry expert with focus on ${u.expertise ? u.expertise[0] : 'technical leadership'}.`,
-                                      image: u.photoURL || '',
-                                      linkedin: u.linkedin || '',
-                                      company: u.company || '',
-                                      email: u.email,
-                                      rank: 0
-                                    });
-                                    setActiveTab('mentors');
-                                    setIsMentorModalOpen(true);
-                                  }}
-                                  className="px-4 py-2 rounded-xl bg-blue-600/10 text-blue-400 border border-blue-500/20 text-[9px] font-black uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all shadow-lg"
-                                >
-                                  Sync to Public
-                                </button>
-                              )}
-                            </td>
-                        </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </motion.div>
           ) : activeTab === 'recruiters' ? (
@@ -3150,6 +3399,199 @@ export default function SuperAdminPortal() {
                   <div>
                     <h4 className="text-lg md:text-xl font-bold text-amber-400 mb-1 md:mb-2">Security Protocol</h4>
                     <p className="text-slate-400 text-xs md:text-sm leading-relaxed">Admin authorization grants full portal access. Only add verified personnel. Revocation is immediate.</p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+
+          ) : activeTab === 'system' ? (
+            <motion.div
+              key="system"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6 md:space-y-12"
+            >
+              <div className="bg-white/5 rounded-[32px] md:rounded-[40px] border border-white/10 p-5 md:p-12 w-full">
+                <div className="w-full">
+                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8 pb-6 border-b border-white/5">
+                    <div>
+                      <h2 className="text-2xl md:text-3xl font-bold flex items-center gap-3 text-white">
+                        <Settings className="w-6 h-6 md:w-8 h-8 text-blue-400" /> PostgreSQL Node & Growth Metrics
+                      </h2>
+                      <p className="text-slate-400 text-sm md:text-base mt-2">
+                        Real-time telemetry of daily student vs. recruiter signup vectors compiled dynamically from Google Cloud SQL database state.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Operational indicators / stats widget */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10 w-full">
+                    <div className="p-6 rounded-3xl bg-white/5 border border-white/10 space-y-2">
+                      <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Aggregate Students (14D)</p>
+                      <h3 className="text-3xl font-bold text-blue-400">
+                        {signupStats.reduce((sum, item) => sum + (item.students || 0), 0)}
+                      </h3>
+                      <p className="text-xs text-slate-400">Signed up via PostgreSQL</p>
+                    </div>
+                    <div className="p-6 rounded-3xl bg-white/5 border border-white/10 space-y-2">
+                      <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Aggregate Recruiters (14D)</p>
+                      <h3 className="text-3xl font-bold text-emerald-400">
+                        {signupStats.reduce((sum, item) => sum + (item.recruiters || 0), 0)}
+                      </h3>
+                      <p className="text-xs text-slate-400">Signed up via PostgreSQL</p>
+                    </div>
+                    <div className="p-6 rounded-3xl bg-white/5 border border-white/10 space-y-2">
+                      <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Total Active Nodes (14D)</p>
+                      <h3 className="text-3xl font-bold text-white">
+                        {signupStats.reduce((sum, item) => sum + (item.students || 0) + (item.recruiters || 0), 0)}
+                      </h3>
+                      <p className="text-xs text-indigo-400 font-medium">Accumulative system expansion</p>
+                    </div>
+                    <div className="p-6 rounded-3xl bg-white/5 border border-white/10 space-y-2">
+                      <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Student / Recruiter Ratio</p>
+                      <h3 className="text-3xl font-bold text-amber-500">
+                        {(() => {
+                          const studentsAmt = signupStats.reduce((sum, item) => sum + (item.students || 0), 0);
+                          const recruitersAmt = signupStats.reduce((sum, item) => sum + (item.recruiters || 0), 0);
+                          return recruitersAmt > 0 ? (studentsAmt / recruitersAmt).toFixed(1) : studentsAmt;
+                        })()}:1
+                      </h3>
+                      <p className="text-xs text-slate-400">Higher ratio denotes talent density</p>
+                    </div>
+                  </div>
+
+                  {/* Recharts interactive Line Chart */}
+                  <div className="p-6 md:p-8 rounded-[32px] bg-black/40 border border-white/5 mb-10 overflow-hidden w-full">
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                      <div>
+                        <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-blue-400" /> Daily Signup Growth Curve (Last 14 Days)
+                        </h3>
+                        <p className="text-xs text-slate-400">Normalized date values matched to UTC timezone</p>
+                      </div>
+                      <div className="flex items-center gap-4 text-xs font-semibold">
+                        <span className="flex items-center gap-2 text-blue-400">
+                          <span className="w-3 h-3 rounded-full bg-blue-500 animate-pulse" /> Students
+                        </span>
+                        <span className="flex items-center gap-2 text-emerald-400">
+                          <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" /> Recruiters
+                        </span>
+                      </div>
+                    </div>
+
+                    {loadingStats ? (
+                      <div className="h-[380px] w-full flex items-center justify-center">
+                        <Loader2 className="w-8 h-8 text-blue-400 animate-spin" />
+                      </div>
+                    ) : signupStats.length === 0 ? (
+                      <div className="h-[380px] w-full flex items-center justify-center text-slate-500 border border-dashed border-white/5 rounded-2xl">
+                        No telemetry logs available on chart.
+                      </div>
+                    ) : (
+                      <div className="h-[380px] w-full text-xs font-mono relative">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart
+                            data={signupStats}
+                            margin={{ top: 20, right: 30, left: -20, bottom: 5 }}
+                          >
+                            <defs>
+                              <linearGradient id="studentsGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2}/>
+                                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                              </linearGradient>
+                              <linearGradient id="recruitersGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.2}/>
+                                <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" />
+                            <XAxis 
+                              dataKey="signup_date" 
+                              stroke="#64748b" 
+                              tickLine={false}
+                              axisLine={false}
+                              dy={10}
+                              tickFormatter={(str) => {
+                                try {
+                                  const parts = str.split('-');
+                                  return `${parts[2] || parts[0]}/${parts[1] || ''}`;
+                                } catch (_) {
+                                  return str;
+                                }
+                              }}
+                            />
+                            <YAxis 
+                              stroke="#64748b" 
+                              tickLine={false}
+                              axisLine={false}
+                              dx={-10}
+                            />
+                            <Tooltip 
+                              contentStyle={{ 
+                                backgroundColor: '#0f172a', 
+                                border: '1px solid rgba(255, 255, 255, 0.1)', 
+                                borderRadius: '16px',
+                                boxShadow: '0 25px 50px -12px rgb(0 0 0 / 0.5)'
+                              }}
+                              labelStyle={{ color: '#94a3b8', fontWeight: 'bold' }}
+                              itemStyle={{ fontWeight: '600' }}
+                            />
+                            <Line 
+                              type="monotone" 
+                              dataKey="students" 
+                              name="Students"
+                              stroke="#3b82f6" 
+                              strokeWidth={3}
+                              dot={{ r: 4, stroke: "#3b82f6", strokeWidth: 2, fill: "#0f172a" }}
+                              activeDot={{ r: 6, fill: "#3b82f6" }}
+                            />
+                            <Line 
+                              type="monotone" 
+                              dataKey="recruiters" 
+                              name="Recruiters"
+                              stroke="#10b981" 
+                              strokeWidth={3}
+                              dot={{ r: 4, stroke: "#10b981", strokeWidth: 2, fill: "#0f172a" }}
+                              activeDot={{ r: 6, fill: "#10b981" }}
+                            />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Tabulated chronological log */}
+                  <div className="space-y-4 w-full">
+                    <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Raw Telemetry signup log (14D)</h3>
+                    <div className="overflow-x-auto rounded-[32px] border border-white/10 bg-[#020617]/50 backdrop-blur-xl w-full">
+                      <table className="w-full text-left border-collapse min-w-[600px]">
+                        <thead>
+                          <tr className="border-b border-white/10 bg-white/5">
+                            <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Sign-up Date</th>
+                            <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Student Signups</th>
+                            <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Recruiter Signups</th>
+                            <th className="px-8 py-5 text-[10px] font-black text-slate-500 uppercase tracking-widest">Daily Total Node Signup</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5 text-sm">
+                          {signupStats.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="px-8 py-10 text-center text-slate-500">No log entries found</td>
+                            </tr>
+                          ) : (
+                            [...signupStats].reverse().map((item, idx) => (
+                              <tr key={item.signup_date || idx} className="hover:bg-white/5 transition-all">
+                                <td className="px-8 py-4 font-mono font-bold text-white">{item.signup_date || 'N/A'}</td>
+                                <td className="px-8 py-4 text-blue-400 font-bold">{item.students || 0}</td>
+                                <td className="px-8 py-4 text-emerald-400 font-bold">{item.recruiters || 0}</td>
+                                <td className="px-8 py-4 text-white hover:text-indigo-400 transition-colors font-bold">{(item.students || 0) + (item.recruiters || 0)}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
               </div>

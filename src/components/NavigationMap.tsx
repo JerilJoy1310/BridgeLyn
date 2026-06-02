@@ -63,7 +63,7 @@ const NavigationMap: React.FC<NavigationMapProps> = ({ onNavigate }) => {
   };
 
   return (
-    <section id="nav-map" ref={containerRef} className="py-32 bg-[#020617] relative overflow-hidden">
+    <section id="nav-map" ref={containerRef} style={{ position: 'relative' }} className="py-32 bg-[#020617] relative overflow-hidden">
       {/* Background Elements */}
       <div className="absolute inset-0 z-0 opacity-20">
         <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_50%,rgba(59,130,246,0.1),transparent_70%)]" />

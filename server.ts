@@ -15,7 +15,7 @@ import jobsHandler from "./api/jobs.js";
 // PostgreSQL & SQL Connect API controllers
 import { getPostgresFeed, createPostgresPost, togglePostgresLike } from "./api/posts-postgres.js";
 import { checkPostgresStatus, initializeSchema, runPlaygroundQuery } from "./api/postgres-admin.js";
-import { syncUser, saveProfile, submitRecruiterApplication, getRecruiters } from "./api/users-postgres.js";
+import { syncUser, saveProfile, submitRecruiterApplication, getRecruiters, getSignupStats } from "./api/users-postgres.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -176,6 +176,7 @@ async function startServer() {
   app.post("/api/postgres/users/profile", saveProfile);
   app.post("/api/postgres/users/recruiter-app", submitRecruiterApplication);
   app.get("/api/postgres/users/recruiters", getRecruiters);
+  app.get("/api/postgres/users/signup-stats", getSignupStats);
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {

@@ -18,7 +18,11 @@ import {
   Video,
   X,
   Cpu,
-  CheckCircle2
+  CheckCircle2,
+  Phone,
+  MapPin,
+  Calendar,
+  Clock
 } from 'lucide-react';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, where, getDocs, getDoc, doc, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -53,6 +57,12 @@ export default function MentorMatching() {
   const [aiMatches, setAiMatches] = useState<Record<string, any>>({});
   const [isAiCalculating, setIsAiCalculating] = useState(false);
 
+  // Connection Choice States
+  const [connectType, setConnectType] = useState<'virtual' | 'phone' | 'inperson'>('virtual');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [bookingDate, setBookingDate] = useState('');
+  const [bookingTime, setBookingTime] = useState('10:00 AM - 12:00 PM');
+
   const handleAIReview = async (topMatches: MentorMatch[]) => {
     if (!studentProfile || !studentShowcase || topMatches.length === 0) return;
     
@@ -84,21 +94,29 @@ export default function MentorMatching() {
     setConnectingId(selectedMentor.id);
     
     try {
-      // 1. Log in Firestore
+      const displayType = connectType === 'virtual' ? 'Google Meet Virtual' : connectType === 'phone' ? 'Phone Connect' : 'In-Person Meet';
+
+      // 1. Log in Firestore (goes to admin first, then assigned to mentor)
       await addDoc(collection(db, 'connection_requests'), {
         studentId: auth.currentUser.uid,
         studentEmail: auth.currentUser.email,
+        studentName: auth.currentUser.displayName || auth.currentUser.email,
         mentorId: selectedMentor.id,
         mentorName: selectedMentor.name,
+        type: connectType,
+        phoneNumber: connectType === 'phone' ? phoneNumber : '',
+        bookingDate: connectType === 'inperson' ? bookingDate : '',
+        bookingTime: connectType === 'inperson' ? bookingTime : '',
         message: requestMessage,
-        status: 'pending',
+        adminStatus: 'pending', // Awaiting Admin Review
+        status: 'pending_admin', // Hidden from mentor initially
         requestedAt: serverTimestamp()
       });
 
       // 2. Create System Notification for Super Admin
       await addDoc(collection(db, 'system_notifications'), {
         title: 'New Mentor Connection Request',
-        message: `${auth.currentUser.displayName || auth.currentUser.email} is requesting to connect with ${selectedMentor.name}.`,
+        message: `${auth.currentUser.displayName || auth.currentUser.email} requested a ${displayType} with ${selectedMentor.name}.`,
         type: 'mentor_request',
         studentId: auth.currentUser.uid,
         mentorId: selectedMentor.id,
@@ -110,7 +128,7 @@ export default function MentorMatching() {
       const { sendEmail } = await import('../services/emailService');
       await sendEmail(
         'vuegenixtech@gmail.com',
-        `MENTOR SYNC REQUEST: Connection invited for ${selectedMentor.name}`,
+        `[ADMIN ROUTING] MENTOR SYNC REQUEST: Connection invited for ${selectedMentor.name}`,
         `
           <div style="font-family: 'Inter', sans-serif; padding: 40px; background-color: #020617; color: #f8fafc; border-radius: 32px; max-width: 600px; margin: 0 auto;">
             <div style="text-align: center; margin-bottom: 30px;">
@@ -127,6 +145,9 @@ export default function MentorMatching() {
               <p style="margin: 0 0 10px 0; color: #94a3b8; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;">Target Mentor</p>
               <p style="margin: 0; font-size: 18px; font-weight: 600;">${selectedMentor.name}</p>
               <p style="margin: 4px 0 0 0; color: #60a5fa; font-size: 14px;">${selectedMentor.designation} at ${selectedMentor.company}</p>
+              <p style="margin: 8px 0 0 0; color: #f59e0b; font-size: 13px;"><strong>Requested Stage:</strong> ${displayType}</p>
+              ${connectType === 'phone' ? `<p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 13px;"><strong>Phone:</strong> ${phoneNumber}</p>` : ''}
+              ${connectType === 'inperson' ? `<p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 13px;"><strong>Proposed Details:</strong> ${bookingDate} | ${bookingTime}</p>` : ''}
               <div style="margin-top: 10px; background: rgba(59,130,246,0.1); padding: 4px 12px; border-radius: 12px; display: inline-block; font-size: 12px; color: #3b82f6; font-weight: 700;">
                 ${selectedMentor.matchScore}% Match Accuracy
               </div>
@@ -144,11 +165,11 @@ export default function MentorMatching() {
         `
       );
 
-      setNotification({ message: 'Sync request dispatched to Bridgelyn Intelligence', type: 'success' });
+      setNotification({ message: 'Sync request dispatched to Bridgelyn Admin Queue', type: 'success' });
       handleCloseModal();
     } catch (err) {
       setNotification({ message: 'Transmission failure: Request in queue', type: 'error' });
-      handleFirestoreError(err, OperationType.WRITE, 'connection_requests');
+      console.error(err);
     } finally {
       setConnectingId(null);
     }
@@ -338,51 +359,133 @@ export default function MentorMatching() {
         {selectedMentor && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 bg-[#020617]/90 backdrop-blur-md">
             <motion.div 
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="bg-slate-900 border border-white/10 rounded-[32px] md:rounded-[48px] w-full max-w-lg overflow-hidden flex flex-col shadow-2xl"
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              className="bg-slate-900 border border-white/10 rounded-[30px] w-full max-w-lg overflow-hidden flex flex-col shadow-2xl"
             >
-              <div className="p-6 md:p-10 border-b border-white/5 flex justify-between items-center bg-white/5">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-blue-600/20 flex items-center justify-center">
-                    <MessageSquare className="w-5 h-5 md:w-7 md:h-7 text-blue-400" />
+              <div className="p-6 border-b border-white/5 flex justify-between items-center bg-white/5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-600/20 flex items-center justify-center">
+                    <MessageSquare className="w-5 h-5 text-blue-400" />
                   </div>
                   <div>
-                    <h3 className="text-lg md:text-xl font-bold text-white tracking-tight">Sync Initiative</h3>
-                    <p className="text-[8px] md:text-[10px] text-slate-500 font-bold uppercase tracking-widest line-clamp-1 italic">{selectedMentor.name}</p>
+                    <h3 className="text-base font-bold text-white tracking-tight">Sync Initiative</h3>
+                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest line-clamp-1 italic">{selectedMentor.name}</p>
                   </div>
                 </div>
-                <button onClick={handleCloseModal} className="p-2 md:p-3 hover:bg-white/10 rounded-xl">
-                  <X className="w-5 h-5 md:w-6 md:h-6 text-slate-500" />
+                <button onClick={handleCloseModal} className="p-2.5 hover:bg-white/10 rounded-xl transition-all">
+                  <X className="w-5 h-5 text-slate-500" />
                 </button>
               </div>
 
-              <div className="p-6 md:p-10 space-y-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between px-2">
-                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Personalize Invitation</label>
-                    <span className="text-[9px] font-bold text-blue-500/50 uppercase tracking-widest italic">Optional but recommended</span>
+              {/* Body */}
+              <div className="p-6 space-y-6 overflow-y-auto max-h-[70vh]">
+                {/* 3 stages choice */}
+                <div className="space-y-2">
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Choose Integration Step</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConnectType('virtual')}
+                      className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 text-center transition-all ${connectType === 'virtual' ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-black/25 border-white/5 text-slate-500 hover:bg-white/5'}`}
+                    >
+                      <Video className="w-4 h-4" />
+                      <span className="text-[9px] font-black uppercase tracking-wider">1. Virtual</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConnectType('phone')}
+                      className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 text-center transition-all ${connectType === 'phone' ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-black/25 border-white/5 text-slate-500 hover:bg-white/5'}`}
+                    >
+                      <Phone className="w-4 h-4" />
+                      <span className="text-[9px] font-black uppercase tracking-wider">2. Phone</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConnectType('inperson')}
+                      className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 text-center transition-all ${connectType === 'inperson' ? 'bg-blue-600/20 border-blue-500 text-blue-400' : 'bg-black/25 border-white/5 text-slate-500 hover:bg-white/5'}`}
+                    >
+                      <MapPin className="w-4 h-4" />
+                      <span className="text-[9px] font-black uppercase tracking-wider">3. In-Person</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Conditional Fields */}
+                {connectType === 'phone' && (
+                  <div className="space-y-1 animate-fadeIn">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Your Mobile Number (Phone Connect)</label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="+91 XXXXX XXXXX"
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 px-4 text-xs text-white outline-none focus:ring-1 focus:ring-blue-500"
+                    />
+                  </div>
+                )}
+
+                {connectType === 'inperson' && (
+                  <div className="grid grid-cols-2 gap-3 animate-fadeIn">
+                    <div className="space-y-1">
+                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Proposed Calendar Date</label>
+                      <div className="relative">
+                        <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+                        <input
+                          type="date"
+                          required
+                          value={bookingDate}
+                          onChange={(e) => setBookingDate(e.target.value)}
+                          className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 pl-9 pr-4 text-[10px] text-white outline-none focus:ring-1 focus:ring-blue-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Time Slot</label>
+                      <div className="relative">
+                        <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+                        <select
+                          value={bookingTime}
+                          onChange={(e) => setBookingTime(e.target.value)}
+                          className="w-full bg-black/40 border border-white/10 rounded-xl py-2.5 pl-9 pr-4 text-[10px] text-white outline-none focus:ring-1 focus:ring-blue-500 appearance-none"
+                        >
+                          <option value="10:00 AM - 12:00 PM">10:00 AM - 12:00 PM</option>
+                          <option value="12:00 PM - 02:00 PM">12:00 PM - 02:00 PM</option>
+                          <option value="02:00 PM - 04:00 PM">02:00 PM - 04:00 PM</option>
+                          <option value="04:00 PM - 06:00 PM">04:00 PM - 06:00 PM</option>
+                          <option value="06:00 PM - 08:00 PM">06:00 PM - 08:00 PM</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Personalize Invitation</label>
+                    <span className="text-[8px] font-medium text-blue-500/50 uppercase tracking-widest italic font-mono">Requires Admin Alignment</span>
                   </div>
                   <textarea 
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
-                    className="w-full px-6 py-4 bg-white/5 border border-white/10 rounded-2xl text-white outline-none focus:ring-2 focus:ring-blue-500 text-sm font-medium h-32 md:h-40 resize-none italic transition-all"
+                    className="w-full px-5 py-3.5 bg-white/5 border border-white/10 rounded-xl text-white outline-none focus:ring-1 focus:ring-blue-500 text-xs font-medium h-24 resize-none transition-all"
                     placeholder="Briefly explain your interest in connecting with this mentor..."
                   />
                 </div>
 
                 <button 
                   onClick={handleRequestConnection}
-                  disabled={connectingId === selectedMentor.id}
-                  className="w-full py-4 md:py-5 rounded-[2rem] bg-blue-600 text-white font-black uppercase tracking-[0.2em] md:tracking-[0.3em] text-[10px] hover:bg-blue-500 transition-all shadow-xl flex items-center justify-center gap-3 disabled:opacity-50"
+                  disabled={connectingId === selectedMentor.id || (connectType === 'phone' && !phoneNumber) || (connectType === 'inperson' && !bookingDate)}
+                  className="w-full py-3.5 rounded-2xl bg-blue-600 text-white font-black uppercase tracking-widest text-[9px] hover:bg-blue-500 transition-all shadow-xl flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {connectingId === selectedMentor.id ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <>
-                      <Zap className="w-4 h-4 md:w-5 md:h-5" />
-                      Send Invitation
+                      <Zap className="w-4 h-4" />
+                      Send to Admin for Assignment
                     </>
                   )}
                 </button>

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   Shield, 
   Plus, 
+  TrendingUp,
   Users, 
   Calendar, 
   CheckCircle2, 
@@ -33,9 +34,16 @@ import {
   BrainCircuit,
   Sparkles,
   Linkedin,
-  Globe
+  Globe,
+  MapPin,
+  Phone,
+  Ban,
+  Check,
+  Network,
+  Video
 } from 'lucide-react';
 import { Palette } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend } from 'recharts';
 import FigmaConfig from './FigmaConfig';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { analyzeCandidate } from '../services/aiService';
@@ -79,7 +87,7 @@ interface Task {
 }
 
 export default function AdminPortal() {
-  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests' | 'student_apps' | 'notifications' | 'design' | 'recruiter_apps' | 'students'>('tasks');
+  const [activeView, setActiveView] = useState<'tasks' | 'access' | 'mentors' | 'escalations' | 'approvals' | 'data_requests' | 'student_apps' | 'notifications' | 'design' | 'recruiter_apps' | 'students' | 'mentor_requests'>('tasks');
   const [users, setUsers] = useState<User[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [accessRequests, setAccessRequests] = useState<any[]>([]);
@@ -90,6 +98,9 @@ export default function AdminPortal() {
   const [dataRequests, setDataRequests] = useState<any[]>([]);
   const [studentApps, setStudentApps] = useState<any[]>([]);
   const [recruiterApps, setRecruiterApps] = useState<any[]>([]);
+  const [connectionRequests, setConnectionRequests] = useState<any[]>([]);
+  const [selectedRoutingMentor, setSelectedRoutingMentor] = useState<Record<string, string>>({});
+  const [signupStats, setSignupStats] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -121,7 +132,20 @@ export default function AdminPortal() {
       }
     };
 
+    const fetchStats = async () => {
+      try {
+        const res = await fetch('/api/postgres/users/signup-stats');
+        const d = await res.json();
+        if (d && d.success) {
+          setSignupStats(d.stats);
+        }
+      } catch (err) {
+        console.warn("Could not query PostgreSQL daily signup growth stats:", err);
+      }
+    };
+
     fetchMinimalInitialData();
+    fetchStats();
   }, []);
 
   // 2. Focused Real-time Listeners based on Active View
@@ -138,7 +162,8 @@ export default function AdminPortal() {
       'notifications': 'system_notifications',
       'data_requests': 'bulk_data_requests',
       'recruiter_apps': 'recruiter_applications',
-      'students': 'users'
+      'students': 'users',
+      'mentor_requests': 'connection_requests'
     };
 
     const targetCollection = collectionMap[activeView];
@@ -178,6 +203,8 @@ export default function AdminPortal() {
           setDataRequests(docs.filter((r: any) => r.status === 'pending'));
         } else if (activeView === 'recruiter_apps') {
           setRecruiterApps(docs.filter((a: any) => a.status === 'pending' || a.status === 'reviewing'));
+        } else if (activeView === 'mentor_requests') {
+          setConnectionRequests(docs);
         }
       }, (err) => {
         if (err.message.toLowerCase().includes('quota exceeded') || err.message.toLowerCase().includes('resource-exhausted')) {
@@ -348,6 +375,50 @@ export default function AdminPortal() {
     }
   };
 
+  const handleAdminRouteMatch = async (requestId: string, chosenMentorId: string, action: 'approve' | 'reject') => {
+    if (!chosenMentorId && action === 'approve') {
+       setNotification({ message: 'Please select a mentor to route this request to.', type: 'error' });
+       return;
+    }
+    
+    try {
+      const dbRef = doc(db, 'connection_requests', requestId);
+      
+      if (action === 'reject') {
+        await updateDoc(dbRef, {
+          adminStatus: 'rejected',
+          status: 'rejected'
+        });
+        setNotification({ message: 'Request match declined.', type: 'success' });
+      } else {
+        // Find mentor details
+        const selectedM = users.find(u => u.id === chosenMentorId);
+        const mentorName = selectedM?.displayName || selectedM?.email || 'Assigned Mentor';
+        
+        await updateDoc(dbRef, {
+          mentorId: chosenMentorId,
+          mentorName: mentorName,
+          adminStatus: 'approved',
+          status: 'pending' // Ready for that mentor
+        });
+        
+        // Notification to newly routed Mentor
+        await addDoc(collection(db, 'system_notifications'), {
+          title: 'Direct Admin Assignment',
+          message: `Admin routed a student connectivity invitation to your queue.`,
+          type: 'mentor_request',
+          mentorId: chosenMentorId,
+          createdAt: serverTimestamp(),
+          read: false
+        });
+        setNotification({ message: 'Direct Match Routed Successfully!', type: 'success' });
+      }
+    } catch (err: any) {
+      console.error("Failed to route connection request:", err);
+      setNotification({ message: 'Routing transaction failed.', type: 'error' });
+    }
+  };
+
   const filteredApps = studentApps.filter(app => {
     const searchStr = (app.name + (app.email || '') + (app.college || app.organization || '') + (app.role || '')).toLowerCase();
     return searchStr.includes(searchTerm.toLowerCase());
@@ -377,6 +448,7 @@ export default function AdminPortal() {
           { label: 'Alerts', count: systemNotifications.filter(n => n.type !== 'query_portal' && n.status === 'unread').length, icon: Bell, color: 'indigo', view: 'notifications' },
           { label: 'Shield', count: escalations.length, icon: ShieldAlert, color: 'red', view: 'escalations' },
           { label: 'Data', count: dataRequests.length, icon: Zap, color: 'indigo', view: 'data_requests' },
+          { label: 'Sync Requests', count: connectionRequests.filter(c => c.adminStatus === 'pending').length, icon: Network, color: 'indigo', view: 'mentor_requests' },
           { label: 'Figma', count: 'SYS', icon: Palette, color: 'slate', view: 'design' }
         ].map(stat => (
           <button 
@@ -393,6 +465,89 @@ export default function AdminPortal() {
             <div className="text-[8px] md:text-[10px] font-black uppercase text-slate-500 tracking-widest leading-tight">{stat.label}</div>
           </button>
         ))}
+      </div>
+
+      {/* Daily Signup Growth Line Chart Widget */}
+      <div className="p-8 rounded-[40px] bg-[#020617]/40 border border-white/10 backdrop-blur-3xl shadow-2xl relative overflow-hidden space-y-6">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-500/5 rounded-full blur-[100px] pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-96 h-96 bg-indigo-500/5 rounded-full blur-[100px] pointer-events-none" />
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 z-10 relative">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-widest mb-2 font-mono">
+              <TrendingUp className="w-3.5 h-3.5" /> PostgreSQL Data Core
+            </div>
+            <h3 className="text-xl md:text-2xl font-bold text-white font-sans">Daily Acquisition Growth</h3>
+            <p className="text-xs text-slate-500 font-medium">Real-time signup velocity tracking of students vs recruiters over the last 14 days.</p>
+          </div>
+          <div className="flex items-center gap-4 bg-white/5 border border-white/10 p-2.5 rounded-2xl">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-500 block" />
+              <span className="text-slate-400 font-semibold font-mono">Students</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 block" />
+              <span className="text-slate-400 font-semibold font-mono">Recruiters</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="h-[285px] w-full z-10 relative bg-black/10 rounded-2xl p-4 border border-white/5">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={signupStats} margin={{ top: 15, right: 10, left: -20, bottom: 5 }}>
+              <CartesianGrid stroke="#ffffff" strokeOpacity={0.03} strokeDasharray="3 3" vertical={false} />
+              <XAxis 
+                dataKey="signup_date" 
+                stroke="#475569" 
+                strokeOpacity={0.5}
+                fontSize={9}
+                tickLine={false}
+                axisLine={false}
+                tickFormatter={(str) => {
+                  if (!str) return '';
+                  const parts = str.split('-');
+                  if (parts.length < 3) return str;
+                  return `${parts[2]}/${parts[1]}`;
+                }}
+              />
+              <YAxis 
+                stroke="#475569"
+                strokeOpacity={0.5}
+                fontSize={10}
+                tickLine={false}
+                axisLine={false}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: "#090d1f",
+                  borderRadius: "16px",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  boxShadow: "0 10px 25px rgba(0,0,0,0.5)"
+                }}
+                labelStyle={{ color: "#94a3b8", fontSize: "10px", fontWeight: "bold" }}
+                itemStyle={{ fontSize: "11px", fontWeight: "900" }}
+              />
+              <Line 
+                type="monotone" 
+                dataKey="students" 
+                name="Student Registrations"
+                stroke="#3b82f6" 
+                strokeWidth={3} 
+                dot={{ r: 4, stroke: '#090d1f', strokeWidth: 1 }}
+                activeDot={{ r: 6 }} 
+              />
+              <Line 
+                type="monotone" 
+                dataKey="recruiters" 
+                name="Recruiter Signals"
+                stroke="#34d399" 
+                strokeWidth={3} 
+                dot={{ r: 4, stroke: '#090d1f', strokeWidth: 1 }}
+                activeDot={{ r: 6 }} 
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
       </div>
 
       <AnimatePresence mode="wait">
@@ -656,6 +811,134 @@ export default function AdminPortal() {
                  </table>
                </div>
              )}
+          </motion.div>
+        )}
+
+        {activeView === 'mentor_requests' && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-white/5 pb-4">
+              <div>
+                <h3 className="text-xl md:text-3xl font-bold text-white tracking-tight">Connectivity <span className="text-blue-500">Router</span></h3>
+                <p className="text-xs text-slate-500 mt-1">Direct student connections to matching checked mentors.</p>
+              </div>
+              <div className="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-[10px] font-black uppercase text-slate-500 tracking-widest whitespace-nowrap">
+                {connectionRequests.filter(c => c.adminStatus === 'pending').length} Active Spans
+              </div>
+            </div>
+
+            {connectionRequests.length === 0 ? (
+              <div className="py-24 border border-dashed border-white/10 rounded-[45px] text-center bg-[#020617]/25">
+                <Network className="w-12 h-12 text-slate-700 mx-auto mb-4" />
+                <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">No Connectivity Requests mapped in active stream</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-6">
+                {connectionRequests.map((req) => {
+                  const currentChosenMentorId = selectedRoutingMentor[req.id] || req.mentorId || '';
+                  const matchableMentors = users.filter(u => u.role === 'mentor');
+
+                  return (
+                    <div key={req.id} className="p-8 bg-white/5 border border-white/10 rounded-[32px] flex flex-col lg:flex-row justify-between gap-8 items-start hover:border-white/20 transition-all">
+                      <div className="space-y-6 flex-1 w-full flex flex-col">
+                        <div className="flex items-center justify-between border-b border-white/5 pb-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-400 text-xs font-bold font-mono">
+                              {req.studentEmail?.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <h4 className="text-sm font-bold text-white mb-0.5">{req.studentName || 'Student'}</h4>
+                              <p className="text-[10px] text-slate-500 font-mono">{req.studentEmail}</p>
+                            </div>
+                          </div>
+                          <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border ${
+                            req.adminStatus === 'approved' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25' :
+                            req.adminStatus === 'rejected' ? 'bg-rose-500/10 text-rose-400 border-rose-500/25' :
+                            'bg-amber-500/10 text-amber-400 border-amber-500/25 animate-pulse'
+                          }`}>
+                            {req.adminStatus === 'approved' ? 'Routed & Mapped' : req.adminStatus === 'rejected' ? 'Declined Match' : 'Awaiting Routing'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="space-y-1 p-4 bg-black/30 rounded-2xl border border-white/5">
+                            <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Connection Phase</span>
+                            <p className="font-bold text-xs text-white uppercase flex items-center gap-1.5">
+                              {req.type === 'virtual' && <><Video className="w-3.5 h-3.5 text-blue-400" /> Phase 1: Virtual Meet</>}
+                              {req.type === 'phone' && <><Phone className="w-3.5 h-3.5 text-emerald-400" /> Phase 2: Phone connect</>}
+                              {req.type === 'inperson' && <><MapPin className="w-3.5 h-3.5 text-amber-400" /> Phase 3: In-Person Meet</>}
+                              {!req.type && <><Video className="w-3.5 h-3.5 text-slate-400" /> Legacy Standard Meet</>}
+                            </p>
+                          </div>
+
+                          {req.type === 'phone' && (
+                            <div className="space-y-1 p-4 bg-emerald-500/5 rounded-2xl border border-emerald-500/10">
+                              <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">Student Mobile</span>
+                              <p className="font-mono text-xs text-emerald-400 font-bold">{req.phoneNumber || '(No details)'}</p>
+                            </div>
+                          )}
+
+                          {req.type === 'inperson' && (
+                            <div className="space-y-1 p-4 bg-amber-500/5 rounded-2xl border border-amber-500/10">
+                              <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">In-Person Details (Calendar Block)</span>
+                              <p className="text-xs text-amber-400 font-bold font-mono">📅 {req.bookingDate} | ⏰ {req.bookingTime}</p>
+                            </div>
+                          )}
+                        </div>
+
+                        {req.message && (
+                          <div className="p-4 rounded-2xl bg-black/40 border border-white/5 font-medium text-xs text-slate-400 italic">
+                            "{req.message}"
+                          </div>
+                        )}
+
+                        <div className="text-[10px] text-slate-500 font-mono">
+                          Original Targeted Mentor: <strong className="text-slate-300 font-sans">{req.mentorName || 'Unspecified'}</strong>
+                        </div>
+                      </div>
+
+                      <div className="w-full lg:w-80 bg-black/20 p-6 rounded-3xl border border-white/10 space-y-4 flex flex-col justify-between">
+                        <div className="space-y-2">
+                          <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Assign / Route Destination</label>
+                          <select
+                            value={currentChosenMentorId}
+                            onChange={(e) => {
+                              setSelectedRoutingMentor({
+                                ...selectedRoutingMentor,
+                                [req.id]: e.target.value
+                              });
+                            }}
+                            className="w-full bg-slate-900 border border-white/10 rounded-xl py-2 px-3 text-xs text-white focus:outline-none"
+                          >
+                            <option value="">-- Choose Assigned Mentor --</option>
+                            {matchableMentors.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.displayName || m.email} ({m.title || 'Expert'})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleAdminRouteMatch(req.id, currentChosenMentorId, 'reject')}
+                            className="p-3 w-1/4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white transition-all flex items-center justify-center animate-pulse"
+                          >
+                            <Ban className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleAdminRouteMatch(req.id, currentChosenMentorId, 'approve')}
+                            disabled={!currentChosenMentorId}
+                            className="py-3 px-4 flex-1 rounded-xl bg-blue-600 text-white font-black text-[9px] uppercase tracking-widest hover:bg-blue-500 transition-all shadow-lg flex items-center justify-center gap-2 "
+                          >
+                            <Check className="w-4 h-4" /> Route Match
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </motion.div>
         )}
 

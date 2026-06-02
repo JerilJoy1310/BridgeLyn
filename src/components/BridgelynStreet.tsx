@@ -98,7 +98,7 @@ export default function BridgelynStreet({ onStart }: { onStart: () => void }) {
   const carRotation = useTransform(smoothProgress, [0, 0.4, 0.6, 1], [0, 2, -2, 0]);
 
   return (
-    <section ref={containerRef} className="w-full bg-[#020617] py-32 px-6 relative overflow-hidden">
+    <section ref={containerRef} style={{ position: 'relative' }} className="w-full bg-[#020617] py-32 px-6 relative overflow-hidden">
       {/* Cinematic Background */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_0%,#1e293b_0%,transparent_50%)] opacity-30" />
