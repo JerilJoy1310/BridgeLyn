@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { collection, setDoc, doc, getDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, query, where, orderBy, addDoc, getDocs, limit } from 'firebase/firestore';
-import { db, auth, handleFirestoreError, OperationType } from '../firebase';
+import { db, auth, handleFirestoreError, OperationType, signInWithGoogleForSheets } from '../firebase';
+import { exportCollectionToSheets } from '../lib/sheets';
 import { 
   Users,
   User as UserIcon,
@@ -96,6 +97,117 @@ export default function SuperAdminPortal() {
   const [newStudentEmail, setNewStudentEmail] = useState('');
   const [isAdminAdding, setIsAdminAdding] = useState(false);
   const [uiNotification, setUiNotification] = useState<{ message: string; type: NotificationType } | null>(null);
+
+  const [sheetsToken, setSheetsToken] = useState<string | null>(null);
+  const [isExportingSheets, setIsExportingSheets] = useState(false);
+
+  const handleSheetsExport = async () => {
+    let token = sheetsToken;
+    try {
+      if (!token) {
+        token = await signInWithGoogleForSheets();
+        setSheetsToken(token);
+      }
+
+      setIsExportingSheets(true);
+      setUiNotification({ message: 'Initializing Google Sheet...', type: 'success' });
+
+      let title = `Bridgelyn - ${activeTab}`;
+      let headers: string[] = [];
+      let rows: any[][] = [];
+
+      if (activeTab === 'students') {
+        title = `Bridgelyn - Student Matrix (${new Date().toLocaleDateString()})`;
+        headers = ['Name', 'Email', 'College', 'Level', 'XP Points'];
+        rows = students.map(s => {
+          const gData = gamificationData[s.uid || s.id] || { xp: 0, level: 1 };
+          return [
+            s.displayName || 'Anonymous',
+            s.email || '',
+            s.collegeName || s.college || 'N/A',
+            `Level ${gData.level}`,
+            gData.xp
+          ];
+        });
+      } else if (activeTab === 'mentors') {
+        title = `Bridgelyn - Mentor Directory (${new Date().toLocaleDateString()})`;
+        headers = ['Name', 'Title', 'Company', 'Email', 'LinkedIn', 'Rank'];
+        rows = mentors.map(m => [
+          m.name || '',
+          m.title || '',
+          m.company || '',
+          m.email || '',
+          m.linkedin || '',
+          m.rank || '0'
+        ]);
+      } else if (activeTab === 'recruiters') {
+        title = `Bridgelyn - Recruiter Database (${new Date().toLocaleDateString()})`;
+        headers = ['Name', 'Email', 'Has Portal Access'];
+        rows = recruiters.map(r => [
+          r.displayName || 'Anonymous',
+          r.email || '',
+          r.role === 'recruiter' ? 'Yes' : 'No'
+        ]);
+      } else if (activeTab === 'student-apps') {
+        title = `Bridgelyn - Student Applications (${new Date().toLocaleDateString()})`;
+        headers = ['Candidate Name', 'Email', 'College', 'Applied Role', 'AI Agent Score', 'Status'];
+        rows = studentApps.map(app => [
+          app.name || '',
+          app.email || '',
+          app.college || 'N/A',
+          app.role || 'Scholar',
+          app.score || 'N/A',
+          app.status || 'pending'
+        ]);
+      } else if (activeTab === 'recruiter-approval') {
+        title = `Bridgelyn - Recruiter Access Requests (${new Date().toLocaleDateString()})`;
+        headers = ['Full Name', 'Official Email', 'Phone', 'Company Name', 'Designation', 'Status'];
+        rows = recruiterApps.map(app => [
+          app.fullName || app.name || '',
+          app.officialEmail || app.email || '',
+          app.phone || 'N/A',
+          app.companyName || app.company || 'N/A',
+          app.designation || 'N/A',
+          app.status || 'pending'
+        ]);
+      } else if (activeTab === 'mentor-approval') {
+        title = `Bridgelyn - Mentor Onboarding Requests (${new Date().toLocaleDateString()})`;
+        headers = ['Name', 'Email', 'LinkedIn', 'Experience Description', 'Status'];
+        rows = mentorApps.map(app => [
+          app.name || '',
+          app.experience || '', // Fallback, sometimes description/exp is stored
+          app.linkedin || '',
+          app.experience || '',
+          app.status || 'pending'
+        ]);
+      } else if (activeTab === 'mentor-network') {
+        title = `Bridgelyn - Professional Mentor Matches (${new Date().toLocaleDateString()})`;
+        headers = ['Mentor Email', 'Mentee Email', 'Matched Status'];
+        rows = allMentors.map(m => [
+          m.name || '',
+          m.email || '',
+          'Active Network Record'
+        ]);
+      } else {
+        title = `Bridgelyn - Export (${new Date().toLocaleDateString()})`;
+        headers = ['Export Timestamp', 'Tab'];
+        rows = [[new Date().toISOString(), activeTab]];
+      }
+
+      const sheetUrl = await exportCollectionToSheets(token, title, headers, rows);
+      setUiNotification({ message: 'Successfully exported to Google Sheets!', type: 'success' });
+      
+      setTimeout(() => {
+        window.open(sheetUrl, '_blank');
+      }, 1000);
+
+    } catch (err: any) {
+      console.error("Sheets export failed:", err);
+      setUiNotification({ message: `Export failed: ${err.message}`, type: 'error' });
+    } finally {
+      setIsExportingSheets(false);
+    }
+  };
 
   const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -1080,6 +1192,67 @@ export default function SuperAdminPortal() {
             <p className="text-emerald-500 font-black text-sm uppercase">All Systems Nominal</p>
           </div>
         </header>
+
+        {/* Google Sheets Sync Control Panel */}
+        <div className="mb-12 p-6 rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2M10 17H8v-2h2v2m0-4H8v-2h2v2m0-4H8V7h2v2m5 8h-3v-2h3v2m0-4h-3v-2h3v2m0-4h-3V7h3v2z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-lg">Google Sheets Hub</h3>
+              <p className="text-xs text-slate-400">
+                {sheetsToken 
+                  ? "Google Drive Connected! Sync the current tab segment instantly." 
+                  : "Connect your Google Drive with permission to instantly sync and export data lists to real Google Sheets."}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            {sheetsToken ? (
+              <>
+                <button
+                  onClick={handleSheetsExport}
+                  disabled={isExportingSheets}
+                  className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg hover:shadow-emerald-500/10 border border-emerald-500/30 transition-all disabled:opacity-50"
+                >
+                  {isExportingSheets ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Syncing segment...
+                    </>
+                  ) : (
+                    <>
+                      <FileUp className="w-4 h-4" />
+                      Sync & Export Tab
+                    </>
+                  )}
+                </button>
+                <button
+                  onClick={() => {
+                    const confirmed = window.confirm("Are you sure you want to disconnect Google Sheets? Your token will be cleared.");
+                    if (confirmed) setSheetsToken(null);
+                  }}
+                  className="px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-bold text-xs uppercase tracking-wider transition-all border border-white/10"
+                >
+                  Clear Token
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={handleSheetsExport}
+                className="px-6 py-3 rounded-2xl bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/10 hover:border-transparent font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2M10 17H8v-2h2v2m0-4H8v-2h2v2m0-4H8V7h2v2m5 8h-3v-2h3v2m0-4h-3v-2h3v2m0-4h-3V7h3v2z"/>
+                </svg>
+                Connect Google Sheets
+              </button>
+            )}
+          </div>
+        </div>
 
         <AnimatePresence mode="wait">
           {activeTab === 'student-apps' ? (

@@ -1,69 +1,109 @@
 /**
- * Google Sheets & Email Integration Utility
+ * Google Sheets Integration Utility
  * 
- * To use this, you need to set up a Google Apps Script as a web app.
- * 1. Open your Google Sheet: https://docs.google.com/spreadsheets/d/1MR_-UibH6Cszv55Pca7Yrg2XC6ciHE2ZkhCE9wLj4Bo/edit
- * 2. Go to Extensions > Apps Script
- * 3. Paste the following code:
- * 
- * ```javascript
- * function doPost(e) {
- *   var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
- *   var data = JSON.parse(e.postData.contents);
- *   
- *   // Append to sheet
- *   sheet.appendRow([
- *     new Date(), 
- *     data.type || 'Application',
- *     data.name, 
- *     data.email || '', 
- *     data.college || '', 
- *     data.degree || '', 
- *     data.year || '', 
- *     data.portfolio || '', 
- *     data.whyBridgelyn || '',
- *     data.score || ''
- *   ]);
- *   
- *   // Send Email Notification
- *   if (data.type === 'Application') {
- *     MailApp.sendEmail({
- *       to: "jeriljoyjoseph2000@gmail.com, vuegenixtech@gmail.com",
- *       subject: "New Bridgelyn Application: " + data.name,
- *       body: "A new application has been submitted.\n\n" +
- *             "Name: " + data.name + "\n" +
- *             "College: " + data.college + "\n" +
- *             "Degree: " + data.degree + "\n" +
- *             "Year: " + data.year + "\n" +
- *             "Portfolio: " + data.portfolio + "\n" +
- *             "Score: " + data.score + "\n\n" +
- *             "Check the dashboard for details."
- *     });
- *   }
- *   
- *   return ContentService.createTextOutput(JSON.stringify({ status: "success" }))
- *     .setMimeType(ContentService.MimeType.JSON);
- * }
- * ```
- * 
- * 4. Click 'Deploy' > 'New Deployment'
- * 5. Select 'Web App'
- * 6. Set 'Execute as' to 'Me'
- * 7. Set 'Who has access' to 'Anyone'
- * 8. Copy the Web App URL and set it as VITE_SHEETS_WEBAPP_URL in your Vercel environment variables.
+ * Implements native Google Sheets API interaction using Client-side OAuth tokens.
+ * This file contains helpers for creating Google Spreadsheets and writing cell values.
  */
 
+/**
+ * Creates a blank Google Spreadsheet in the user's Google Drive.
+ * @param token Google OAuth2 Access Token
+ * @param title Title of the Spreadsheet
+ * @returns The unique ID of the newly created spreadsheet
+ */
+export const createGoogleSpreadsheet = async (token: string, title: string): Promise<string> => {
+  const res = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      properties: {
+        title: title
+      }
+    })
+  });
+  
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData?.error?.message || `Failed to create spreadsheet: ${res.statusText}`);
+  }
+  const data = await res.json();
+  return data.spreadsheetId;
+};
+
+/**
+ * Writes raw row values into specified range of a Google Spreadsheet.
+ * @param token Google OAuth2 Access Token
+ * @param spreadsheetId ID of the spreadsheet
+ * @param range A1-notation range (e.g., 'Sheet1!A1')
+ * @param values Two-dimensional array of row data
+ */
+export const writeSheetValues = async (token: string, spreadsheetId: string, range: string, values: any[][]) => {
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`, {
+    method: 'PUT',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      values: values
+    })
+  });
+  
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData?.error?.message || `Failed to write values: ${res.statusText}`);
+  }
+  return await res.json();
+};
+
+/**
+ * High-level orchestration function to export any customized dataset directly to Google Sheets.
+ * @param token Google OAuth2 Access Token
+ * @param title Spreadsheet title
+ * @param headers Array of header columns
+ * @param rows 2D array of data content
+ * @returns The edit URL of the generated Google Sheet
+ */
+export const exportCollectionToSheets = async (token: string, title: string, headers: string[], rows: any[][]): Promise<string> => {
+  const spreadsheetId = await createGoogleSpreadsheet(token, title);
+  const allValues = [headers, ...rows];
+  
+  try {
+    // Try Sheet1 as a default, standard sheet container name
+    await writeSheetValues(token, spreadsheetId, 'Sheet1!A1', allValues);
+  } catch (err) {
+    // Fallback: fetch metadata to see the default tab's actual name
+    const metaRes = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (metaRes.ok) {
+      const meta = await metaRes.json();
+      const firstTabName = meta.sheets?.[0]?.properties?.title || 'Sheet1';
+      await writeSheetValues(token, spreadsheetId, `${firstTabName}!A1`, allValues);
+    } else {
+      throw err;
+    }
+  }
+  return `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
+};
+
+/**
+ * Legacy Apps Script Web App sync trigger (retained for backward compatibility)
+ */
 export const syncToSheets = async (data: any) => {
   const url = (import.meta as any).env.VITE_SHEETS_WEBAPP_URL;
   if (!url) {
-    console.warn("VITE_SHEETS_WEBAPP_URL not set. Skipping Google Sheets sync.");
+    console.warn("VITE_SHEETS_WEBAPP_URL not set. Skipping legacy Google Sheets sync.");
     return;
   }
 
   try {
     const response = await fetch(url, {
       method: 'POST',
-      mode: 'no-cors', // Apps Script requires no-cors for simple POSTs
+      mode: 'no-cors',
       headers: {
         'Content-Type': 'application/json',
       },
@@ -71,6 +111,6 @@ export const syncToSheets = async (data: any) => {
     });
     return response;
   } catch (error) {
-    console.error("Error syncing to Google Sheets:", error);
+    console.error("Error syncing to Google Sheets via Web App AppScript:", error);
   }
 };

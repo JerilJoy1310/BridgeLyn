@@ -16,7 +16,7 @@ import {
 import { signInWithGoogle, signInWithEmail, signUpWithEmail, auth, db } from '../firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { useEffect, useState } from 'react';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp, getDocFromCache } from 'firebase/firestore';
 
 interface AuthPageProps {
   onBack: () => void;
@@ -49,31 +49,104 @@ export default function AuthPage({ onBack, onSuccess, isAdminMode = false, porta
       if (user && !isSigningIn) {
         try {
           const userDocRef = doc(db, 'users', user.uid);
-          const userDoc = await getDoc(userDocRef);
+          let userDoc;
+          try {
+            userDoc = await getDoc(userDocRef);
+          } catch (err: any) {
+            const isOffline = err.message?.toLowerCase().includes('offline') || err.code === 'unavailable';
+            if (isOffline) {
+              console.warn("Auth check: Firestore is offline, attempting cached user lookup.");
+              try {
+                userDoc = await getDocFromCache(userDocRef);
+              } catch (cacheErr) {
+                console.warn("No cached user doc found:", cacheErr);
+                const cachedUserStr = localStorage.getItem('last_user_data');
+                const cachedUser = cachedUserStr ? JSON.parse(cachedUserStr) : null;
+                userDoc = {
+                  exists: () => !!cachedUser,
+                  data: () => cachedUser || { role: portalMode || selectedRole || 'student' }
+                };
+              }
+            } else {
+              throw err;
+            }
+          }
+
           const pendingRole = localStorage.getItem('pending_role') || portalMode || selectedRole;
           const userEmail = user.email?.toLowerCase();
           
           // CRITICAL: Special Portal Whitelist Checks
           if (userEmail) {
             if (pendingRole === 'mentor') {
-              const mentorDoc = await getDoc(doc(db, 'authorized_mentors', userEmail));
-              if (!mentorDoc.exists()) {
+              let mentorDocExists = false;
+              try {
+                const mentorDoc = await getDoc(doc(db, 'authorized_mentors', userEmail));
+                mentorDocExists = mentorDoc.exists();
+              } catch (err: any) {
+                const isOffline = err.message?.toLowerCase().includes('offline') || err.code === 'unavailable';
+                if (isOffline) {
+                  try {
+                    const cacheDoc = await getDocFromCache(doc(db, 'authorized_mentors', userEmail));
+                    mentorDocExists = cacheDoc.exists();
+                  } catch {
+                    mentorDocExists = localStorage.getItem('is_mentor_authorized') === 'true';
+                  }
+                } else {
+                  throw err;
+                }
+              }
+
+              if (!mentorDocExists) {
                 setError(`AUTHORIZATION DENIED: Your email (${userEmail}) has not been whitelisted by a SuperAdmin. Please contact support or the SuperAdmin to register your mentor account.`);
                 await auth.signOut();
                 localStorage.removeItem('pending_role');
                 return;
               }
             } else if (pendingRole === 'recruiter') {
-              const recruiterDoc = await getDoc(doc(db, 'authorized_recruiters', userEmail));
-              if (!recruiterDoc.exists()) {
+              let recruiterDocExists = false;
+              try {
+                const recruiterDoc = await getDoc(doc(db, 'authorized_recruiters', userEmail));
+                recruiterDocExists = recruiterDoc.exists();
+              } catch (err: any) {
+                const isOffline = err.message?.toLowerCase().includes('offline') || err.code === 'unavailable';
+                if (isOffline) {
+                  try {
+                    const cacheDoc = await getDocFromCache(doc(db, 'authorized_recruiters', userEmail));
+                    recruiterDocExists = cacheDoc.exists();
+                  } catch {
+                    recruiterDocExists = localStorage.getItem('is_recruiter_authorized') === 'true';
+                  }
+                } else {
+                  throw err;
+                }
+              }
+
+              if (!recruiterDocExists) {
                 setError(`AUTHORIZATION DENIED: Partner access restricted. The email ${userEmail} is not in our authorized recruiter database. Please coordinate with Bridgelyn partnership team.`);
                 await auth.signOut();
                 localStorage.removeItem('pending_role');
                 return;
               }
             } else if (pendingRole === 'admin') {
-              const adminDoc = await getDoc(doc(db, 'authorized_admins', userEmail));
-              if (!adminDoc.exists()) {
+              let adminDocExists = false;
+              try {
+                const adminDoc = await getDoc(doc(db, 'authorized_admins', userEmail));
+                adminDocExists = adminDoc.exists();
+              } catch (err: any) {
+                const isOffline = err.message?.toLowerCase().includes('offline') || err.code === 'unavailable';
+                if (isOffline) {
+                  try {
+                    const cacheDoc = await getDocFromCache(doc(db, 'authorized_admins', userEmail));
+                    adminDocExists = cacheDoc.exists();
+                  } catch {
+                    adminDocExists = localStorage.getItem('is_admin_whitelisted') === 'true';
+                  }
+                } else {
+                  throw err;
+                }
+              }
+
+              if (!adminDocExists) {
                  // Check if it's j@g.com (SuperAdmin bootstrap)
                  if (userEmail !== 'jeriljoyjoseph2000@gmail.com') {
                     setError(`ACCESS DENIED: Administrative terminal requires pre-authorization. Contact the system owner.`);
@@ -100,15 +173,24 @@ export default function AuthPage({ onBack, onSuccess, isAdminMode = false, porta
             }
           } else if (userEmail) {
             // New User: Create profile with determined role
-            await setDoc(userDocRef, {
-              uid: user.uid,
-              email: user.email,
-              displayName: user.displayName,
-              photoURL: user.photoURL,
-              role: pendingRole || 'student',
-              createdAt: serverTimestamp(),
-              lastActive: serverTimestamp()
-            }, { merge: true });
+            try {
+              await setDoc(userDocRef, {
+                uid: user.uid,
+                email: user.email,
+                displayName: user.displayName,
+                photoURL: user.photoURL,
+                role: pendingRole || 'student',
+                createdAt: serverTimestamp(),
+                lastActive: serverTimestamp()
+              }, { merge: true });
+            } catch (setErr: any) {
+              const isOffline = setErr.message?.toLowerCase().includes('offline') || setErr.code === 'unavailable';
+              if (isOffline) {
+                console.warn("User profile created offline, will sync with server when network is available.");
+              } else {
+                throw setErr;
+              }
+            }
           }
 
           // Sync identity to Google Cloud SQL PostgreSQL backend

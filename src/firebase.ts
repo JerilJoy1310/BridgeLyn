@@ -6,7 +6,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = getFirestore(app, (firebaseConfig as any).firestoreDatabaseId);
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 
@@ -24,6 +24,25 @@ export const signInWithGoogle = async () => {
       throw new Error("This domain is not authorized for Google Sign-in. Please check your Firebase settings.");
     }
     throw new Error(error.message || "Failed to sign in with Google. Please try again.");
+  }
+};
+
+export const signInWithGoogleForSheets = async (): Promise<string> => {
+  try {
+    const sheetsProvider = new GoogleAuthProvider();
+    sheetsProvider.addScope('https://www.googleapis.com/auth/spreadsheets');
+    const result = await signInWithPopup(auth, sheetsProvider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error("Failed to retrieve Google Sheets access token.");
+    }
+    return credential.accessToken;
+  } catch (error: any) {
+    console.error("Error authenticating for Sheets:", error);
+    if (error.code === 'auth/popup-blocked') {
+      throw new Error("The sign-in popup was blocked by your browser. Please allow popups for this site.");
+    }
+    throw error;
   }
 };
 
