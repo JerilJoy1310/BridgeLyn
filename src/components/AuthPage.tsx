@@ -13,7 +13,7 @@ import {
   Briefcase,
   Lock
 } from 'lucide-react';
-import { signInWithGoogle, signInWithEmail, signUpWithEmail, auth, db } from '../firebase';
+import { signInWithGoogle, signInWithEmail, signUpWithEmail, auth, db, logUserSessionEntry } from '../firebase';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { useEffect, useState } from 'react';
 import { doc, getDoc, setDoc, serverTimestamp, getDocFromCache } from 'firebase/firestore';
@@ -212,6 +212,13 @@ export default function AuthPage({ onBack, onSuccess, isAdminMode = false, porta
             console.error("Non-blocking PG Sync error:", pgErr);
           }
           
+          const finalRole = pendingRole || (userDoc.exists() ? userDoc.data().role : 'student');
+          try {
+            await logUserSessionEntry(user, finalRole);
+          } catch (sessionErr) {
+            console.error("Non-blocking session entry logging error:", sessionErr);
+          }
+
           localStorage.removeItem('pending_role');
           onSuccess();
         } catch (err: any) {

@@ -50,7 +50,7 @@ export default function SuperAdminPortal() {
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors' | 'recruiters' | 'student-apps' | 'mentor-network' | 'authorizations'>('mentors');
+  const [activeTab, setActiveTab] = useState<'notifications' | 'system' | 'admin-team' | 'mentor-approval' | 'recruiter-approval' | 'achievements' | 'students' | 'mentors' | 'recruiters' | 'student-apps' | 'mentor-network' | 'authorizations' | 'attendance'>('mentors');
   const [authSubTab, setAuthSubTab] = useState<'mentor' | 'recruiter' | 'student'>('student');
   const [filterMode, setFilterMode] = useState<'pending' | 'all'>('all');
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
@@ -101,6 +101,7 @@ export default function SuperAdminPortal() {
   const [sheetsToken, setSheetsToken] = useState<string | null>(null);
   const [isExportingSheets, setIsExportingSheets] = useState(false);
   const [sheetsHistory, setSheetsHistory] = useState<any[]>([]);
+  const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
 
   const handleExcelExport = () => {
     try {
@@ -185,6 +186,18 @@ export default function SuperAdminPortal() {
           m.name || '',
           m.email || '',
           'Active Network Record',
+          new Date().toISOString()
+        ]);
+      } else if (activeTab === 'attendance') {
+        title = `Bridgelyn - User Attendance Login Logs`;
+        headers = ['Email Address', 'Captured Designation', 'Full Name', 'Session Entry Time', 'Session Exit Time', 'Session Status', 'Download Timestamp'];
+        rows = attendanceRecords.map(rec => [
+          rec.email || 'N/A',
+          (rec.role || 'student').toUpperCase(),
+          rec.displayName || 'Anonymous',
+          rec.entryTime ? new Date(rec.entryTime).toLocaleString() : 'N/A',
+          rec.exitTime ? new Date(rec.exitTime).toLocaleString() : 'N/A',
+          rec.exitTime ? 'Disconnected (Timed Out / Logged out)' : 'Active (Direct Access)',
           new Date().toISOString()
         ]);
       } else {
@@ -302,6 +315,18 @@ export default function SuperAdminPortal() {
           m.name || '',
           m.email || '',
           'Active Network Record',
+          currentIsoTime
+        ]);
+      } else if (activeTab === 'attendance') {
+        title = `Bridgelyn - User Login Attendance Logs (${new Date().toLocaleDateString()})`;
+        headers = ['Email Address', 'Captured Designation', 'Full Name', 'Session Entry Time', 'Session Exit Time', 'Session Status', 'Sync Timestamp'];
+        rows = attendanceRecords.map(rec => [
+          rec.email || 'N/A',
+          (rec.role || 'student').toUpperCase(),
+          rec.displayName || 'Anonymous',
+          rec.entryTime ? new Date(rec.entryTime).toLocaleString() : 'N/A',
+          rec.exitTime ? new Date(rec.exitTime).toLocaleString() : 'N/A',
+          rec.exitTime ? 'Disconnected (Timed Out / Logged out)' : 'Active (Direct Access)',
           currentIsoTime
         ]);
       } else {
@@ -562,6 +587,15 @@ export default function SuperAdminPortal() {
           const data: Record<string, any> = {};
           snap.docs.forEach(doc => { data[doc.id] = doc.data(); });
           setGamificationData(data);
+        }));
+      }
+
+      if (activeTab === 'attendance') {
+        const q = query(collection(db, 'user_sessions'), orderBy('entryTime', 'desc'), limit(200));
+        unsubs.push(onSnapshot(q, (snap) => {
+          setAttendanceRecords(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }, (err) => {
+          console.error("Attendance log sync error:", err);
         }));
       }
 
@@ -1220,6 +1254,13 @@ export default function SuperAdminPortal() {
           >
             <ShieldCheck className="w-6 h-6" />
           </button>
+          <button 
+            onClick={() => setActiveTab('attendance')}
+            className={`p-4 rounded-2xl transition-all ${activeTab === 'attendance' ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
+            title="User Attendance Logs"
+          >
+            <Clock className="w-6 h-6" />
+          </button>
         </div>
 
         <button 
@@ -1311,6 +1352,13 @@ export default function SuperAdminPortal() {
         >
           <ShieldCheck className="w-5 h-5" />
           <span className="text-[7px] font-black uppercase tracking-widest">Governance</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab('attendance')}
+          className={`flex flex-col items-center gap-1.5 transition-all flex-shrink-0 ${activeTab === 'attendance' ? 'text-indigo-400' : 'text-slate-500'}`}
+        >
+          <Clock className="w-5 h-5" />
+          <span className="text-[7px] font-black uppercase tracking-widest">Logs</span>
         </button>
         <button 
           onClick={() => setIsAuthenticated(false)}
@@ -3102,6 +3150,122 @@ export default function SuperAdminPortal() {
                   <div>
                     <h4 className="text-lg md:text-xl font-bold text-amber-400 mb-1 md:mb-2">Security Protocol</h4>
                     <p className="text-slate-400 text-xs md:text-sm leading-relaxed">Admin authorization grants full portal access. Only add verified personnel. Revocation is immediate.</p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+
+          ) : activeTab === 'attendance' ? (
+            <motion.div
+              key="attendance"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6 md:space-y-12"
+            >
+              <div className="bg-white/5 rounded-[32px] md:rounded-[40px] border border-white/10 p-5 md:p-12">
+                <div className="w-full">
+                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8 pb-6 border-b border-white/5">
+                    <div>
+                      <h2 className="text-2xl md:text-3xl font-bold flex items-center gap-3 text-white">
+                        <Clock className="w-6 h-6 md:w-8 h-8 text-indigo-400" /> Session Attendance Tracker & Logs
+                      </h2>
+                      <p className="text-slate-400 text-sm md:text-base mt-2">
+                        Real-time system diagnostics tracking all student, recruiter, and administrator access timelines, email IDs, and designations.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button
+                        onClick={handleExcelExport}
+                        className="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black uppercase text-[10px] tracking-widest shadow-lg flex items-center gap-2 cursor-pointer transition-all border border-indigo-500/30"
+                      >
+                        <FileUp className="w-4 h-4" /> Export logs excel
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest px-2 mb-2">Live Access timeline ({attendanceRecords.length})</h3>
+                    {attendanceRecords.length === 0 ? (
+                      <div className="text-center py-24 bg-black/20 rounded-[32px] border border-dashed border-white/5">
+                        <Clock className="w-12 h-12 text-slate-800 mx-auto mb-6 animate-pulse" />
+                        <p className="text-slate-500 text-sm font-medium">No live user session logs detected on record yet.</p>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto -mx-5 md:mx-0 rounded-[32px] md:rounded-[40px] border border-white/10 bg-[#020617]/50 backdrop-blur-xl">
+                        <table className="w-full text-left border-collapse min-w-[950px]">
+                          <thead>
+                            <tr className="border-b border-white/10 bg-white/5">
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">User Email Address</th>
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Captured Designation</th>
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Full Registered Name</th>
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Session Entry Time</th>
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Session Exit Time</th>
+                              <th className="px-10 py-8 text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] text-right">Live Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/5">
+                            {attendanceRecords.map((rec) => {
+                              const exitDate = rec.exitTime ? new Date(rec.exitTime) : null;
+                              const entryDate = rec.entryTime ? new Date(rec.entryTime) : null;
+                              let durationStr = 'Active Now';
+                              if (entryDate && exitDate) {
+                                const diffMs = exitDate.getTime() - entryDate.getTime();
+                                const diffMin = Math.floor(diffMs / 60000);
+                                const diffSec = Math.floor((diffMs % 60000) / 1000);
+                                durationStr = `${diffMin}m ${diffSec}s`;
+                              }
+                              
+                              const roleColors: Record<string, string> = {
+                                student: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25',
+                                recruiter: 'bg-blue-500/10 text-blue-400 border-blue-500/25',
+                                mentor: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/25',
+                                admin: 'bg-amber-500/10 text-amber-400 border-amber-500/25',
+                                super_admin: 'bg-red-500/10 text-red-500 border-red-500/25',
+                              };
+
+                              const badgeColor = roleColors[rec.role || 'student'] || roleColors.student;
+
+                              return (
+                                <tr key={rec.id} className="group hover:bg-white/5 transition-all">
+                                  <td className="px-10 py-8">
+                                    <div className="flex items-center gap-4">
+                                      <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-300 border border-indigo-500/10">
+                                        <Mail className="w-5 h-5" />
+                                      </div>
+                                      <p className="font-bold text-white text-base tracking-tight truncate">{rec.email || 'N/A'}</p>
+                                    </div>
+                                  </td>
+                                  <td className="px-10 py-8">
+                                    <span className={`px-3 py-1 rounded-full border text-[9px] font-black uppercase tracking-wider ${badgeColor}`}>
+                                      {rec.role || 'student'}
+                                    </span>
+                                  </td>
+                                  <td className="px-10 py-8 font-medium text-slate-300 text-sm whitespace-nowrap">{rec.displayName || 'Anonymous'}</td>
+                                  <td className="px-10 py-8 text-[11px] font-mono text-slate-400 whitespace-nowrap">{rec.entryTime ? new Date(rec.entryTime).toLocaleString() : 'N/A'}</td>
+                                  <td className="px-10 py-8 text-[11px] font-mono text-slate-400 whitespace-nowrap">{rec.exitTime ? new Date(rec.exitTime).toLocaleString() : <span className="text-emerald-400 font-semibold italic">Ongoing Active Session</span>}</td>
+                                  <td className="px-10 py-8 text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center gap-2">
+                                      {rec.exitTime ? (
+                                        <>
+                                          <div className="w-1.5 h-1.5 rounded-full bg-slate-500"></div>
+                                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{durationStr}</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
+                                          <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest">{durationStr}</span>
+                                        </>
+                                      )}
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, signInWithEmailAndPassword as firebaseSignInWithEmailAndPassword, createUserWithEmailAndPassword as firebaseCreateUserWithEmailAndPassword } from 'firebase/auth';
-import { getFirestore, collection, doc, setDoc, getDoc, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { getFirestore, collection, doc, setDoc, getDoc, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp, Timestamp, updateDoc } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
 
@@ -74,7 +74,44 @@ export const signUpWithEmail = async (email: string, pass: string) => {
   }
 };
 
-export const logout = () => signOut(auth);
+export const logUserSessionEntry = async (user: any, role: string): Promise<string | null> => {
+  if (!user || !user.email) return null;
+  try {
+    const sessionData = {
+      uid: user.uid,
+      email: user.email.toLowerCase(),
+      displayName: user.displayName || 'Anonymous',
+      role: role || 'student',
+      entryTime: new Date().toISOString(),
+      exitTime: null
+    };
+    const docRef = await addDoc(collection(db, 'user_sessions'), sessionData);
+    localStorage.setItem('active_session_id', docRef.id);
+    return docRef.id;
+  } catch (err) {
+    console.error("Failed to log user session entry:", err);
+    return null;
+  }
+};
+
+export const logUserSessionExit = async (): Promise<void> => {
+  const sessionId = localStorage.getItem('active_session_id');
+  if (!sessionId) return;
+  try {
+    const sessionRef = doc(db, 'user_sessions', sessionId);
+    await updateDoc(sessionRef, {
+      exitTime: new Date().toISOString()
+    });
+    localStorage.removeItem('active_session_id');
+  } catch (err) {
+    console.error("Failed to update user session exit time:", err);
+  }
+};
+
+export const logout = async () => {
+  await logUserSessionExit();
+  return signOut(auth);
+};
 
 // Error handling helper
 export enum OperationType {
