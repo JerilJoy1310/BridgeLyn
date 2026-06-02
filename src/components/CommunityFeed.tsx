@@ -24,7 +24,9 @@ import {
   User as UserIcon,
   ShieldCheck,
   Zap,
-  Bookmark
+  Bookmark,
+  Database,
+  Terminal
 } from 'lucide-react';
 import { db, auth } from '../firebase';
 import { 
@@ -87,6 +89,20 @@ export default function CommunityFeed({ userRole }: { userRole: string | null })
   const [publishing, setPublishing] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   
+  // PostgreSQL (SQL Connect) Integration States
+  const [dbDriver, setDbDriver] = useState<'firestore' | 'postgres'>('firestore');
+  const [pgConfigured, setPgConfigured] = useState<boolean>(false);
+  const [pgConnected, setPgConnected] = useState<boolean>(false);
+  const [pgPing, setPgPing] = useState<number | null>(null);
+  const [pgTables, setPgTables] = useState<string[]>([]);
+  const [pgStatusLoading, setPgStatusLoading] = useState<boolean>(true);
+  const [pgPostsLoading, setPgPostsLoading] = useState<boolean>(false);
+  const [pgInitializing, setPgInitializing] = useState<boolean>(false);
+  const [customSQL, setCustomSQL] = useState<string>('SELECT * FROM posts ORDER BY created_at DESC LIMIT 5;');
+  const [sqlResult, setSqlResult] = useState<any>(null);
+  const [sqlError, setSqlError] = useState<string | null>(null);
+  const [sqlRunning, setSqlRunning] = useState<boolean>(false);
+
   // Profile Views Analytics
   const [profileViewsCount, setProfileViewsCount] = useState(0);
   const [visitors, setVisitors] = useState<ProfileViewEvent[]>([]);
@@ -99,6 +115,90 @@ export default function CommunityFeed({ userRole }: { userRole: string | null })
   const currentUser = auth.currentUser;
   const viewedIncrementedPosts = useRef<Set<string>>(new Set());
 
+  // Function to load PostgreSQL status
+  const loadPgStatus = async () => {
+    try {
+      setPgStatusLoading(true);
+      const res = await fetch('/api/postgres/status');
+      const data = await res.json();
+      setPgConfigured(data.configured);
+      setPgConnected(data.connected);
+      if (data.connected) {
+        setPgPing(data.pingTimeMs);
+        setPgTables(data.tables || []);
+      }
+    } catch (e) {
+      console.error("Failed to load postgres status", e);
+    } finally {
+      setPgStatusLoading(false);
+    }
+  };
+
+  // Function to load posts from PostgreSQL
+  const loadPostgresPosts = async () => {
+    try {
+      setPgPostsLoading(true);
+      const url = category 
+        ? `/api/postgres/posts?category=${encodeURIComponent(category)}`
+        : '/api/postgres/posts';
+      const res = await fetch(url);
+      const data = await res.json();
+      if (res.ok && data.posts) {
+        setPosts(data.posts);
+      } else if (data.error) {
+        console.warn("Postgres loading returned error, falling back:", data.error);
+      }
+    } catch (e) {
+      console.error("Error loading Postgres posts:", e);
+    } finally {
+      setPgPostsLoading(false);
+      setLoading(false);
+    }
+  };
+
+  // Run SQL script to execute tables initialization
+  const handleInitDbTables = async () => {
+    try {
+      setPgInitializing(true);
+      const res = await fetch('/api/postgres/init-schema', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast("PostgreSQL tables successfully initialized!");
+        await loadPgStatus();
+      } else {
+        showToast(`Initialization failed: ${data.error}`);
+      }
+    } catch (e: any) {
+      showToast(`Error: ${e.message}`);
+    } finally {
+      setPgInitializing(false);
+    }
+  };
+
+  // Execute playground query
+  const handleExecutePlayground = async () => {
+    try {
+      setSqlRunning(true);
+      setSqlError(null);
+      setSqlResult(null);
+      const res = await fetch('/api/postgres/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: customSQL })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSqlResult(data);
+      } else {
+        setSqlError(data.error || "Failed to execute query.");
+      }
+    } catch (e: any) {
+      setSqlError(e.message || "An exception occurred.");
+    } finally {
+      setSqlRunning(false);
+    }
+  };
+
   // Set default category according to role
   useEffect(() => {
     if (userRole === 'mentor') {
@@ -110,8 +210,23 @@ export default function CommunityFeed({ userRole }: { userRole: string | null })
     }
   }, [userRole]);
 
-  // Load Feed Posts
+  // Load PostgreSQL Status on Mount
   useEffect(() => {
+    loadPgStatus();
+  }, []);
+
+  // Hook to handle driver switching and post syncing
+  useEffect(() => {
+    if (dbDriver === 'postgres') {
+      loadPostgresPosts();
+    }
+  }, [dbDriver, category]);
+
+  // Load Feed Posts from Firestore (only active when driver === 'firestore')
+  useEffect(() => {
+    if (dbDriver !== 'firestore') return;
+
+    setLoading(true);
     const q = query(collection(db, 'posts'), orderBy('timestamp', 'desc'), limit(100));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const loadedPosts: Post[] = [];
@@ -126,7 +241,7 @@ export default function CommunityFeed({ userRole }: { userRole: string | null })
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [dbDriver]);
 
   // Load Profile Visitors Analytics
   useEffect(() => {
@@ -158,6 +273,7 @@ export default function CommunityFeed({ userRole }: { userRole: string | null })
 
   // Increment Post Impression (View Count) when rendered on screen
   const registerPostImpression = async (postId: string) => {
+    if (dbDriver === 'postgres') return; // Firestore only for real-time views representation
     if (viewedIncrementedPosts.current.has(postId)) return;
     viewedIncrementedPosts.current.add(postId);
     
@@ -191,23 +307,46 @@ export default function CommunityFeed({ userRole }: { userRole: string | null })
         authorRole = u.role || authorRole;
       }
 
-      await addDoc(collection(db, 'posts'), {
-        authorId: currentUser.uid,
-        authorName,
-        authorRole,
-        authorEmail: currentUser.email || '',
-        content: content.trim(),
-        category,
-        timestamp: serverTimestamp(),
-        likes: {},
-        likesCount: 0,
-        views: 0,
-        sharesCount: 0,
-        repostsCount: 0
-      });
+      if (dbDriver === 'postgres') {
+        const response = await fetch('/api/postgres/posts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            authorId: currentUser.uid,
+            authorName,
+            authorRole,
+            authorEmail: currentUser.email || '',
+            content: content.trim(),
+            category
+          })
+        });
+        const resData = await response.json();
+        if (response.ok && resData.status === 'success') {
+          setContent('');
+          showToast('Insight published securely to Cloud SQL PostgreSQL data sink!');
+          await loadPostgresPosts();
+        } else {
+          showToast(`Error publishing to Cloud SQL: ${resData.error || 'Server error'}`);
+        }
+      } else {
+        await addDoc(collection(db, 'posts'), {
+          authorId: currentUser.uid,
+          authorName,
+          authorRole,
+          authorEmail: currentUser.email || '',
+          content: content.trim(),
+          category,
+          timestamp: serverTimestamp(),
+          likes: {},
+          likesCount: 0,
+          views: 0,
+          sharesCount: 0,
+          repostsCount: 0
+        });
 
-      setContent('');
-      showToast('Post published to Bridgelyn professional stream!');
+        setContent('');
+        showToast('Post published to Bridgelyn professional stream!');
+      }
       
       // Award Gamification Points for contributing to community
       try {
@@ -226,23 +365,47 @@ export default function CommunityFeed({ userRole }: { userRole: string | null })
   // Toggle Like Handler
   const handleToggleLike = async (post: Post) => {
     if (!currentUser) return;
-    const postRef = doc(db, 'posts', post.id);
-    const hasLiked = post.likes && post.likes[currentUser.uid];
 
-    try {
-      if (hasLiked) {
-        await updateDoc(postRef, {
-          [`likes.${currentUser.uid}`]: false,
-          likesCount: increment(-1)
+    if (dbDriver === 'postgres') {
+      try {
+        const response = await fetch('/api/postgres/posts/like', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            postId: parseInt(post.id),
+            userId: currentUser.uid
+          })
         });
-      } else {
-        await updateDoc(postRef, {
-          [`likes.${currentUser.uid}`]: true,
-          likesCount: increment(1)
-        });
+        const resData = await response.json();
+        if (response.ok) {
+          showToast(resData.liked ? 'Relational SQL Like Added!' : 'Relational SQL Like Removed!');
+          await loadPostgresPosts();
+        } else {
+          showToast(`Error toggling SQL like: ${resData.error || 'Unknown'}`);
+        }
+      } catch (err: any) {
+        console.error('Error toggling PostgreSQL like:', err);
+        showToast(`POSTGRESQL error: ${err.message}`);
       }
-    } catch (err) {
-      console.error('Error toggling like:', err);
+    } else {
+      const postRef = doc(db, 'posts', post.id);
+      const hasLiked = post.likes && post.likes[currentUser.uid];
+
+      try {
+        if (hasLiked) {
+          await updateDoc(postRef, {
+            [`likes.${currentUser.uid}`]: false,
+            likesCount: increment(-1)
+          });
+        } else {
+          await updateDoc(postRef, {
+            [`likes.${currentUser.uid}`]: true,
+            likesCount: increment(1)
+          });
+        }
+      } catch (err) {
+        console.error('Error toggling like:', err);
+      }
     }
   };
 
@@ -252,12 +415,15 @@ export default function CommunityFeed({ userRole }: { userRole: string | null })
       const shareText = `"${post.content}" - shared via Bridgelyn Ecosystem from ${post.authorName} (${post.authorRole.toUpperCase()})`;
       await navigator.clipboard.writeText(shareText);
       
-      const postRef = doc(db, 'posts', post.id);
-      await updateDoc(postRef, {
-        sharesCount: increment(1)
-      });
-
-      showToast('Ecosystem share link copied to clipboard!');
+      if (dbDriver === 'postgres') {
+        showToast('Ecosystem share link copied to clipboard!');
+      } else {
+        const postRef = doc(db, 'posts', post.id);
+        await updateDoc(postRef, {
+          sharesCount: increment(1)
+        });
+        showToast('Ecosystem share link copied to clipboard!');
+      }
     } catch (err) {
       showToast('Shared successfully!');
     }
@@ -571,6 +737,233 @@ export default function CommunityFeed({ userRole }: { userRole: string | null })
 
       {/* RIGHT SIDEBAR: PROFILE VISITOR LIST & METRICS */}
       <div className="space-y-6">
+        {/* PostgreSQL & SQL Connect Control Panel */}
+        <div className="p-6 md:p-8 bg-zinc-950/80 rounded-[32px] border border-white/10 shadow-2xl relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 rounded-full blur-[60px] pointer-events-none" />
+          
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Database className="w-5 h-5 text-blue-400" />
+              <h3 className="text-xs font-black uppercase text-white tracking-widest">SQL Connect Studio</h3>
+            </div>
+            <span className="text-[9px] font-black uppercase tracking-widest text-blue-500 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/10">Cloud SQL</span>
+          </div>
+
+          <p className="text-[10px] text-zinc-500 mb-5 leading-relaxed">
+            Configure, manage and query your real-time PostgreSQL database provisioned through Firebase SQL Connect.
+          </p>
+
+          {/* ENGINE DRIVER SELECTOR SWITCH */}
+          <div className="mb-6 p-1.5 bg-white/5 rounded-2xl border border-white/5 flex gap-1">
+            <button
+              onClick={() => setDbDriver('firestore')}
+              className={`flex-1 py-2.5 rounded-xl text-[10px] font-extrabold uppercase tracking-wide transition-all ${dbDriver === 'firestore' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'}`}
+            >
+              🔥 NoSQL / Firestore
+            </button>
+            <button
+              onClick={() => {
+                if (!pgConfigured || !pgConnected) {
+                  showToast("Please configure and connect Cloud SQL first!");
+                  return;
+                }
+                setDbDriver('postgres');
+              }}
+              disabled={!pgConnected}
+              className={`flex-1 py-2.5 rounded-xl text-[10px] font-extrabold uppercase tracking-wide transition-all ${dbDriver === 'postgres' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-400 disabled:opacity-40 hover:text-zinc-200 hover:bg-white/5'}`}
+            >
+              🔌 Relational / PostgreSQL
+            </button>
+          </div>
+
+          {/* POSTGRES CONNECTION STATE */}
+          <div className="space-y-4 mb-6">
+            <div className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Database Connection Status:</div>
+            
+            {pgStatusLoading ? (
+              <div className="p-4 bg-white/5 rounded-2xl border border-white/5 text-center text-xs font-mono text-zinc-500 animate-pulse">
+                testing SQL Connect ping...
+              </div>
+            ) : !pgConfigured ? (
+              <div className="p-5 bg-amber-500/5 rounded-2xl border border-amber-500/20 space-y-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <AlertCircle className="w-4 h-4 text-amber-500" />
+                  <span className="text-[10px] font-bold uppercase text-amber-400 tracking-wide">Awaiting DATABASE_URL</span>
+                </div>
+                <p className="text-[10px] text-zinc-400 leading-normal">
+                  Your PostgreSQL is ready in Cloud SQL! Copy your PostgreSQL connection string from the GCP / SQL Connect console and add it as an Environment Variable:
+                </p>
+                <div className="p-2.5 bg-black/40 rounded-lg text-[9px] font-mono text-amber-200/90 break-all border border-white/5">
+                  DATABASE_URL=postgresql://user:password@host:5432/db?sslmode=require
+                </div>
+                <p className="text-[9px] text-zinc-500 italic leading-snug">
+                  *Tip for freshers: Paste it in the Settings panel, click restart, and refresh this page to connect!
+                </p>
+              </div>
+            ) : !pgConnected ? (
+              <div className="p-5 bg-rose-500/5 rounded-2xl border border-rose-500/20 space-y-2">
+                <div className="flex items-center gap-2 mb-1">
+                  <AlertCircle className="w-4 h-4 text-rose-500" />
+                  <span className="text-[10px] font-bold uppercase text-rose-400 tracking-wide">Connection Error</span>
+                </div>
+                <p className="text-[10px] text-zinc-400 leading-normal">
+                  We detected your <code className="font-mono text-rose-300">DATABASE_URL</code> but failed to initialize a TLS handshake with Cloud SQL:
+                </p>
+                <div className="p-3 bg-black/40 rounded-xl text-[9px] font-mono text-rose-200/90 break-words border border-white/5 max-h-24 overflow-y-auto">
+                  {pgStatusLoading ? "Re-testing..." : "Failed to connect. Ensure your environment credentials / password are correct."}
+                </div>
+                <button
+                  type="button"
+                  onClick={loadPgStatus}
+                  className="w-full py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-400 text-[9px] font-extrabold uppercase rounded-lg border border-rose-500/20 tracking-wider transition-all"
+                >
+                  Retry Connection Ping
+                </button>
+              </div>
+            ) : (
+              <div className="p-4 bg-emerald-500/5 border border-emerald-500/20 rounded-2xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-[10px] font-black uppercase text-emerald-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                    <span>PostgreSQL Online</span>
+                  </div>
+                  <span className="font-mono text-[9px] text-emerald-300 bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-800/20">
+                    {pgPing ? `${pgPing} ms` : 'Active'}
+                  </span>
+                </div>
+                
+                {/* Tables loaded */}
+                <div className="space-y-1.5 text-[10px] text-zinc-400 font-mono leading-relaxed">
+                  <div>Active Tables: {pgTables.length > 0 ? (
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {pgTables.map(t => (
+                        <span key={t} className="px-1.5 py-0.2 bg-zinc-800/80 rounded border border-white/5 text-zinc-300">{t}</span>
+                      ))}
+                    </div>
+                  ) : <span className="text-zinc-600">None</span>}</div>
+                </div>
+
+                {/* If posts table is missing we prompt them to init */}
+                {!pgTables.includes('posts') && (
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      disabled={pgInitializing}
+                      onClick={handleInitDbTables}
+                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-[9px] font-black uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-blue-600/20"
+                    >
+                      {pgInitializing ? "Initializing Tables..." : "⚡ Execute schema.sql Migration"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* PLAYGROUND QUERY EXPLORER */}
+          {pgConnected && pgTables.includes('posts') && (
+            <div className="space-y-4 border-t border-white/5 pt-5">
+              <div className="flex items-center gap-1.5">
+                <Terminal className="w-4 h-4 text-blue-400" />
+                <span className="text-[10px] font-black uppercase text-white tracking-widest">Interactive SQL Explorer</span>
+              </div>
+
+              {/* Templates */}
+              <div className="space-y-1">
+                <div className="text-[9px] font-bold text-zinc-500 uppercase">Load Templates:</div>
+                <div className="flex flex-wrap gap-1">
+                  <button
+                    onClick={() => setCustomSQL(`SELECT id, author_name, content, category, likes_count, created_at \nFROM posts \nORDER BY created_at DESC \nLIMIT 5;`)}
+                    className="px-2 py-1 text-[8px] bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded border border-white/5 font-mono"
+                  >
+                    🚀 Stream Feed posts
+                  </button>
+                  <button
+                    onClick={() => setCustomSQL(`SELECT table_name \nFROM information_schema.tables \nWHERE table_schema = 'public';`)}
+                    className="px-2 py-1 text-[8px] bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded border border-white/5 font-mono"
+                  >
+                    📂 List all tables
+                  </button>
+                  <button
+                    onClick={() => setCustomSQL(`SELECT category, count(*), sum(likes_count) as total_likes \nFROM posts \nGROUP BY category;`)}
+                    className="px-2 py-1 text-[8px] bg-zinc-900 hover:bg-zinc-800 text-zinc-300 rounded border border-white/5 font-mono"
+                  >
+                    📊 Group posts by metric
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <textarea
+                  value={customSQL}
+                  onChange={(e) => setCustomSQL(e.target.value)}
+                  className="w-full bg-zinc-900 border border-white/5 rounded-xl p-3 text-[10px] font-mono text-zinc-200 placeholder:text-zinc-650 focus:outline-none focus:ring-1 focus:ring-blue-600 resize-y"
+                  rows={4}
+                  placeholder="SELECT * FROM posts;"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleExecutePlayground}
+                  disabled={sqlRunning || !customSQL.trim()}
+                  className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-[9px] font-black uppercase tracking-wider rounded-xl transition-all shadow-md"
+                >
+                  {sqlRunning ? "Running SQL Command..." : "▶️ Execute SQL Command"}
+                </button>
+              </div>
+
+              {/* Playground Outputs */}
+              {sqlError && (
+                <div className="p-3 bg-rose-500/10 rounded-xl border border-rose-500/20 text-[9px] font-mono text-rose-300 leading-normal break-words">
+                  ERROR: {sqlError}
+                </div>
+              )}
+
+              {sqlResult && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[9px] uppercase font-bold text-zinc-500">
+                    <span>Query Completed:</span>
+                    <span className="font-mono text-blue-400">{sqlResult.durationMs}ms ({sqlResult.rowCount} rows)</span>
+                  </div>
+
+                  <div className="p-3 bg-zinc-900/95 border border-white/5 rounded-xl max-h-48 overflow-auto scrollbar-thin">
+                    <table className="w-full text-left font-mono text-[9px] border-collapse text-zinc-350">
+                      <thead>
+                        <tr className="border-b border-white/10 text-zinc-200 uppercase tracking-wider">
+                          {sqlResult.fields?.map((field: string) => (
+                            <th key={field} className="pb-1.5 pr-3 font-semibold">{field}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sqlResult.rows?.map((row: any, rIdx: number) => (
+                          <tr key={rIdx} className="border-b border-zinc-800/30 hover:bg-white/5 transition-all">
+                            {sqlResult.fields?.map((field: string) => (
+                              <td key={field} className="py-1.5 pr-3 max-w-[150px] truncate" title={String(row[field])}>
+                                {row[field] === null ? <span className="text-zinc-600 italic">null</span> : String(row[field])}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Quick instructions back to status page */}
+          <div className="pt-4 border-t border-white/5">
+            <button
+              onClick={loadPgStatus}
+              className="w-full text-center text-zinc-500 hover:text-zinc-300 font-bold uppercase tracking-wider text-[8px] transition-all"
+            >
+              🔄 Refresh Status Dashboard
+            </button>
+          </div>
+        </div>
+
         {/* Profile Statistics Panel */}
         <div className="p-6 md:p-8 bg-zinc-950/80 rounded-[32px] border border-white/10 shadow-2xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 rounded-full blur-[60px] pointer-events-none" />

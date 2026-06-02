@@ -110,6 +110,25 @@ export default function AuthPage({ onBack, onSuccess, isAdminMode = false, porta
               lastActive: serverTimestamp()
             }, { merge: true });
           }
+
+          // Sync identity to Google Cloud SQL PostgreSQL backend
+          try {
+            const [firstName, ...lastNameParts] = (user.displayName || '').split(' ');
+            const lastName = lastNameParts.join(' ');
+            await fetch('/api/postgres/users/sync', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                uid: user.uid,
+                email: user.email,
+                role: pendingRole || (userDoc.exists() ? userDoc.data().role : 'student'),
+                firstName: firstName || null,
+                lastName: lastName || null
+              })
+            });
+          } catch (pgErr) {
+            console.error("Non-blocking PG Sync error:", pgErr);
+          }
           
           localStorage.removeItem('pending_role');
           onSuccess();

@@ -23,6 +23,7 @@ export async function getPostgresFeed(req: Request, res: Response) {
       if (lastTimestamp) {
         queryText = `
           SELECT p.*, 
+            coalesce((SELECT json_object_agg(user_id, true) FROM post_likes WHERE post_id = p.id), '{}'::json) as likes,
             coalesce(json_build_object(
               'id', parent.id,
               'authorName', parent.author_name,
@@ -40,6 +41,7 @@ export async function getPostgresFeed(req: Request, res: Response) {
       } else {
         queryText = `
           SELECT p.*, 
+            coalesce((SELECT json_object_agg(user_id, true) FROM post_likes WHERE post_id = p.id), '{}'::json) as likes,
             coalesce(json_build_object(
               'id', parent.id,
               'authorName', parent.author_name,
@@ -59,6 +61,7 @@ export async function getPostgresFeed(req: Request, res: Response) {
       if (lastTimestamp) {
         queryText = `
           SELECT p.*, 
+            coalesce((SELECT json_object_agg(user_id, true) FROM post_likes WHERE post_id = p.id), '{}'::json) as likes,
             coalesce(json_build_object(
               'id', parent.id,
               'authorName', parent.author_name,
@@ -76,6 +79,7 @@ export async function getPostgresFeed(req: Request, res: Response) {
       } else {
         queryText = `
           SELECT p.*, 
+            coalesce((SELECT json_object_agg(user_id, true) FROM post_likes WHERE post_id = p.id), '{}'::json) as likes,
             coalesce(json_build_object(
               'id', parent.id,
               'authorName', parent.author_name,
@@ -110,6 +114,7 @@ export async function getPostgresFeed(req: Request, res: Response) {
       isRepost: post.is_repost,
       repostComment: post.repost_comment,
       parentPost: post.parentpost,
+      likes: post.likes || {},
       timestamp: { seconds: Math.floor(new Date(post.created_at).getTime() / 1000) }
     }));
 

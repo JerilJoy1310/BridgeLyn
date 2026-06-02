@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import path from "path";
@@ -10,6 +11,11 @@ import aiNewsHandler from "./api/ai-news.js";
 import analyzeCandidateHandler from "./api/analyze-candidate.js";
 import analyzeResumeHandler from "./api/analyze-resume.js";
 import jobsHandler from "./api/jobs.js";
+
+// PostgreSQL & SQL Connect API controllers
+import { getPostgresFeed, createPostgresPost, togglePostgresLike } from "./api/posts-postgres.js";
+import { checkPostgresStatus, initializeSchema, runPlaygroundQuery } from "./api/postgres-admin.js";
+import { syncUser, saveProfile, submitRecruiterApplication, getRecruiters } from "./api/users-postgres.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -158,6 +164,18 @@ async function startServer() {
   app.post("/api/analyze-candidate", analyzeCandidateHandler);
   app.post("/api/analyze-resume", analyzeResumeHandler);
   app.post("/api/jobs", jobsHandler);
+
+  // PostgreSQL & SQL Connect API Routes
+  app.get("/api/postgres/status", checkPostgresStatus);
+  app.post("/api/postgres/init-schema", initializeSchema);
+  app.post("/api/postgres/query", runPlaygroundQuery);
+  app.get("/api/postgres/posts", getPostgresFeed);
+  app.post("/api/postgres/posts", createPostgresPost);
+  app.post("/api/postgres/posts/like", togglePostgresLike);
+  app.post("/api/postgres/users/sync", syncUser);
+  app.post("/api/postgres/users/profile", saveProfile);
+  app.post("/api/postgres/users/recruiter-app", submitRecruiterApplication);
+  app.get("/api/postgres/users/recruiters", getRecruiters);
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {

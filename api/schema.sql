@@ -19,7 +19,57 @@ CREATE TABLE IF NOT EXISTS users (
 -- Index user queries by role
 CREATE INDEX IF NOT EXISTS idx_users_role ON users (role);
 
--- 2. Professional Stream Posts Table
+-- 2. User Profiles Table
+CREATE TABLE IF NOT EXISTS profiles (
+    uid VARCHAR(128) PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,
+    name VARCHAR(200) NOT NULL,
+    designation VARCHAR(200),
+    role VARCHAR(50) NOT NULL,
+    college_name VARCHAR(255),
+    personal_email VARCHAR(255),
+    college_email VARCHAR(255),
+    phone_number VARCHAR(50),
+    stream VARCHAR(100),
+    tenth_marks VARCHAR(50),
+    twelfth_marks VARCHAR(50),
+    current_sem VARCHAR(50),
+    cgpa VARCHAR(50),
+    photo_url TEXT,
+    interests TEXT[], -- Array of interests
+    expertise TEXT[], -- Array of expertise
+    communication_style TEXT[], -- Array of communication styles
+    availability VARCHAR(50),
+    project_domains TEXT[], -- Array of project domains
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Index for searching profiles by college or stream
+CREATE INDEX IF NOT EXISTS idx_profiles_college ON profiles(college_name);
+CREATE INDEX IF NOT EXISTS idx_profiles_role ON profiles(role);
+
+-- 3. Recruiter Applications Table
+CREATE TABLE IF NOT EXISTS recruiter_applications (
+    uid VARCHAR(128) PRIMARY KEY REFERENCES users(uid) ON DELETE CASCADE,
+    full_name VARCHAR(200) NOT NULL,
+    official_email VARCHAR(255) NOT NULL,
+    phone VARCHAR(50),
+    company_name VARCHAR(255),
+    designation VARCHAR(200),
+    linkedin_profile TEXT,
+    experience VARCHAR(100),
+    location VARCHAR(200),
+    website TEXT,
+    industry VARCHAR(100),
+    recruitment_goals TEXT,
+    hiring_domains TEXT[],
+    referral_source VARCHAR(100),
+    status VARCHAR(50) DEFAULT 'pending', -- 'pending', 'approved', 'rejected'
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 4. Professional Stream Posts Table
 CREATE TABLE IF NOT EXISTS posts (
     id SERIAL PRIMARY KEY,
     author_id VARCHAR(128) REFERENCES users(uid) ON DELETE CASCADE,

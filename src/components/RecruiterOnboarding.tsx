@@ -104,6 +104,21 @@ export default function RecruiterOnboarding({ onComplete }: RecruiterOnboardingP
         createdAt: serverTimestamp()
       });
 
+      // Synchronize recruiter application data to PostgreSQL Cloud SQL
+      try {
+        await fetch('/api/postgres/users/recruiter-app', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uid: auth.currentUser.uid,
+            application: formData
+          })
+        });
+        console.log("Recruiter application synchronized to PostgreSQL backend successfully!");
+      } catch (pgErr) {
+        console.error("Non-blocking PG Recruiter onboarding sync error:", pgErr);
+      }
+
       // 4. Send Email to Super-Admin
       await sendEmail(
         'vuegenixtech@gmail.com',

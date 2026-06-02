@@ -187,6 +187,21 @@ export default function ProfileForm({ user, onClose, userRole }: { user: any, on
         });
       }
 
+      // 4. Synchronize user profile to Google Cloud SQL Database
+      try {
+        await fetch('/api/postgres/users/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uid: user.uid,
+            profile: formData
+          })
+        });
+        console.log("Profile successfully synchronized to PostgreSQL backend!");
+      } catch (pgErr) {
+        console.error("Non-blocking PG Profile sync error:", pgErr);
+      }
+
       setSuccess(true);
       setNotification({ message: 'Request submitted successfully', type: 'success' });
       setTimeout(() => setSuccess(false), 3000);
