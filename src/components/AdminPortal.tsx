@@ -848,8 +848,8 @@ export default function AdminPortal() {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
             <h3 className="text-xl md:text-2xl font-bold text-white border-b border-white/5 pb-4">Central Intelligence Feed</h3>
             <div className="grid grid-cols-1 gap-4 md:gap-6">
-              {systemNotifications.map(notif => (
-                <div key={notif.id} className={`p-6 md:p-8 rounded-3xl md:rounded-[40px] border transition-all relative overflow-hidden group ${notif.status === 'unread' ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-white/5 border-white/10 opacity-70'}`}>
+              {systemNotifications.map((notif, index) => (
+                <div key={notif.id ? `${notif.id}-${index}` : index} className={`p-6 md:p-8 rounded-3xl md:rounded-[40px] border transition-all relative overflow-hidden group ${notif.status === 'unread' ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-white/5 border-white/10 opacity-70'}`}>
                   <div className="flex flex-col md:flex-row gap-4 md:gap-8 md:items-center">
                     <div className="flex items-center gap-4 md:gap-6 flex-1">
                       <div className={`w-12 h-12 md:w-16 md:h-16 rounded-xl md:rounded-3xl flex items-center justify-center border ${notif.type === 'query_portal' ? 'bg-blue-500/20 text-blue-400' : 'bg-indigo-500/20 text-indigo-400'}`}>

@@ -2295,9 +2295,9 @@ export default function SuperAdminPortal() {
                 <div className="grid grid-cols-1 gap-6">
                   {notifications
                     .filter(notification => filterMode === 'pending' ? notification.status !== 'handled' : true)
-                    .map(notification => (
+                    .map((notification, index) => (
                     <div 
-                      key={notification.id}
+                      key={notification.id ? `${notification.id}-${index}` : index}
                       className={`p-8 rounded-[40px] bg-white/5 border transition-all hover:bg-white/10 flex flex-col md:flex-row gap-8 items-start md:items-center ${notification.status === 'unread' ? 'border-blue-500/50 shadow-lg shadow-blue-500/5' : 'border-white/10'}`}
                     >
                       <div className="flex items-center gap-6 flex-1">
@@ -3205,7 +3205,7 @@ export default function SuperAdminPortal() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/5">
-                            {attendanceRecords.map((rec) => {
+                            {attendanceRecords.map((rec, index) => {
                               const exitDate = rec.exitTime ? new Date(rec.exitTime) : null;
                               const entryDate = rec.entryTime ? new Date(rec.entryTime) : null;
                               let durationStr = 'Active Now';
@@ -3227,7 +3227,7 @@ export default function SuperAdminPortal() {
                               const badgeColor = roleColors[rec.role || 'student'] || roleColors.student;
 
                               return (
-                                <tr key={rec.id} className="group hover:bg-white/5 transition-all">
+                                <tr key={rec.id ? `${rec.id}-${index}` : index} className="group hover:bg-white/5 transition-all">
                                   <td className="px-10 py-8">
                                     <div className="flex items-center gap-4">
                                       <div className="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-300 border border-indigo-500/10">
