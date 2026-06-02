@@ -100,6 +100,113 @@ export default function SuperAdminPortal() {
 
   const [sheetsToken, setSheetsToken] = useState<string | null>(null);
   const [isExportingSheets, setIsExportingSheets] = useState(false);
+  const [sheetsHistory, setSheetsHistory] = useState<any[]>([]);
+
+  const handleExcelExport = () => {
+    try {
+      let title = `Bridgelyn - ${activeTab}`;
+      let headers: string[] = [];
+      let rows: any[][] = [];
+
+      if (activeTab === 'students') {
+        title = `Bridgelyn - Student Matrix`;
+        headers = ['Name', 'Email', 'College', 'Level', 'XP Points', 'Download Timestamp'];
+        rows = students.map(s => {
+          const gData = gamificationData[s.uid || s.id] || { xp: 0, level: 1 };
+          return [
+            s.displayName || 'Anonymous',
+            s.email || '',
+            s.collegeName || s.college || 'N/A',
+            `Level ${gData.level}`,
+            gData.xp,
+            new Date().toISOString()
+          ];
+        });
+      } else if (activeTab === 'mentors') {
+        title = `Bridgelyn - Mentor Directory`;
+        headers = ['Name', 'Title', 'Company', 'Email', 'LinkedIn', 'Rank', 'Download Timestamp'];
+        rows = mentors.map(m => [
+          m.name || '',
+          m.title || '',
+          m.company || '',
+          m.email || '',
+          m.linkedin || '',
+          m.rank || '0',
+          new Date().toISOString()
+        ]);
+      } else if (activeTab === 'recruiters') {
+        title = `Bridgelyn - Recruiter Database`;
+        headers = ['Name', 'Email', 'Has Portal Access', 'Download Timestamp'];
+        rows = recruiters.map(r => [
+          r.displayName || 'Anonymous',
+          r.email || '',
+          r.role === 'recruiter' ? 'Yes' : 'No',
+          new Date().toISOString()
+        ]);
+      } else if (activeTab === 'student-apps') {
+        title = `Bridgelyn - Student Applications`;
+        headers = ['Candidate Name', 'Email', 'College', 'Applied Role', 'AI Agent Score', 'Status', 'Download Timestamp'];
+        rows = studentApps.map(app => [
+          app.name || '',
+          app.email || '',
+          app.college || 'N/A',
+          app.role || 'Scholar',
+          app.score || 'N/A',
+          app.status || 'pending',
+          new Date().toISOString()
+        ]);
+      } else if (activeTab === 'recruiter-approval') {
+        title = `Bridgelyn - Recruiter Access Requests`;
+        headers = ['Full Name', 'Official Email', 'Phone', 'Company Name', 'Designation', 'Status', 'Download Timestamp'];
+        rows = recruiterApps.map(app => [
+          app.fullName || app.name || '',
+          app.officialEmail || app.email || '',
+          app.phone || 'N/A',
+          app.companyName || app.company || 'N/A',
+          app.designation || 'N/A',
+          app.status || 'pending',
+          new Date().toISOString()
+        ]);
+      } else if (activeTab === 'mentor-approval') {
+        title = `Bridgelyn - Mentor Onboarding Requests`;
+        headers = ['Name', 'Email', 'LinkedIn', 'Experience Description', 'Status', 'Download Timestamp'];
+        rows = mentorApps.map(app => [
+          app.name || '',
+          app.experience || '',
+          app.linkedin || '',
+          app.experience || '',
+          app.status || 'pending',
+          new Date().toISOString()
+        ]);
+      } else if (activeTab === 'mentor-network') {
+        title = `Bridgelyn - Professional Mentor Matches`;
+        headers = ['Mentor Email', 'Mentee Email', 'Matched Status', 'Download Timestamp'];
+        rows = allMentors.map(m => [
+          m.name || '',
+          m.email || '',
+          'Active Network Record',
+          new Date().toISOString()
+        ]);
+      } else {
+        title = `Bridgelyn - Export`;
+        headers = ['Export Timestamp', 'Tab'];
+        rows = [[new Date().toISOString(), activeTab]];
+      }
+
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, activeTab || "DataExport");
+      
+      const colWidths = headers.map(() => ({ wch: 25 }));
+      ws['!cols'] = colWidths;
+
+      XLSX.writeFile(wb, `${title.replace(/\s+/g, '_')}_${Date.now()}.xlsx`);
+      setUiNotification({ message: 'Excel workbook downloaded successfully!', type: 'success' });
+    } catch (err: any) {
+      console.error(err);
+      setUiNotification({ message: `Excel export failed: ${err.message}`, type: 'error' });
+    }
+  };
 
   const handleSheetsExport = async () => {
     let token = sheetsToken;
@@ -116,9 +223,11 @@ export default function SuperAdminPortal() {
       let headers: string[] = [];
       let rows: any[][] = [];
 
+      const currentIsoTime = new Date().toISOString();
+
       if (activeTab === 'students') {
         title = `Bridgelyn - Student Matrix (${new Date().toLocaleDateString()})`;
-        headers = ['Name', 'Email', 'College', 'Level', 'XP Points'];
+        headers = ['Name', 'Email', 'College', 'Level', 'XP Points', 'Sync Timestamp'];
         rows = students.map(s => {
           const gData = gamificationData[s.uid || s.id] || { xp: 0, level: 1 };
           return [
@@ -126,75 +235,96 @@ export default function SuperAdminPortal() {
             s.email || '',
             s.collegeName || s.college || 'N/A',
             `Level ${gData.level}`,
-            gData.xp
+            gData.xp,
+            currentIsoTime
           ];
         });
       } else if (activeTab === 'mentors') {
         title = `Bridgelyn - Mentor Directory (${new Date().toLocaleDateString()})`;
-        headers = ['Name', 'Title', 'Company', 'Email', 'LinkedIn', 'Rank'];
+        headers = ['Name', 'Title', 'Company', 'Email', 'LinkedIn', 'Rank', 'Sync Timestamp'];
         rows = mentors.map(m => [
           m.name || '',
           m.title || '',
           m.company || '',
           m.email || '',
           m.linkedin || '',
-          m.rank || '0'
+          m.rank || '0',
+          currentIsoTime
         ]);
       } else if (activeTab === 'recruiters') {
         title = `Bridgelyn - Recruiter Database (${new Date().toLocaleDateString()})`;
-        headers = ['Name', 'Email', 'Has Portal Access'];
+        headers = ['Name', 'Email', 'Has Portal Access', 'Sync Timestamp'];
         rows = recruiters.map(r => [
           r.displayName || 'Anonymous',
           r.email || '',
-          r.role === 'recruiter' ? 'Yes' : 'No'
+          r.role === 'recruiter' ? 'Yes' : 'No',
+          currentIsoTime
         ]);
       } else if (activeTab === 'student-apps') {
         title = `Bridgelyn - Student Applications (${new Date().toLocaleDateString()})`;
-        headers = ['Candidate Name', 'Email', 'College', 'Applied Role', 'AI Agent Score', 'Status'];
+        headers = ['Candidate Name', 'Email', 'College', 'Applied Role', 'AI Agent Score', 'Status', 'Sync Timestamp'];
         rows = studentApps.map(app => [
           app.name || '',
           app.email || '',
           app.college || 'N/A',
           app.role || 'Scholar',
           app.score || 'N/A',
-          app.status || 'pending'
+          app.status || 'pending',
+          currentIsoTime
         ]);
       } else if (activeTab === 'recruiter-approval') {
         title = `Bridgelyn - Recruiter Access Requests (${new Date().toLocaleDateString()})`;
-        headers = ['Full Name', 'Official Email', 'Phone', 'Company Name', 'Designation', 'Status'];
+        headers = ['Full Name', 'Official Email', 'Phone', 'Company Name', 'Designation', 'Status', 'Sync Timestamp'];
         rows = recruiterApps.map(app => [
           app.fullName || app.name || '',
           app.officialEmail || app.email || '',
           app.phone || 'N/A',
           app.companyName || app.company || 'N/A',
           app.designation || 'N/A',
-          app.status || 'pending'
+          app.status || 'pending',
+          currentIsoTime
         ]);
       } else if (activeTab === 'mentor-approval') {
         title = `Bridgelyn - Mentor Onboarding Requests (${new Date().toLocaleDateString()})`;
-        headers = ['Name', 'Email', 'LinkedIn', 'Experience Description', 'Status'];
+        headers = ['Name', 'Email', 'LinkedIn', 'Experience Description', 'Status', 'Sync Timestamp'];
         rows = mentorApps.map(app => [
           app.name || '',
           app.experience || '', // Fallback, sometimes description/exp is stored
           app.linkedin || '',
           app.experience || '',
-          app.status || 'pending'
+          app.status || 'pending',
+          currentIsoTime
         ]);
       } else if (activeTab === 'mentor-network') {
         title = `Bridgelyn - Professional Mentor Matches (${new Date().toLocaleDateString()})`;
-        headers = ['Mentor Email', 'Mentee Email', 'Matched Status'];
+        headers = ['Mentor Email', 'Mentee Email', 'Matched Status', 'Sync Timestamp'];
         rows = allMentors.map(m => [
           m.name || '',
           m.email || '',
-          'Active Network Record'
+          'Active Network Record',
+          currentIsoTime
         ]);
       } else {
         title = `Bridgelyn - Export (${new Date().toLocaleDateString()})`;
         headers = ['Export Timestamp', 'Tab'];
-        rows = [[new Date().toISOString(), activeTab]];
+        rows = [[currentIsoTime, activeTab]];
       }
 
       const sheetUrl = await exportCollectionToSheets(token, title, headers, rows);
+
+      // Save metadata trace to sheets_history Firestore metadata collection standard layout
+      try {
+        await addDoc(collection(db, 'sheets_history'), {
+          title: title,
+          url: sheetUrl,
+          tab: activeTab,
+          generatedBy: auth.currentUser?.email || 'Admin',
+          timestamp: currentIsoTime
+        });
+      } catch (dbErr) {
+        console.error("Non-blocking Sheets History DB save error:", dbErr);
+      }
+
       setUiNotification({ message: 'Successfully exported to Google Sheets!', type: 'success' });
       
       setTimeout(() => {
@@ -433,6 +563,19 @@ export default function SuperAdminPortal() {
           snap.docs.forEach(doc => { data[doc.id] = doc.data(); });
           setGamificationData(data);
         }));
+      }
+
+      // Live subscription to Google Sheets history entries for the SuperAdmin to query at any time
+      try {
+        const sheetsHistoryQuery = query(collection(db, 'sheets_history'), limit(30));
+        unsubs.push(onSnapshot(sheetsHistoryQuery, (snap) => {
+          const sorted = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a: any, b: any) => {
+            return new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime();
+          });
+          setSheetsHistory(sorted);
+        }));
+      } catch (err) {
+        console.error("Failed to fetch sheets history list:", err);
       }
 
       setLoading(false);
@@ -1194,62 +1337,129 @@ export default function SuperAdminPortal() {
         </header>
 
         {/* Google Sheets Sync Control Panel */}
-        <div className="mb-12 p-6 rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2M10 17H8v-2h2v2m0-4H8v-2h2v2m0-4H8V7h2v2m5 8h-3v-2h3v2m0-4h-3v-2h3v2m0-4h-3V7h3v2z"/>
-              </svg>
-            </div>
-            <div>
-              <h3 className="font-bold text-white text-lg">Google Sheets Hub</h3>
-              <p className="text-xs text-slate-400">
-                {sheetsToken 
-                  ? "Google Drive Connected! Sync the current tab segment instantly." 
-                  : "Connect your Google Drive with permission to instantly sync and export data lists to real Google Sheets."}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {sheetsToken ? (
-              <>
-                <button
-                  onClick={handleSheetsExport}
-                  disabled={isExportingSheets}
-                  className="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg hover:shadow-emerald-500/10 border border-emerald-500/30 transition-all disabled:opacity-50"
-                >
-                  {isExportingSheets ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Syncing segment...
-                    </>
-                  ) : (
-                    <>
-                      <FileUp className="w-4 h-4" />
-                      Sync & Export Tab
-                    </>
-                  )}
-                </button>
-                <button
-                  onClick={() => {
-                    const confirmed = window.confirm("Are you sure you want to disconnect Google Sheets? Your token will be cleared.");
-                    if (confirmed) setSheetsToken(null);
-                  }}
-                  className="px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-bold text-xs uppercase tracking-wider transition-all border border-white/10"
-                >
-                  Clear Token
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={handleSheetsExport}
-                className="px-6 py-3 rounded-2xl bg-emerald-600/10 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/10 hover:border-transparent font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+        <div className="mb-12 p-8 rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md space-y-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-white/5">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0 mt-1">
+                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2M10 17H8v-2h2v2m0-4H8v-2h2v2m0-4H8V7h2v2m5 8h-3v-2h3v2m0-4h-3v-2h3v2m0-4h-3V7h3v2z"/>
                 </svg>
-                Connect Google Sheets
+              </div>
+              <div>
+                <h3 className="font-bold text-white text-lg flex items-center gap-2">
+                  Google Sheets & Data Export Hub 
+                  <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 text-[9px] font-black uppercase tracking-wider border border-blue-500/20">Real-Time Sync Ready</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  Connect your Google Drive to publish live worksheets, or instantly download the current tab list as an offline Microsoft Excel spreadsheet with high-precision timestamping.
+                </p>
+                
+                {/* Visual indicator explaining how to bypass Google's sandbox authorization screen */}
+                <div className="mt-3 p-3.5 rounded-2xl bg-amber-500/5 border border-amber-500/25 text-amber-300 text-[11px] leading-relaxed max-w-2xl">
+                  <span className="font-black uppercase tracking-wider text-amber-400 mr-1.5">💡 Connection Bypass Note:</span>
+                  When Google prompts <span className="font-semibold underline">"Google hasn't verified this app"</span> on authentication, simply expand the dropdown by clicking <strong className="text-white hover:underline">"Advanced"</strong> (or <strong className="text-white">"Show Advanced"</strong>), scroll down, and click the link <span className="text-emerald-400 underline font-semibold">"Go to gen-lang-client-0541748973.firebaseapp.com (unsafe)"</span> to complete your workspace sign-in securely.
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              {/* Client-side excel export button - Always available, completely offline, zero authentication needed! */}
+              <button
+                onClick={handleExcelExport}
+                className="px-5 py-3 rounded-2xl bg-blue-600/10 hover:bg-blue-600 text-blue-400 hover:text-white border border-blue-500/10 hover:border-transparent font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer shadow-md"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                Download Offline Excel
               </button>
+
+              {sheetsToken ? (
+                <>
+                  <button
+                    onClick={handleSheetsExport}
+                    disabled={isExportingSheets}
+                    className="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg hover:shadow-emerald-500/10 border border-emerald-500/30 transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    {isExportingSheets ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Syncing segment...
+                      </>
+                    ) : (
+                      <>
+                        <FileUp className="w-4 h-4" />
+                        Sync & Export Tab
+                      </>
+                    )}
+                  </button>
+                  <button
+                    onClick={() => {
+                      const confirmed = window.confirm("Are you sure you want to disconnect Google Sheets? Your token will be cleared.");
+                      if (confirmed) setSheetsToken(null);
+                    }}
+                    className="px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-bold text-xs uppercase tracking-wider transition-all border border-white/10 cursor-pointer"
+                  >
+                    Clear Token
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={handleSheetsExport}
+                  className="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-emerald-600/10"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2M10 17H8v-2h2v2m0-4H8v-2h2v2m0-4H8V7h2v2m5 8h-3v-2h3v2m0-4h-3v-2h3v2m0-4h-3V7h3v2z"/>
+                  </svg>
+                  Connect Google Sheets
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Historical Generated Sheets Database Section */}
+          <div className="pt-2">
+            <h4 className="text-xs font-black uppercase tracking-widest text-slate-500 mb-3 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-slate-500" /> Historically Synced & Generated Sheets ({sheetsHistory.length})
+            </h4>
+            
+            {sheetsHistory.length === 0 ? (
+              <div className="p-4 rounded-2xl border border-white/5 bg-white/[0.01] text-xs text-slate-500 text-center">
+                No active sheets are logged yet. Click <span className="text-emerald-400 font-semibold">"Connect Google Sheets"</span> or export content to establish your secure live spreadsheet connections!
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {sheetsHistory.map((item: any) => (
+                  <div key={item.id || item.timestamp} className="p-4 rounded-2xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-all flex flex-col justify-between gap-3 group">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2 py-0.5 rounded-full bg-white/5 text-[9px] font-bold text-slate-300 border border-white/5 uppercase">
+                          Tab: {item.tab || 'Export'}
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-mono">
+                          {item.timestamp ? new Date(item.timestamp).toLocaleString() : 'N/A'}
+                        </span>
+                      </div>
+                      <h5 className="font-bold text-white text-xs truncate mt-2 group-hover:text-emerald-400 transition-colors">
+                        {item.title || 'Bridgelyn Sheet'}
+                      </h5>
+                      <p className="text-[10px] text-zinc-500 mt-1 truncate">
+                        Synced by: {item.generatedBy || 'System'}
+                      </p>
+                    </div>
+                    
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-2 rounded-xl bg-white/5 hover:bg-emerald-600/20 text-slate-300 hover:text-emerald-400 border border-white/10 hover:border-emerald-500/30 text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all w-full text-center"
+                    >
+                      <span>Open Backend Sheet</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>
