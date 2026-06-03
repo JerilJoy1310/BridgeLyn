@@ -77,6 +77,7 @@ import ProfessionalVerification from './components/ProfessionalVerification';
 import { FloatingLiveBanner } from './components/FloatingLiveBanner';
 import { EventRegistrationMascot } from './components/EventRegistrationMascot';
 import { DynamicBackgroundParticles } from './components/DynamicBackgroundParticles';
+import { InteractiveNetworkHero } from './components/InteractiveNetworkHero';
 import { auth, signInWithGoogle, logout, db } from './firebase';
 import { ADMIN_EMAIL } from './services/emailService';
 import { useUser } from './contexts/UserContext';
@@ -101,7 +102,8 @@ export default function App() {
     setIsQuotaExceeded,
     quotaError,
     authError,
-    userData
+    userData,
+    profileData
   } = useUser();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -358,7 +360,7 @@ export default function App() {
           >
             <Dashboard 
               onBack={() => setView('landing')} 
-              userRole={userData?.role} 
+              userRole={userData?.role || profileData?.role || 'student'} 
               user={user}
               applicationStatus={applicationStatus}
               onViewShowcase={(uid) => {
@@ -797,96 +799,7 @@ export default function App() {
       </nav>
 
       {/* Hero Section */}
-      <section className="relative pt-40 pb-16 px-6 overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[600px] bg-blue-600/10 rounded-full blur-[120px] -z-10" />
-        
-        <div className="max-w-7xl mx-auto text-center relative z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <div className="flex flex-col items-center gap-4 mb-8">
-              <span className="inline-block px-4 py-1.5 rounded-full bg-blue-500/10 text-blue-400 text-xs font-bold tracking-widest uppercase border border-blue-500/20">
-                Not Networking. Real Access.
-              </span>
-              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 text-indigo-400 text-[10px] font-bold tracking-widest uppercase border border-indigo-500/20">
-                <Globe className="w-3 h-3" /> Exclusively for Indian Students & Professionals
-              </span>
-              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-bold tracking-widest uppercase border border-emerald-500/20">
-                <Briefcase className="w-3 h-3" /> Live Job Feeds Active
-              </span>
-            </div>
-            <motion.h1 
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-              className="text-3xl sm:text-7xl md:text-9xl font-bold text-white tracking-tight mb-8 leading-[1.1] md:leading-[1.05] font-display"
-            >
-              Connecting <span className="text-gradient-blue">Ambition</span> <br className="hidden sm:block" />
-              with <span className="text-gradient-silver">Experience</span>
-            </motion.h1>
-            <p className="text-base md:text-2xl text-slate-400 max-w-3xl mx-auto mb-12 leading-relaxed font-medium px-4 md:px-0">
-              A curated network connecting high-potential students with industry professionals — through trust, not noise.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-6 px-6 sm:px-0">
-              <button 
-                onClick={() => handleFeatureAccess('apply')}
-                className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-blue-600 text-white font-bold text-lg md:text-xl hover:bg-blue-500 transition-all flex items-center justify-center gap-2 group shadow-2xl shadow-blue-500/20"
-              >
-                <LucideIcons.Activity className="w-6 h-6" /> Apply for Access
-                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </button>
-              <button 
-                onClick={() => handleFeatureAccess('jobs')}
-                className="w-full sm:w-auto px-8 md:px-10 py-4 md:py-5 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-lg md:text-xl hover:bg-white/10 transition-all flex items-center justify-center gap-2"
-              >
-                <Briefcase className="w-6 h-6 text-blue-400" /> Live Job Feeds
-              </button>
-            </div>
-          </motion.div>
-
-          {/* Hero Image */}
-          <motion.div 
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 1, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-24 relative max-w-5xl mx-auto"
-          >
-            <div className="absolute inset-0 bg-gradient-to-t from-[#020617] via-transparent to-transparent z-10" />
-            <motion.img 
-              animate={{ 
-                y: [0, -15, 0],
-              }}
-              transition={{
-                duration: 6,
-                repeat: Infinity,
-                ease: "easeInOut"
-              }}
-              src="https://images.unsplash.com/photo-1639322537228-f710d846310a?auto=format&fit=crop&q=80&w=2078" 
-              alt="Innovation and Connection" 
-              className="w-full h-[300px] md:h-[500px] object-cover rounded-[32px] md:rounded-[40px] shadow-2xl border border-white/5"
-              referrerPolicy="no-referrer"
-            />
-            <motion.div 
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.8, duration: 0.8 }}
-              className="absolute -bottom-10 -right-10 w-64 p-6 glass-dark rounded-[32px] z-20 hidden lg:block text-left"
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
-                  <CheckCircle2 className="w-5 h-5 text-blue-400" />
-                </div>
-                <div className="font-bold text-sm text-white">Curation Engine</div>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Every profile is manually reviewed to ensure the highest standards of talent.
-              </p>
-            </motion.div>
-          </motion.div>
-        </div>
-      </section>
+      <InteractiveNetworkHero onNavigate={handleFeatureAccess} />
 
       {/* Navigation Map Section */}
       <NavigationMap onNavigate={handleFeatureAccess} />

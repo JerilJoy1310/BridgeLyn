@@ -262,6 +262,10 @@ export function getDbPool(): pg.Pool {
       connectionTimeoutMillis: 2000, // Reduced to 2 seconds for ultra-fast fallback triggers
     });
 
+    poolInstance.on('error', (err) => {
+      console.error("[Database Pool Error] Unexpected error on idle client:", err);
+    });
+
     console.log("[Database] ✅ Connection Pool initialized successfully.");
     return poolInstance;
   } catch (error) {
@@ -290,7 +294,16 @@ export async function dbQuery(text: string, params?: any[]): Promise<any> {
       errMsg.toLowerCase().includes('terminated') ||
       errMsg.toLowerCase().includes('connect') ||
       errMsg.toLowerCase().includes('closed') ||
-      errMsg.toLowerCase().includes('refused');
+      errMsg.toLowerCase().includes('refused') ||
+      errMsg.toLowerCase().includes('enotfound') ||
+      errMsg.toLowerCase().includes('eai_again') ||
+      errMsg.toLowerCase().includes('ssl') ||
+      errMsg.toLowerCase().includes('certificate') ||
+      errMsg.toLowerCase().includes('authentication') ||
+      errMsg.toLowerCase().includes('password') ||
+      errMsg.toLowerCase().includes('database') ||
+      errMsg.toLowerCase().includes('does not exist') ||
+      errMsg.toLowerCase().includes('pg_hba');
 
     if (isTimeoutOrConnError) {
       console.warn(

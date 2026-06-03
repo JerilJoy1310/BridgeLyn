@@ -358,6 +358,31 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Direct Messages (P2P Chats) - Secured to only allow reading/writing by the involved parties (sender or receiver)
+    match /direct_messages/{messageId} {
+      allow get, list: if isAuthenticated() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
+      allow update, delete: if false; // Messages are immutable from the client
+    }
+
+    // Student to Student Friend Requests - Secured to sender or receiver, restricting updates to receivers accepting
+    match /friend_requests/{requestId} {
+      allow get, list: if isAuthenticated() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.senderId == request.auth.uid && request.resource.data.status == 'pending';
+      allow update: if isAuthenticated() && (resource.data.receiverId == request.auth.uid) && request.resource.data.status == 'accepted';
+      allow delete: if isAuthenticated() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+    }
+
+    // Real-time mutual friendships
+    match /friends/{friendId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Real-time typing status tracking
+    match /typing_states/{stateId} {
+      allow read, write: if isAuthenticated();
+    }
+
     // Collaborative Projects
     match /collaborative_projects/{projectId} {
       allow read: if isAuthenticated();

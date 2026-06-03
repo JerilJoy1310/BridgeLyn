@@ -379,9 +379,62 @@
         "createdAt": { "type": "string" }
       },
       "required": ["title", "author", "content"]
+    },
+    "FriendRequest": {
+      "title": "Friend Request",
+      "description": "Stores user connection and friend requests to gate peer-to-peer communication.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "description": "The initiator of the request" },
+        "receiverId": { "type": "string", "description": "The recipient of the request" },
+        "status": { "type": "string", "enum": ["pending", "accepted"], "description": "Connection status" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "acceptedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "receiverId", "status"]
+    },
+    "DirectMessage": {
+      "title": "Direct Message",
+      "description": "Stores text and details of direct private messages between users verified as friends.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "description": "The combined sorted ID representing the conversation channel" },
+        "senderId": { "type": "string", "description": "UID of the user who sent the message" },
+        "senderName": { "type": "string" },
+        "senderEmail": { "type": "string", "format": "email" },
+        "receiverId": { "type": "string", "description": "UID of the recipient user" },
+        "receiverName": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "senderId", "receiverId", "text"]
+    },
+    "Friend": {
+      "title": "Friend",
+      "description": "Stores mutual friendship relation records between accepted friends.",
+      "type": "object",
+      "properties": {
+        "user1": { "type": "string" },
+        "user2": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["user1", "user2", "status"]
     }
   },
   "firestore": {
+    "/friends/{friendId}": {
+      "schema": "Friend",
+      "description": "Stores mutual friendship details."
+    },
+    "/friend_requests/{requestId}": {
+      "schema": "FriendRequest",
+      "description": "Student to student peer connection friend requests"
+    },
+    "/direct_messages/{messageId}": {
+      "schema": "DirectMessage",
+      "description": "Peer to peer direct messages"
+    },
     "/manual_achievements/{achievementId}": {
       "schema": "ManualAchievement",
       "description": "Curated student achievements."

@@ -268,6 +268,12 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
                           errorMessage.toLowerCase().includes('resource exhausted') ||
                           errorMessage.includes('code=resource-exhausted');
   
+  const isOffline = errorMessage.toLowerCase().includes('offline') || 
+                    errorMessage.toLowerCase().includes('failed to get document') ||
+                    errorMessage.toLowerCase().includes('unreachable') ||
+                    errorMessage.toLowerCase().includes('unavailable') ||
+                    errorMessage.toLowerCase().includes('network');
+
   const errInfo: FirestoreErrorInfo = {
     error: isQuotaExceeded ? "Firebase Firestore Quota Exceeded. The daily free tier limit has been reached. Operations will resume after the next quota reset (usually 12:00 AM PST)." : errorMessage,
     authInfo: {
@@ -294,5 +300,12 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     window.dispatchEvent(new CustomEvent('firestore-quota-exceeded', { detail: errInfo }));
   }
   
+  // If the client is offline or it's a GET/LIST/WRITE operation that failed due to connection/offline issues,
+  // do NOT throw for GET/LIST to prevent crashing the entire application components.
+  if (isOffline && (operationType === OperationType.GET || operationType === OperationType.LIST)) {
+    console.warn(`[Firestore Offline Fallback] Gracefully ignored GET/LIST error for path: ${path}. Error: ${errorMessage}`);
+    return; // Graceful return without throwing
+  }
+
   throw new Error(JSON.stringify(errInfo));
 }

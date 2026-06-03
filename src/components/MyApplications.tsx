@@ -23,7 +23,7 @@ interface Application {
   type: 'mentor_connection' | 'project_role' | 'talent_induction';
   title: string;
   targetName: string; // Mentor name or Project name
-  status: 'pending' | 'approved' | 'rejected' | 'processed';
+  status: 'pending' | 'approved' | 'rejected' | 'processed' | 'pending_admin';
   appliedAt: any;
   message?: string;
   roleTitle?: string;
@@ -128,9 +128,10 @@ export default function MyApplications() {
   }, []);
 
   const filteredApps = applications.filter(app => {
+    const isPending = app.status === 'pending' || app.status === 'pending_admin';
     const matchesFilter = filter === 'all' || 
-                         (filter === 'pending' && app.status === 'pending') || 
-                         (filter === 'processed' && app.status !== 'pending');
+                         (filter === 'pending' && isPending) || 
+                         (filter === 'processed' && !isPending);
     const matchesSearch = app.targetName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          app.title?.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesFilter && matchesSearch;
@@ -178,7 +179,7 @@ export default function MyApplications() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
         {[
           { label: 'Outbound Requests', count: applications.length, icon: FileText, color: 'blue' },
-          { label: 'Awaiting Response', count: applications.filter(a => a.status === 'pending').length, icon: Clock, color: 'amber' },
+          { label: 'Awaiting Response', count: applications.filter(a => a.status === 'pending' || a.status === 'pending_admin').length, icon: Clock, color: 'amber' },
           { label: 'Successful Matches', count: applications.filter(a => a.status === 'approved' || a.status === 'processed').length, icon: ShieldCheck, color: 'emerald' }
         ].map((stat, i) => (
           <div key={i} className="p-8 rounded-[40px] bg-white/5 border border-white/10 backdrop-blur-xl relative overflow-hidden group">
@@ -205,57 +206,73 @@ export default function MyApplications() {
             </div>
           </div>
         ) : (
-          filteredApps.map((app, i) => (
-            <motion.div
-              key={app.id}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.05 }}
-              className="p-8 rounded-[40px] bg-white/5 border border-white/10 flex flex-col md:flex-row items-center gap-8 group hover:bg-white/10 transition-all border-l-4 border-l-indigo-500"
-            >
-              <div className="flex items-center gap-6 flex-1">
-                 <div className={`w-16 h-16 rounded-2xl flex items-center justify-center border transition-transform group-hover:rotate-12 ${
-                   app.type === 'mentor_connection' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
-                   app.type === 'project_role' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' :
-                   'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                 }`}>
-                   {app.type === 'mentor_connection' ? <UserCheck className="w-8 h-8" /> : 
-                    app.type === 'project_role' ? <Rocket className="w-8 h-8" /> : 
-                    <FileText className="w-8 h-8" />}
-                 </div>
-                 <div className="space-y-1">
-                   <div className="flex items-center gap-3">
-                      <span className="text-[8px] font-black text-slate-500 uppercase tracking-widest">{app.title}</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[7px] font-black uppercase tracking-widest border ${
-                        app.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
-                        app.status === 'approved' || app.status === 'processed' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
-                        'bg-red-500/10 text-red-500 border-red-500/20'
-                      }`}>
-                        {app.status === 'processed' ? 'approved' : app.status}
-                      </span>
+          filteredApps.map((app, i) => {
+            const isPending = app.status === 'pending' || app.status === 'pending_admin';
+            const isApproved = app.status === 'approved' || app.status === 'processed';
+            const displayDate = (() => {
+              if (!app.appliedAt) return 'Pending Date';
+              if (app.appliedAt.seconds) {
+                return new Date(app.appliedAt.seconds * 1000).toLocaleDateString();
+              }
+              const parsed = new Date(app.appliedAt);
+              if (!isNaN(parsed.getTime())) {
+                return parsed.toLocaleDateString();
+              }
+              return 'Pending Date';
+            })();
+
+            return (
+              <motion.div
+                key={app.id}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.05 }}
+                className="p-8 rounded-[40px] bg-white/5 border border-white/10 flex flex-col md:flex-row items-start md:items-center gap-8 group hover:bg-white/10 transition-all border-l-4 border-l-indigo-500"
+              >
+                <div className="flex items-center gap-6 flex-1">
+                   <div className={`w-16 h-16 rounded-2xl flex items-center justify-center border transition-transform group-hover:rotate-12 ${
+                     app.type === 'mentor_connection' ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
+                     app.type === 'project_role' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' :
+                     'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                   }`}>
+                     {app.type === 'mentor_connection' ? <UserCheck className="w-8 h-8" /> : 
+                      app.type === 'project_role' ? <Rocket className="w-8 h-8" /> : 
+                      <FileText className="w-8 h-8" />}
                    </div>
-                   <h4 className="text-xl font-bold text-white tracking-tight">{app.targetName}</h4>
-                   {app.roleTitle && (
-                     <div className="text-xs font-bold text-indigo-400 uppercase tracking-widest">Role: {app.roleTitle}</div>
-                   )}
-                   <p className="text-[10px] text-slate-500 font-medium">Applied {new Date(app.appliedAt?.seconds * 1000).toLocaleDateString()}</p>
-                 </div>
-              </div>
-
-              {app.message && (
-                <div className="w-full md:w-1/3 p-6 rounded-3xl bg-black/40 border border-white/5">
-                   <p className="text-[9px] text-slate-600 font-black uppercase tracking-widest mb-2">Message Sent:</p>
-                   <p className="text-sm text-slate-400 italic">"{app.message}"</p>
+                   <div className="space-y-1">
+                     <div className="flex items-center gap-3">
+                        <span className="text-[8px] font-black text-slate-500 uppercase tracking-widest">{app.title}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[7px] font-black uppercase tracking-widest border ${
+                          isPending ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                          isApproved ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
+                          'bg-red-500/10 text-red-500 border-red-500/20'
+                        }`}>
+                          {app.status === 'pending_admin' ? 'pending admin' : app.status === 'processed' ? 'approved' : app.status}
+                        </span>
+                     </div>
+                     <h4 className="text-xl font-bold text-white tracking-tight">{app.targetName}</h4>
+                     {app.roleTitle && (
+                       <div className="text-xs font-bold text-indigo-400 uppercase tracking-widest">Role: {app.roleTitle}</div>
+                     )}
+                     <p className="text-[10px] text-slate-500 font-medium">Applied {displayDate}</p>
+                   </div>
                 </div>
-              )}
 
-              <div className="flex gap-4">
-                 <button className="p-4 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:text-white transition-colors">
-                   <ExternalLink className="w-5 h-5" />
-                 </button>
-              </div>
-            </motion.div>
-          ))
+                {app.message && (
+                  <div className="w-full md:w-1/3 p-6 rounded-3xl bg-black/40 border border-white/5">
+                     <p className="text-[9px] text-slate-600 font-black uppercase tracking-widest mb-2">Message Sent:</p>
+                     <p className="text-sm text-slate-400 italic">"{app.message}"</p>
+                  </div>
+                )}
+
+                <div className="flex gap-4">
+                   <button className="p-4 rounded-2xl bg-white/5 border border-white/10 text-slate-500 hover:text-white transition-colors">
+                     <ExternalLink className="w-5 h-5" />
+                   </button>
+                </div>
+              </motion.div>
+            );
+          })
         )}
       </div>
     </div>
