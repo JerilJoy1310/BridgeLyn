@@ -639,7 +639,7 @@ export default function SuperAdminPortal() {
         }));
       }
 
-      if (activeTab === 'mentor-network') {
+      if (activeTab === 'mentor-network' || activeTab === 'mentors') {
         const q = query(collection(db, 'mentors'), orderBy('rank', 'asc'), limit(100));
         unsubs.push(onSnapshot(q, (snap) => {
           setMentors(snap.docs.map(d => ({ id: d.id, ...d.data() })));

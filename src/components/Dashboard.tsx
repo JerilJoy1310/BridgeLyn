@@ -56,6 +56,7 @@ import CommunityFeed from './CommunityFeed';
 import BridgelynChat from './BridgelynChat';
 import GoogleKeepNotes from './GoogleKeepNotes';
 import GoogleCalendar from './GoogleCalendar';
+import GoogleChat from './GoogleChat';
 
 import { useUser } from '../contexts/UserContext';
 
@@ -400,6 +401,12 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                   <MessageSquare className="w-3.5 h-3.5 text-blue-400" /> Workspace Chat
                 </button>
                 <button 
+                  onClick={() => setActiveTab('google_chat')}
+                  className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-1.5 ${activeTab === 'google_chat' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-emerald-400" /> Google Chat
+                </button>
+                <button 
                   onClick={() => setActiveTab('keep_notes')}
                   className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-1.5 ${activeTab === 'keep_notes' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
@@ -728,6 +735,10 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
             ) : activeTab === 'chat' ? (
               <ErrorBoundary>
                 <BridgelynChat />
+              </ErrorBoundary>
+            ) : activeTab === 'google_chat' ? (
+              <ErrorBoundary>
+                <GoogleChat />
               </ErrorBoundary>
             ) : activeTab === 'keep_notes' ? (
               <ErrorBoundary>
