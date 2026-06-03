@@ -279,9 +279,12 @@ export default function AdminPortal() {
     try {
       await addDoc(collection(db, 'tasks'), {
         ...newTask,
+        userEmail: selectedUser?.email?.toLowerCase() || '',
         userName: selectedUser?.displayName || selectedUser?.email || 'Unknown',
         status: 'pending',
         createdAt: serverTimestamp(),
+        assignedByEmail: auth.currentUser?.email || 'Admin',
+        assignedByName: auth.currentUser?.displayName || 'Bridgelyn Admin',
       });
 
       // Push to system_notifications for visibility

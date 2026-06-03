@@ -36,6 +36,12 @@ interface ConnectionRequest {
   status: string;
   message?: string;
   requestedAt: any;
+  adminStatus?: string;
+  studentName?: string;
+  type?: 'virtual' | 'phone' | 'inperson';
+  phoneNumber?: string;
+  bookingDate?: string;
+  bookingTime?: string;
 }
 
 interface ProjectApplication {

@@ -46,6 +46,122 @@ export const signInWithGoogleForSheets = async (): Promise<string> => {
   }
 };
 
+let cachedTasksAccessToken: string | null = null;
+export const getCachedTasksToken = () => cachedTasksAccessToken;
+export const setCachedTasksToken = (token: string | null) => {
+  cachedTasksAccessToken = token;
+};
+
+let cachedCalendarAccessToken: string | null = null;
+export const getCachedCalendarToken = () => cachedCalendarAccessToken;
+export const setCachedCalendarToken = (token: string | null) => {
+  cachedCalendarAccessToken = token;
+};
+
+let cachedChatAccessToken: string | null = null;
+export const getCachedChatToken = () => cachedChatAccessToken;
+export const setCachedChatToken = (token: string | null) => {
+  cachedChatAccessToken = token;
+};
+
+let cachedKeepAccessToken: string | null = null;
+export const getCachedKeepToken = () => cachedKeepAccessToken;
+export const setCachedKeepToken = (token: string | null) => {
+  cachedKeepAccessToken = token;
+};
+
+export const signInWithGoogleForKeep = async (): Promise<string> => {
+  if (cachedKeepAccessToken) {
+    return cachedKeepAccessToken;
+  }
+  try {
+    const keepProvider = new GoogleAuthProvider();
+    keepProvider.addScope('https://www.googleapis.com/auth/keep');
+    const result = await signInWithPopup(auth, keepProvider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error("Failed to retrieve Google Keep access token.");
+    }
+    cachedKeepAccessToken = credential.accessToken;
+    return cachedKeepAccessToken;
+  } catch (error: any) {
+    console.error("Error authenticating for Keep:", error);
+    if (error.code === 'auth/popup-blocked') {
+      throw new Error("The sign-in popup was blocked by your browser. Please allow popups for this site.");
+    }
+    throw error;
+  }
+};
+
+export const signInWithGoogleForChat = async (): Promise<string> => {
+  if (cachedChatAccessToken) {
+    return cachedChatAccessToken;
+  }
+  try {
+    const chatProvider = new GoogleAuthProvider();
+    chatProvider.addScope('https://www.googleapis.com/auth/chat');
+    const result = await signInWithPopup(auth, chatProvider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error("Failed to retrieve Google Chat access token.");
+    }
+    cachedChatAccessToken = credential.accessToken;
+    return cachedChatAccessToken;
+  } catch (error: any) {
+    console.error("Error authenticating for Chat:", error);
+    if (error.code === 'auth/popup-blocked') {
+      throw new Error("The sign-in popup was blocked by your browser. Please allow popups for this site.");
+    }
+    throw error;
+  }
+};
+
+export const signInWithGoogleForTasks = async (): Promise<string> => {
+  if (cachedTasksAccessToken) {
+    return cachedTasksAccessToken;
+  }
+  try {
+    const tasksProvider = new GoogleAuthProvider();
+    tasksProvider.addScope('https://www.googleapis.com/auth/tasks');
+    const result = await signInWithPopup(auth, tasksProvider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error("Failed to retrieve Google Tasks access token.");
+    }
+    cachedTasksAccessToken = credential.accessToken;
+    return cachedTasksAccessToken;
+  } catch (error: any) {
+    console.error("Error authenticating for Tasks:", error);
+    if (error.code === 'auth/popup-blocked') {
+      throw new Error("The sign-in popup was blocked by your browser. Please allow popups for this site.");
+    }
+    throw error;
+  }
+};
+
+export const signInWithGoogleForCalendar = async (): Promise<string> => {
+  if (cachedCalendarAccessToken) {
+    return cachedCalendarAccessToken;
+  }
+  try {
+    const calendarProvider = new GoogleAuthProvider();
+    calendarProvider.addScope('https://www.googleapis.com/auth/calendar');
+    const result = await signInWithPopup(auth, calendarProvider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (!credential?.accessToken) {
+      throw new Error("Failed to retrieve Google Calendar access token.");
+    }
+    cachedCalendarAccessToken = credential.accessToken;
+    return cachedCalendarAccessToken;
+  } catch (error: any) {
+    console.error("Error authenticating for Calendar:", error);
+    if (error.code === 'auth/popup-blocked') {
+      throw new Error("The sign-in popup was blocked by your browser. Please allow popups for this site.");
+    }
+    throw error;
+  }
+};
+
 export const signInWithEmail = async (email: string, pass: string) => {
   try {
     const result = await firebaseSignInWithEmailAndPassword(auth, email, pass);
@@ -110,6 +226,10 @@ export const logUserSessionExit = async (): Promise<void> => {
 
 export const logout = async () => {
   await logUserSessionExit();
+  setCachedTasksToken(null);
+  setCachedCalendarToken(null);
+  setCachedChatToken(null);
+  setCachedKeepToken(null);
   return signOut(auth);
 };
 

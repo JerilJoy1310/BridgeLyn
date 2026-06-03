@@ -301,7 +301,7 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
                   </div>
 
                   <button 
-                    onClick={() => handleRequestInteraction(mentor)}
+                    onClick={() => setSelectedRequestMentor(mentor)}
                     disabled={connectingId === mentor.id}
                     className="w-full mt-6 py-4 rounded-2xl bg-white text-slate-900 font-bold text-sm tracking-wide hover:bg-slate-100 transition-all flex items-center justify-center gap-2 group/btn disabled:opacity-50"
                   >

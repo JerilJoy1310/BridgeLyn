@@ -184,7 +184,7 @@ export default function Leaderboard() {
                     <span className="text-xs md:text-sm font-bold text-slate-500">{index + 1}</span>
                   )}
                 </div>
-                <div className="col-span-10 md:col-span-5 flex items-center gap-3 md:gap-4">
+                <div className="col-span-8 md:col-span-5 flex items-center gap-3 md:gap-4">
                   <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl overflow-hidden bg-white/10 flex-shrink-0">
                     <img src={user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`} alt={user.name} className="w-full h-full object-cover" />
                   </div>

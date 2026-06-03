@@ -26,7 +26,8 @@ import {
   Calendar,
   UserCheck,
   ArrowRight,
-  Sparkles
+  Sparkles,
+  MessageSquare
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { collection, query, orderBy, limit, doc, updateDoc, deleteDoc, onSnapshot, where, serverTimestamp, setDoc } from 'firebase/firestore';
@@ -52,6 +53,9 @@ import { Notification, NotificationType } from './Notification';
 
 import RecruiterOnboarding from './RecruiterOnboarding';
 import CommunityFeed from './CommunityFeed';
+import BridgelynChat from './BridgelynChat';
+import GoogleKeepNotes from './GoogleKeepNotes';
+import GoogleCalendar from './GoogleCalendar';
 
 import { useUser } from '../contexts/UserContext';
 
@@ -353,7 +357,7 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                     Student Requests
                   </button>
                 )}
-                {(userRole === 'student' || userRole === 'mentor') && (
+                {(userRole === 'student' || userRole === 'mentor' || isRecruiter || isSpecialAdmin) && (
                   <button 
                     onClick={() => setActiveTab('tasks')}
                     className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-1 ${activeTab === 'tasks' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
@@ -388,6 +392,24 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
                   className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-1 ${activeTab === 'community_feed' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
                 >
                   <Sparkles className="w-3 h-3 text-amber-400 group-hover:scale-110" /> Community Feed
+                </button>
+                <button 
+                  onClick={() => setActiveTab('chat')}
+                  className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-1.5 ${activeTab === 'chat' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-blue-400" /> Workspace Chat
+                </button>
+                <button 
+                  onClick={() => setActiveTab('keep_notes')}
+                  className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-1.5 ${activeTab === 'keep_notes' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  <FileText className="w-3.5 h-3.5 text-amber-400" /> Keep Notes
+                </button>
+                <button 
+                  onClick={() => setActiveTab('google_calendar')}
+                  className={`px-3 md:px-4 py-1.5 rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex items-center gap-1.5 ${activeTab === 'google_calendar' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-zinc-500 hover:text-zinc-300'}`}
+                >
+                  <Calendar className="w-3.5 h-3.5 text-blue-400" /> Calendar
                 </button>
                 <button 
                   onClick={() => setActiveTab('profile')}
@@ -703,6 +725,18 @@ export default function Dashboard({ onBack, userRole, onViewShowcase, user, appl
               <MentorOnboarding />
             ) : activeTab === 'admin_portal' ? (
               <AdminPortal />
+            ) : activeTab === 'chat' ? (
+              <ErrorBoundary>
+                <BridgelynChat />
+              </ErrorBoundary>
+            ) : activeTab === 'keep_notes' ? (
+              <ErrorBoundary>
+                <GoogleKeepNotes />
+              </ErrorBoundary>
+            ) : activeTab === 'google_calendar' ? (
+              <ErrorBoundary>
+                <GoogleCalendar />
+              </ErrorBoundary>
             ) : activeTab === 'tasks' ? (
               <MyTasks />
             ) : activeTab === 'my_applications' ? (
