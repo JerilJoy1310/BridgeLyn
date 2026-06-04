@@ -29,6 +29,7 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { auth, db, getCachedChatToken, setCachedChatToken, signInWithGoogleForChat } from '../firebase';
+import { useUser } from '../contexts/UserContext';
 import { 
   collection, 
   onSnapshot,
@@ -70,6 +71,7 @@ interface BridgelynUser {
 }
 
 export default function BridgelynChat() {
+  const { user } = useUser();
   const [token, setToken] = useState<string | null>(getCachedChatToken());
   const [spaces, setSpaces] = useState<ChatSpace[]>([]);
   const [selectedSpace, setSelectedSpace] = useState<ChatSpace | null>(null);
@@ -160,7 +162,7 @@ export default function BridgelynChat() {
 
   // Load friend requests in real-time
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!user) return;
     const unsub = onSnapshot(collection(db, 'friend_requests'), (snap) => {
       const list: any[] = [];
       snap.forEach((doc) => {
@@ -171,11 +173,11 @@ export default function BridgelynChat() {
       console.error("Failed to load friend requests:", err);
     });
     return () => unsub();
-  }, []);
+  }, [user]);
 
   // Load friends in real-time
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!user) return;
     const unsub = onSnapshot(collection(db, 'friends'), (snap) => {
       const list: any[] = [];
       snap.forEach((doc) => {
@@ -186,16 +188,16 @@ export default function BridgelynChat() {
       console.error("Failed to load friends list:", err);
     });
     return () => unsub();
-  }, []);
+  }, [user]);
 
   // Load direct messages
   useEffect(() => {
-    if (!auth.currentUser || !selectedMember) {
+    if (!user || !selectedMember) {
       setDirectMessages([]);
       return;
     }
     setLoadingDirectMessages(true);
-    const chatId = [auth.currentUser?.uid, selectedMember.id].sort().join('_');
+    const chatId = [user.uid, selectedMember.id].sort().join('_');
     const q = query(
       collection(db, 'direct_messages'),
       where('chatId', '==', chatId)
@@ -217,7 +219,7 @@ export default function BridgelynChat() {
       setLoadingDirectMessages(false);
     });
     return () => unsub();
-  }, [auth.currentUser, selectedMember]);
+  }, [user, selectedMember]);
 
   // Scroll to bottom on updates
   useEffect(() => {

@@ -124,6 +124,7 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
   };
 
   useEffect(() => {
+    let fallbackUnsub: (() => void) | null = null;
     const q = query(collection(db, 'mentors'), orderBy('rank', 'asc'));
     const unsub = onSnapshot(q, (snap) => {
       const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
@@ -137,7 +138,7 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
       }
       console.warn("Ordered fetch failed, falling back to client-side sort:", err);
       // Fallback in case of missing index or data inconsistencies 
-      onSnapshot(collection(db, 'mentors'), (snap) => {
+      fallbackUnsub = onSnapshot(collection(db, 'mentors'), (snap) => {
         const mentorData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
         setMentors(mentorData.sort((a: any, b: any) => {
           const ra = a.rank === 0 || a.rank === undefined ? 999999 : a.rank;
@@ -153,7 +154,12 @@ export default function OurMentors({ onShowAuth }: { onShowAuth: () => void }) {
         }
       });
     });
-    return () => unsub();
+    return () => {
+      unsub();
+      if (fallbackUnsub) {
+        fallbackUnsub();
+      }
+    };
   }, []);
 
   const featuredMentors = mentors.length > 0 ? mentors.slice(0, 3) : [

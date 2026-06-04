@@ -1,4 +1,3 @@
-import BuildProgress from './components/BuildProgress';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import * as LucideIcons from 'lucide-react';
@@ -44,9 +43,6 @@ import {
 import { NAV_STRUCTURE, FEATURES, AUDIENCE } from './constants';
 import Dashboard from './components/Dashboard';
 import Chatbot from './components/Chatbot';
-import AIGenerator from './components/AIGenerator';
-import MediaAnalysis from './components/MediaAnalysis';
-import LiveVoice from './components/LiveVoice';
 import AssessmentCenter from './components/AssessmentCenter';
 import NewsRoom from './components/NewsRoom';
 import FiresideChat from './components/FiresideChat';
@@ -63,6 +59,7 @@ import EligibilityCriteria from './components/EligibilityCriteria';
 import BridgelynStreet from './components/BridgelynStreet';
 import ApplicationForm from './components/ApplicationForm';
 import AuthPage from './components/AuthPage';
+import { Notification } from './components/Notification';
 import Jobs from './components/Jobs';
 import ResumeChecker from './components/ResumeChecker';
 import Conferences from './components/Conferences';
@@ -71,6 +68,7 @@ import { AboutCreator } from './components/AboutCreator';
 import SuperAdminPortal from './components/SuperAdminPortal';
 import ContactModal from './components/ContactModal';
 import OurMentors from './components/OurMentors';
+import { FAQSection } from './components/FAQSection';
 import MentorCarousel from './components/MentorCarousel';
 import LiveHighway from './components/LiveHighway';
 import ProfessionalVerification from './components/ProfessionalVerification';
@@ -122,6 +120,7 @@ export default function App() {
   const [isAdminAuthMode, setIsAdminAuthMode] = useState(false);
   const [authPortalMode, setAuthPortalMode] = useState<'student' | 'mentor' | 'recruiter' | 'admin' | undefined>(undefined);
   const [pendingUserRole, setPendingUserRole] = useState<'mentor' | 'recruiter' | null>(null);
+  const [successNotification, setSuccessNotification] = useState<string | null>(null);
 
   useEffect(() => {
     localStorage.setItem('bridgelyn_view', view);
@@ -295,6 +294,16 @@ export default function App() {
       )}
       <SessionMonitor />
       <SecurityLayer />
+
+      <AnimatePresence>
+        {successNotification && (
+          <Notification 
+            message={successNotification}
+            type="success"
+            onClose={() => setSuccessNotification(null)}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showVerificationPopup && pendingUserRole && (
@@ -512,12 +521,10 @@ export default function App() {
                 setIsAdminAuthMode(false);
                 setAuthPortalMode(undefined);
               }} 
-              onSuccess={() => {
-                if (isAdminAuthMode || authPortalMode === 'admin') {
-                  setView('admin_portal');
-                } else {
-                  setView('landing');
-                }
+              onSuccess={(verifiedUser) => {
+                const displayName = verifiedUser?.displayName || auth.currentUser?.displayName || 'User';
+                setSuccessNotification(`Successfully signed in! Welcome back, ${displayName}.`);
+                setView('landing');
                 setIsAdminAuthMode(false);
                 setAuthPortalMode(undefined);
               }} 
@@ -804,9 +811,6 @@ export default function App() {
       {/* Navigation Map Section */}
       <NavigationMap onNavigate={handleFeatureAccess} />
 
-      {/* Build Progress Section */}
-      <BuildProgress />
-
       {/* Our Mentors Section */}
       <OurMentors onShowAuth={() => setView('auth')} />
 
@@ -825,11 +829,6 @@ export default function App() {
       <div id="conferences-section">
         <Conferences />
       </div>
-
-      {/* AI Features Section */}
-      <AIGenerator />
-      <MediaAnalysis />
-      <LiveVoice />
 
       {/* New Sections */}
       <AssessmentCenter 
@@ -1059,6 +1058,9 @@ export default function App() {
         </div>
       </section>
 
+      {/* FAQ Section */}
+      <FAQSection />
+
       {/* Footer */}
       <footer className="py-12 px-4 md:px-6 border-t border-white/5">
         <div className="max-w-7xl mx-auto">
@@ -1079,6 +1081,7 @@ export default function App() {
                 <button onClick={() => setView('mentors')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Our Mentors</button>
                 <button onClick={() => setView('eligibility')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Eligibility</button>
                 <a href="#support" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">Support</a>
+                <a href="#faq" onClick={() => setView('landing')} className="text-slate-500 hover:text-white text-xs md:text-sm font-semibold text-left">FAQ</a>
               </div>
               <div className="flex flex-col gap-3 md:gap-4">
                 <h5 className="text-white font-bold text-xs uppercase tracking-widest">Connect</h5>

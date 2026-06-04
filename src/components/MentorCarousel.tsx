@@ -18,6 +18,7 @@ export default function MentorCarousel() {
   const [mentors, setMentors] = useState<Mentor[]>([]);
 
   useEffect(() => {
+    let fallbackUnsub: (() => void) | null = null;
     const q = query(
       collection(db, 'mentors'), 
       orderBy('rank', 'asc'),
@@ -37,7 +38,7 @@ export default function MentorCarousel() {
         }
         console.warn("Ordered fetch failed for carousel, trying fallback:", err);
         // Fallback for indexing issues
-        onSnapshot(collection(db, 'mentors'), (snap) => {
+        fallbackUnsub = onSnapshot(collection(db, 'mentors'), (snap) => {
           const mentorList = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Mentor));
           setMentors(mentorList.sort((a: any, b: any) => {
             const ra = a.rank === 0 || a.rank === undefined ? 999999 : a.rank;
@@ -49,7 +50,12 @@ export default function MentorCarousel() {
         });
       }
     );
-    return () => unsub();
+    return () => {
+      unsub();
+      if (fallbackUnsub) {
+        fallbackUnsub();
+      }
+    };
   }, []);
 
   if (mentors.length === 0) return null;
