@@ -165,13 +165,16 @@ export default function AuthPage({ onBack, onSuccess, isAdminMode = false, porta
             }
           }
 
+          const finalRole = userDoc.exists() ? userDoc.data().role : (pendingRole || 'student');
+
           if (userDoc.exists()) {
             const existingRole = userDoc.data().role;
             // Strict role lock with Super Admin exception
             if (pendingRole && existingRole && existingRole !== pendingRole) {
               const isSuperAdminSwitch = existingRole === 'super_admin' && pendingRole === 'admin';
+              const isGeneralLogin = !portalMode && !isAdminMode;
               
-              if (!isSuperAdminSwitch) {
+              if (!isSuperAdminSwitch && !isGeneralLogin) {
                 setError(`ACCESS BLOCKED: This account is already registered as a ${existingRole.toUpperCase()}. To prevent identity fragmentation, you cannot sign in as a ${pendingRole.toUpperCase()} with this email.`);
                 await auth.signOut();
                 localStorage.removeItem('pending_role');
@@ -186,7 +189,7 @@ export default function AuthPage({ onBack, onSuccess, isAdminMode = false, porta
                 email: user.email,
                 displayName: user.displayName,
                 photoURL: user.photoURL,
-                role: pendingRole || 'student',
+                role: finalRole,
                 createdAt: serverTimestamp(),
                 lastActive: serverTimestamp()
               }, { merge: true });
@@ -210,7 +213,7 @@ export default function AuthPage({ onBack, onSuccess, isAdminMode = false, porta
               body: JSON.stringify({
                 uid: user.uid,
                 email: user.email,
-                role: pendingRole || (userDoc.exists() ? userDoc.data().role : 'student'),
+                role: finalRole,
                 firstName: firstName || null,
                 lastName: lastName || null
               })
@@ -219,7 +222,6 @@ export default function AuthPage({ onBack, onSuccess, isAdminMode = false, porta
             console.error("Non-blocking PG Sync error:", pgErr);
           }
           
-          const finalRole = pendingRole || (userDoc.exists() ? userDoc.data().role : 'student');
           try {
             await logUserSessionEntry(user, finalRole);
           } catch (sessionErr) {
