@@ -28,7 +28,7 @@ async function startServer() {
   app.use(express.json({ limit: '10mb' }));
 
   const resendKey = process.env.VITE_Send_API || process.env.RESEND_API_KEY;
-  const resend = new Resend(resendKey);
+  const resend = resendKey ? new Resend(resendKey) : null;
   const APP_URL = process.env.VITE_APP_URL || "http://localhost:3000";
 
   // Generic API: Send Email
@@ -42,7 +42,7 @@ async function startServer() {
 
     try {
       console.log(`[Backend] Attempting to send email to: ${to}`);
-      const { data, error } = await resend.emails.send({
+      const { data, error } = await resend!.emails.send({
         from: from || "BridgeLyn Team <no-reply@bridgelyn.in>",
         to: Array.isArray(to) ? to : [to],
         subject: subject,
@@ -75,7 +75,7 @@ async function startServer() {
     }
 
     try {
-      const { data, error } = await resend.emails.send({
+      const { data, error } = await resend!.emails.send({
         from: "BridgeLyn Team <no-reply@bridgelyn.in>",
         to: [email],
         subject: `Registration Confirmed: ${conferenceName}`,
@@ -113,7 +113,7 @@ async function startServer() {
 
     try {
       // Notify Admin
-      await resend.emails.send({
+      await resend!.emails.send({
         from: "BridgeLyn Admin <no-reply@bridgelyn.in>",
         to: [adminEmail],
         subject: `Authorization Request: ${recruiterName}`,
@@ -136,7 +136,7 @@ async function startServer() {
       });
 
       // Confirm to Recruiter
-      const { data, error } = await resend.emails.send({
+      const { data, error } = await resend!.emails.send({
         from: "BridgeLyn Team <no-reply@bridgelyn.in>",
         to: [recruiterEmail],
         subject: "Authorization Request Received - BridgeLyn",
